@@ -1,0 +1,55 @@
+# QC cuboid 3D cho CVAT (đề N2-04C)
+
+Phát hiện lỗi cuboid 3D theo **3D Cuboid Annotation Guideline V1** (4 lỗi lõi: ít điểm LiDAR, kích thước phi lý, chồng nhau, hướng ngược chiều + bộ mở rộng theo guideline: taxonomy 8 class, phạm vi khoảng cách, khóa kích thước track ±5%, quỹ đạo, thuộc tính occluded/outside/track_id).
+
+| Thành phần | Dùng cho | Chạy ở |
+|---|---|---|
+| `qccuboid/` (Python) | Kiểm tra job (lọc theo frame hoặc toàn bộ), **benchmark** (chèn lỗi giả, precision/recall, IoU 3D trước/sau, mô phỏng vòng trả lại), kiểm tra hợp lệ profile | CVAT local (API), hoặc file JSON đã lưu |
+| `extension/` (Chrome) | Kiểm tra ngay trong trang CVAT (**chỉ đọc**), **ấn đúp để inspect cuboid không reload trang**, lọc theo từng frame, **tạo / sửa / nhập / xuất profile ngay trên giao diện** | `localhost:8080` và `cvat.edufun.ai` |
+| `rules/*.json` | Profile guideline dùng chung cho cả Python và Extension (`guideline_3d_cuboid_v1.json` là mặc định) | |
+
+## 1. Profile theo Guideline V1 (`rules/guideline_3d_cuboid_v1.json`)
+Các quy tắc đã ánh xạ trực tiếp từ **3D Cuboid Annotation Guideline V1**:
+- **Taxonomy (mục 1, 2, 6):** chỉ 8 class chuẩn (`Car`, `Truck`, `Trailer`, `Bus`, `Construction_vehicle`, `Pedestrian`, `Two_wheels`, `Barrier`).
+- **Phạm vi khoảng cách (mục 2, 7):** Vehicle ≤ 50 m, Vulnerable road user (`Pedestrian`, `Two_wheels`) ≤ 40 m, Static (`Barrier`) ≤ 30 m.
+- **Kích thước & sai số (mục 3, 4.3):** khoảng tham chiếu theo bảng 4.3, mở rộng theo sai số cho phép Vehicle ±5%, VRU/Static ±10%. `Barrier` dùng chế độ tự do trục (`axis_free: true`) vì hướng lấy theo bề ngang.
+- **Khóa kích thước theo track (mục 4.1, 6, 7):** sai lệch tối đa ±5% mỗi chiều giữa các keyframe cùng `track_id`.
+- **Chồng nhau (mục 2.1):** `Two_wheels` đã gồm cả người lái nên `Pedestrian` chồng lên `Two_wheels` bị báo lỗi.
+- **Hướng & Yaw (mục 3, 4.1, 7):** mũi tên đỏ (`+x`) theo hướng di chuyển, báo ngược 180°, đảo đột ngột, và nhảy yaw quá tốc độ (`max_yaw_rate_deg_s`).
+- **Thuộc tính & Track ID (mục 3.1, 4.2, 6, 7):** cấm bật đồng thời `occluded` và `outside`, báo khi `occluded` liên tiếp > 6 frame, cấm tái sử dụng `track_id` sau khi đã `outside`.
+
+Các ngưỡng ước lượng không có số cụ thể trong guideline (như `min_points`, `max_speed_mps`, `max_yaw_rate_deg_s`) được ghi rõ trong mục `assumptions` của file JSON và hiển thị ở tab **Hướng dẫn** trong extension.
+
+## 2. Chrome Extension (cập nhật 0.2.0)
+1. Nếu vừa sửa file trong `rules/`, chạy `python scripts/sync_rules.py` để đồng bộ vào `extension/rules/`.
+2. Chrome → `chrome://extensions` → bật **Developer mode** → **Load unpacked** → chọn thư mục `extension` (nếu đã cài bản cũ thì chỉ cần bấm biểu tượng **Reload ↻** trên thẻ extension, rồi tải lại tab CVAT).
+3. Mở một job CVAT (`/tasks/X/jobs/Y`), bấm nút **QC 3D** ở góc phải dưới:
+   - **Tab Kiểm tra QC:** chọn profile (mặc định `guideline_3d_cuboid_v1`), bấm **▶ Chạy QC**.
+     - Lọc theo **Tất cả frame**, **Frame hiện tại** (tự cập nhật khi lướt frame), hoặc chọn riêng 1 frame; bật/tắt **Nhóm theo frame**; lọc theo loại lỗi bằng các chip màu.
+     - **Ấn đúp vào thẻ lỗi** (hoặc bấm **Soi 3D**) để nhảy tới đúng frame và kích hoạt/inspect cuboid ngay trong CVAT 3D + làm nổi bật ở sidebar Objects **mà không tải lại trang**.
+     - Xuất báo cáo **JSON** / **CSV**.
+   - **Tab Quản lý Profile:** tạo mới, nhân bản, chỉnh sửa trực tiếp toàn bộ thông số guideline (nhóm, bảng class L×W×H, ngưỡng điểm/IoU/yaw/thuộc tính) bằng form, **Nhập JSON** hoặc **Xuất file JSON** để dùng lại cho Python CLI.
+
+## 3. Python CLI & Benchmark (CVAT local)
+```powershell
+pip install -r requirements.txt
+copy .env.example .env      # điền CVAT_HOST, CVAT_TOKEN (hoặc CVAT_USER/CVAT_PASSWORD)
+
+python -m qccuboid profiles                              # xem danh sách profile
+python -m qccuboid profiles --validate rules/file.json   # kiểm tra hợp lệ profile xuất từ extension
+python -m qccuboid check --job 33 --pcd                  # kiểm tra toàn bộ job theo guideline_3d_cuboid_v1
+python -m qccuboid check --job 33 --pcd --frame 5        # chỉ lọc riêng frame 5
+python -m qccuboid check --job 33 --rules default        # chạy với profile khác
+
+python -m qccuboid benchmark --demo                      # benchmark cảnh tổng hợp
+python -m qccuboid benchmark --job 33 --pcd --seeds 10   # benchmark trên nhãn thật (nên dùng job đã review kỹ, ≥50 cuboid)
+```
+> **Lưu ý về benchmark:** Job rỗng (0 cuboid) sẽ báo dừng rõ ràng thay vì lỗi; job quá ít cuboid hoặc nhãn GT sẵn có lỗi sẽ có cảnh báo cụ thể trên màn hình và trường `gt_preexisting_issues` trong `reports/benchmark.json`.
+
+## 4. Kiểm thử & So khớp Python ↔ JS
+```powershell
+python -m unittest discover -s tests -v
+python scripts/sync_rules.py
+python scripts/make_fixture.py
+node extension/test_parity.js
+```

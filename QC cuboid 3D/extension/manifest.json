@@ -1,0 +1,26 @@
+{
+  "manifest_version": 3,
+  "name": "QC cuboid 3D cho CVAT",
+  "version": "0.2.0",
+  "description": "Phát hiện lỗi cuboid 3D theo guideline ngay trong CVAT (local & online), hỗ trợ inspect trực tiếp và quản lý profile. Chỉ đọc dữ liệu.",
+  "content_scripts": [
+    {
+      "matches": ["http://localhost:8080/*", "https://cvat.edufun.ai/*"],
+      "js": ["cvat_bridge.js"],
+      "world": "MAIN",
+      "run_at": "document_idle"
+    },
+    {
+      "matches": ["http://localhost:8080/*", "https://cvat.edufun.ai/*"],
+      "css": ["panel.css"],
+      "js": ["qc_core.js", "content.js"],
+      "run_at": "document_idle"
+    }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": ["rules/*.json"],
+      "matches": ["http://localhost:8080/*", "https://cvat.edufun.ai/*"]
+    }
+  ]
+}

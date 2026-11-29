@@ -1,0 +1,57 @@
+{
+  "profile": "guideline_3d_cuboid_v1",
+  "description": "Theo '3D Cuboid Annotation Guideline V1' (CVAT 3D, 8 class, frame 0,5 s). Mỗi trường có ghi nguồn mục trong guideline ở README/docs. Các ngưỡng không có trong guideline nằm trong 'assumptions'.",
+  "source": "3D_Cuboid_Annotation_Guideline_V1.docx",
+  "dt_seconds": 0.5,
+  "report_interpolated": false,
+  "taxonomy": {"enabled": true},
+  "groups": {
+    "vehicle": {"label": "Vehicle", "max_range_m": 50, "size_tolerance": 0.05},
+    "vru": {"label": "Vulnerable road user", "max_range_m": 40, "size_tolerance": 0.10},
+    "static": {"label": "Static object", "max_range_m": 30, "size_tolerance": 0.10}
+  },
+  "classes": {
+    "car": {"aliases": ["car"], "group": "vehicle", "is_vehicle": true,
+            "size": {"length": [3.8, 5.3], "width": [1.7, 2.1], "height": [1.4, 2.1]}, "min_points": 10, "max_speed_mps": 40},
+    "truck": {"aliases": ["truck"], "group": "vehicle", "is_vehicle": true,
+              "size": {"length": [5.2, 12.0], "width": [1.85, 2.6], "height": [1.8, 4.0]}, "min_points": 15, "max_speed_mps": 30},
+    "trailer": {"aliases": ["trailer"], "group": "vehicle", "is_vehicle": true,
+                "size": {"length": [2.0, 16.0], "width": [1.5, 2.6], "height": [0.8, 4.1]}, "min_points": 15, "max_speed_mps": 30},
+    "bus": {"aliases": ["bus"], "group": "vehicle", "is_vehicle": true,
+            "size": {"length": [10.0, 18.5], "width": [2.5, 2.6], "height": [3.0, 3.5]}, "min_points": 20, "max_speed_mps": 30},
+    "construction_vehicle": {"aliases": ["construction_vehicle", "construction-vehicle"], "group": "vehicle", "is_vehicle": true,
+                             "size": {"length": [4.0, 12.0], "width": [2.0, 3.2], "height": [2.5, 4.0]}, "min_points": 15, "max_speed_mps": 15},
+    "pedestrian": {"aliases": ["pedestrian"], "group": "vru", "is_vehicle": false,
+                   "size": {"length": [0.3, 0.9], "width": [0.3, 0.9], "height": [0.9, 1.95]}, "min_points": 5, "max_speed_mps": 4},
+    "two_wheels": {"aliases": ["two_wheels", "two-wheels", "twowheels"], "group": "vru", "is_vehicle": true,
+                   "size": {"length": [1.6, 2.3], "width": [0.5, 0.95], "height": [1.0, 1.9]}, "min_points": 5, "max_speed_mps": 25},
+    "barrier": {"aliases": ["barrier"], "group": "static", "is_vehicle": false, "axis_free": true,
+                "size": {"length": [1.0, 3.0], "width": [0.4, 0.7], "height": [0.8, 1.1]}, "min_points": 3, "max_speed_mps": 1.5}
+  },
+  "range": {"enabled": true},
+  "size": {"enabled": true, "min_dim": 0.05, "high_if_off_by": 0.5},
+  "size_consistency": {"enabled": true, "max_deviation": 0.05},
+  "points": {"enabled": true, "ref_distance": 20.0, "min_floor": 1, "skip_occluded": true},
+  "overlap": {"enabled": true, "max_iou": 0.05, "high_iou": 0.5, "allowed_pairs": []},
+  "heading": {
+    "enabled": true,
+    "front_axis": "+x",
+    "min_speed_mps": 1.0,
+    "reverse_angle_deg": 135,
+    "flip_angle_deg": 150,
+    "max_yaw_rate_deg_s": 120,
+    "ego_motion": "median",
+    "vehicle_only": true
+  },
+  "trajectory": {"enabled": true},
+  "attributes": {"enabled": true, "max_occluded_frames": 6, "forbid_occluded_and_outside": true, "forbid_track_reuse": true},
+  "assumptions": [
+    "min_points (ngưỡng điểm LiDAR tối thiểu theo class) không có trong guideline: guideline chỉ nói vẫn vẽ nếu thấy ≥15–20% thể tích. Giá trị là ước lượng.",
+    "max_speed_mps (tốc độ tối đa theo class) không có trong guideline: guideline chỉ yêu cầu quỹ đạo hợp lý qua mỗi 0,5 s.",
+    "overlap.max_iou = 0.05 và allowed_pairs rỗng: guideline không nói về chồng nhau. Two_wheels đã gồm cả người lái nên Pedestrian chồng lên Two_wheels là lỗi.",
+    "size dùng khoảng hợp (union) của các loại con trong bảng 4.3, mở rộng theo sai số ±5% (Vehicle) / ±10% (VRU, Static).",
+    "Barrier: hướng lấy theo bề ngang nên không phân biệt trục dài/ngắn (axis_free) và không kiểm hướng.",
+    "heading.max_yaw_rate_deg_s = 120 (60° mỗi frame 0,5 s) là ước lượng cho 'yaw đổi mượt'.",
+    "Chưa kiểm: đáy chạm đất, bao trọn điểm, Top/Side/Front, đủ object trong phạm vi (cần so với điểm LiDAR/ảnh)."
+  ]
+}

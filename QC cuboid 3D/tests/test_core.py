@@ -1,0 +1,160 @@
+import io
+import math
+import unittest
+import zipfile
+from pathlib import Path
+
+import numpy as np
+
+from qccuboid.benchmark import make_demo_scene, run_benchmark
+from qccuboid.checkers import run_checks
+from qccuboid.geometry import Cuboid, iou3d, points_in_box
+from qccuboid.loader import load_annotations
+from qccuboid.pcd import parse_pcd, read_chunk_zip
+from qccuboid.rules import Rules, validate_profile
+
+ROOT = Path(__file__).resolve().parent.parent
+RULES_DEFAULT = Rules.load(ROOT / "rules" / "default.json")
+RULES_V1 = Rules.load(ROOT / "rules" / "guideline_3d_cuboid_v1.json")
+
+
+def box(i=1, c=(0, 0, 0), yaw=0.0, size=(4.5, 1.9, 1.5), label="car", **kw):
+    return Cuboid(id=i, frame=kw.pop("frame", 0), label=label, center=np.array(c, float), rot=np.array([0, 0, yaw]),
+                  size=np.array(size, float), **kw)
+
+
+def make_pcd(pts):
+    h = ("# .PCD v0.7\nVERSION 0.7\nFIELDS x y z intensity\nSIZE 4 4 4 4\nTYPE F F F F\nCOUNT 1 1 1 1\n"
+         f"WIDTH {len(pts)}\nHEIGHT 1\nVIEWPOINT 0 0 0 1 0 0 0\nPOINTS {len(pts)}\nDATA binary\n").encode()
+    return h + np.column_stack([pts, np.ones(len(pts))]).astype("<f4").tobytes()
+
+
+class Geometry(unittest.TestCase):
+    def test_iou(self):
+        self.assertAlmostEqual(iou3d(box(size=(4, 2, 1.5)), box(size=(4, 2, 1.5))), 1.0)
+        self.assertAlmostEqual(iou3d(box(size=(4, 2, 1.5)), box(c=(2, 0, 0), size=(4, 2, 1.5))), 1 / 3, places=5)
+        self.assertAlmostEqual(iou3d(box(), box(yaw=math.pi)), 1.0)
+        self.assertEqual(iou3d(box(), box(c=(10, 0, 0))), 0.0)
+        sq = box(size=(2, 2, 2))
+        r = box(size=(2, 2, 2), yaw=math.pi / 4)
+        self.assertAlmostEqual(iou3d(sq, r), (8 * (math.sqrt(2) - 1) * 2) / (8 + 8 - 8 * (math.sqrt(2) - 1) * 2), places=5)
+
+    def test_points_in_box(self):
+        b = box(c=(10, 0, 0), yaw=math.pi / 2, size=(4, 2, 1.5))
+        p = np.array([[10, 1.9, 0], [10, 2.1, 0], [10.9, 0, 0], [11.1, 0, 0]], float)
+        self.assertEqual(points_in_box(p, b), 2)
+
+
+class Pcd(unittest.TestCase):
+    def test_roundtrip(self):
+        pts = np.random.rand(50, 3).astype("f4")
+        np.testing.assert_allclose(parse_pcd(make_pcd(pts)), pts, rtol=1e-6)
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w") as z:
+            z.writestr("000001.pcd", make_pcd(pts))
+            z.writestr("000000.pcd", make_pcd(pts[:10]))
+        out = read_chunk_zip(buf.getvalue())
+        self.assertEqual([n for n, _ in out], ["000000.pcd", "000001.pcd"])
+        self.assertEqual(len(out[0][1]), 10)
+
+
+class Checkers(unittest.TestCase):
+    def types(self, boxes, pts=None, rules=RULES_DEFAULT, raw_ann=None, labels=None):
+        return {i.type for i in run_checks(boxes, rules, pts, raw_ann=raw_ann, labels=labels)}
+
+    def test_size(self):
+        self.assertIn("bad_size", self.types([box(size=(15, 2, 1.5))]))
+        self.assertIn("bad_size", self.types([box(size=(4, 2, 0))]))
+        self.assertNotIn("bad_size", self.types([box()]))
+
+    def test_overlap(self):
+        self.assertIn("overlap", self.types([box(1), box(2, c=(0.2, 0, 0))]))
+        self.assertNotIn("overlap", self.types([box(1), box(2, c=(8, 0, 0))]))
+        ped = box(2, c=(0, 0, 0), size=(.6, .6, 1.7), label="pedestrian")
+        bike = box(1, size=(1.8, .6, 1.2), label="bicycle")
+        self.assertNotIn("overlap", self.types([ped, bike]))
+        # Theo guideline V1: Two_wheels đã gồm người trên xe -> Pedestrian chồng lên Two_wheels là lỗi
+        tw = box(1, size=(1.8, .7, 1.6), label="Two_wheels")
+        self.assertIn("overlap", self.types([ped, tw], rules=RULES_V1))
+
+    def test_points(self):
+        pts = {0: np.zeros((0, 3), "f4")}
+        self.assertIn("few_points", self.types([box(c=(5, 0, 0))], pts))
+        # Khi occluded=True theo guideline V1 (skip_occluded=True) -> không báo lỗi thiếu điểm
+        self.assertNotIn("few_points", self.types([box(c=(5, 0, 0), occluded=True)], pts, rules=RULES_V1))
+        full = {0: np.random.uniform(-1, 1, (300, 3)).astype("f4") * np.array([1.5, 0.8, 0.6]) + [5, 0, 0]}
+        self.assertNotIn("few_points", self.types([box(c=(5, 0, 0))], full))
+
+    def test_heading(self):
+        def track(yaw):
+            return [box(100 + f, c=(0, 3 * f, 0), yaw=yaw, frame=f, track_id=1) for f in range(6)] + \
+                   [box(200 + f, c=(10, 0, 0), yaw=0, frame=f, track_id=2) for f in range(6)] + \
+                   [box(300 + f, c=(-10, 0, 0), yaw=0, frame=f, track_id=3) for f in range(6)] + \
+                   [box(400 + f, c=(20, 0, 0), yaw=0, frame=f, track_id=4) for f in range(6)]
+        self.assertNotIn("heading", self.types(track(math.pi / 2)))
+        self.assertIn("heading", self.types(track(-math.pi / 2)))
+        parked = [box(10 + f, c=(10, 0, 0), yaw=math.pi, frame=f, track_id=9) for f in range(6)]
+        self.assertNotIn("heading", self.types(parked + track(math.pi / 2)))
+
+    def test_guideline_v1_rules(self):
+        # 1. Taxonomy: class lạ
+        self.assertIn("taxonomy", self.types([box(label="UFO")], rules=RULES_V1))
+        # 2. Range: Barrier > 30m, Pedestrian > 40m, Car > 50m
+        self.assertIn("out_of_range", self.types([box(c=(32, 0, 0), size=(2.0, 0.5, 1.0), label="Barrier")], rules=RULES_V1))
+        self.assertNotIn("out_of_range", self.types([box(c=(28, 0, 0), size=(2.0, 0.5, 1.0), label="Barrier")], rules=RULES_V1))
+        # 3. Barrier axis_free (hướng lấy theo bề ngang => width/length đổi chỗ vẫn hợp lệ)
+        self.assertNotIn("bad_size", self.types([box(c=(10, 0, 0), size=(0.55, 2.0, 0.95), label="Barrier")], rules=RULES_V1))
+        # 4. Size tolerance ±5% cho Car: chuẩn 3.8..5.3 => 5.50 nằm trong 5.3*1.05=5.565
+        self.assertNotIn("bad_size", self.types([box(c=(10, 0, 0), size=(5.50, 1.9, 1.6), label="Car")], rules=RULES_V1))
+        # 5. Size consistency ±5% trong track
+        tr = [
+            box(1, frame=0, size=(4.5, 1.9, 1.5), track_id=10, label="Car"),
+            box(2, frame=1, size=(4.5, 1.9, 1.5), track_id=10, label="Car"),
+            box(3, frame=2, size=(5.1, 1.9, 1.5), track_id=10, label="Car"),
+        ]
+        self.assertIn("size_consistency", self.types(tr, rules=RULES_V1))
+        # 6. Attributes: occluded > 6 frame, occluded+outside, track_reuse
+        pts = [5, 5, -1, 0, 0, 0, 4.5, 1.9, 1.5, 0, 0, 0, 0, 0, 0, 0]
+        ann = {"shapes": [], "tracks": [{"id": 50, "label_id": 1, "shapes": [
+            {"id": 1, "type": "cuboid", "frame": 0, "outside": False, "occluded": True, "points": pts},
+            {"id": 2, "type": "cuboid", "frame": 8, "outside": True, "occluded": True, "points": pts},
+            {"id": 3, "type": "cuboid", "frame": 10, "outside": False, "occluded": False, "points": pts},
+        ]}]}
+        labels = {1: "Car"}
+        loaded = load_annotations(ann, labels, stop_frame=12)
+        attr_issues = [i for i in run_checks(loaded, RULES_V1, raw_ann=ann, labels=labels) if i.type == "attributes"]
+        kinds = {i.details["kind"] for i in attr_issues}
+        self.assertEqual(kinds, {"long_occluded", "occluded_and_outside", "track_reuse"})
+
+    def test_demo_scene_clean(self):
+        gt, pts = make_demo_scene(0)
+        self.assertEqual(run_checks(gt, RULES_DEFAULT, pts), [])
+        self.assertEqual(run_checks(gt, RULES_V1, pts), [])
+
+    def test_empty_benchmark_raises_cleanly(self):
+        with self.assertRaises(ValueError):
+            run_benchmark([], None, RULES_V1)
+
+    def test_profile_validation(self):
+        self.assertEqual(validate_profile(RULES_V1.data), [])
+        self.assertTrue(len(validate_profile({"profile": ""})) > 0)
+
+
+class Loader(unittest.TestCase):
+    def test_cvat_json(self):
+        pts = [-0.56, 46.17, -1.09, 0, 0, -1.445, 4.84, 2.16, 2.15, 0, 0, 0, 0, 0, 0, 0]
+        ann = {"shapes": [], "tracks": [{"id": 7, "label_id": 3, "shapes": [
+            {"id": 1, "type": "cuboid", "frame": 0, "outside": False, "occluded": True, "points": pts},
+            {"id": 2, "type": "cuboid", "frame": 4, "outside": False, "occluded": False, "points": [p + 4 if i == 1 else p for i, p in enumerate(pts)]}]}]}
+        out = load_annotations(ann, {3: "car"}, stop_frame=6)
+        self.assertEqual(sorted(b.frame for b in out), [0, 1, 2, 3, 4, 5, 6])
+        mid = next(b for b in out if b.frame == 2)
+        self.assertTrue(mid.interpolated)
+        self.assertTrue(mid.occluded)
+        self.assertAlmostEqual(mid.center[1], 46.17 + 2, places=5)
+        self.assertAlmostEqual(out[0].yaw, -1.445)
+        self.assertEqual(out[0].label, "car")
+
+
+if __name__ == "__main__":
+    unittest.main()

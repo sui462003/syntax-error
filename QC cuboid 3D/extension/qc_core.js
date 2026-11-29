@@ -1,0 +1,512 @@
+// Lõi QC cuboid 3D (JS) - port chuẩn 1-1 của qccuboid/*.py. Dùng trong trình duyệt và Node.
+// Quy ước points CVAT: [0:3] tâm (x,y,z), [3:6] xoay (rx,ry,rz=yaw), [6:9] kích thước (dx,dy,dz).
+(function (root) {
+  const wrap = (a) => ((((a + Math.PI) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI)) - Math.PI;
+  const deg = (r) => (r * 180) / Math.PI;
+  const normName = (s) => (s || '').trim().toLowerCase().replace(/[ -]/g, '_');
+
+  const ISSUE_META = {
+    few_points: { label: 'Ít điểm LiDAR', color: '#e11d48', hint: 'Kiểm tra lại xem vật có tồn tại / có bị lệch hộp khỏi đám mây điểm hoặc cần bật occluded không.' },
+    bad_size: { label: 'Kích thước phi lý', color: '#ea580c', hint: 'Mở Top / Side / Front view chỉnh lại L × W × H cho khớp điểm và bảng tham chiếu.' },
+    overlap: { label: 'Chồng nhau', color: '#9333ea', hint: 'Kiểm tra có vẽ trùng 2 box cho cùng vật thể hoặc gộp sai Pedestrian/Two_wheels không.' },
+    heading: { label: 'Sai hướng / Yaw', color: '#dc2626', hint: 'Bật Cuboid orientation, xoay mũi tên đỏ theo đúng đầu xe / hướng di chuyển mượt qua các frame.' },
+    taxonomy: { label: 'Sai class', color: '#b91c1c', hint: 'Đổi nhãn về đúng 8 class chuẩn của guideline.' },
+    out_of_range: { label: 'Ngoài phạm vi', color: '#0284c7', hint: 'Vật vượt khoảng cách quy định (Vehicle ≤50m, VRU ≤40m, Barrier ≤30m): cân nhắc switch outside.' },
+    size_consistency: { label: 'Lệch kích thước track', color: '#d97706', hint: 'Khóa kích thước theo keyframe dày điểm nhất của track (sai lệch tối đa ±5%).' },
+    trajectory: { label: 'Nhảy quỹ đạo', color: '#c026d3', hint: 'Vật di chuyển quá nhanh giữa 2 frame: kiểm tra nhầm track ID hoặc lệch tâm box.' },
+    attributes: { label: 'Thuộc tính / Track ID', color: '#0d9488', hint: 'Không bật occluded + outside cùng lúc; bị che >6 frame cần kết thúc track và không tái sử dụng track_id.' },
+  };
+
+  // ---------------- tải annotation (kèm nội suy track như CVAT)
+  function fromPoints(p, o) {
+    return Object.assign(
+      { center: p.slice(0, 3), rot: p.slice(3, 6), size: p.slice(6, 9), interpolated: false, occluded: false, track_id: null },
+      o,
+    );
+  }
+  const yawOf = (b) => b.rot[2];
+
+  function loadAnnotations(ann, labels, stopFrame) {
+    labels = labels || {};
+    const name = (id) => labels[id] || labels[String(id)] || `label_${id}`;
+    const out = [];
+    for (const s of ann.shapes || []) {
+      if (s.type !== 'cuboid' || s.outside) continue;
+      out.push(fromPoints(s.points, { id: s.id, frame: s.frame, occluded: !!s.occluded, label: name(s.label_id) }));
+    }
+    for (const t of ann.tracks || []) {
+      const ks = (t.shapes || []).filter((s) => (s.type || 'cuboid') === 'cuboid').sort((a, b) => a.frame - b.frame);
+      ks.forEach((s, i) => {
+        if (s.outside) return;
+        const cur = fromPoints(s.points, { id: s.id, frame: s.frame, occluded: !!s.occluded, label: name(t.label_id), track_id: t.id });
+        out.push(cur);
+        const nxt = ks[i + 1];
+        const end = nxt ? nxt.frame : stopFrame != null ? stopFrame + 1 : s.frame + 1;
+        const nx = nxt && !nxt.outside ? nxt.points : null;
+        for (let f = s.frame + 1; f < end; f++) {
+          const c = Object.assign({}, cur, { frame: f, interpolated: true });
+          if (nx) {
+            const k = (f - s.frame) / (nxt.frame - s.frame);
+            const mix = (a, b) => a.map((v, j) => v + (b[j] - v) * k);
+            c.center = mix(cur.center, nx.slice(0, 3));
+            c.rot = mix(cur.rot, nx.slice(3, 6));
+            c.size = mix(cur.size, nx.slice(6, 9));
+          }
+          out.push(c);
+        }
+      });
+    }
+    return out;
+  }
+
+  // ---------------- hình học
+  function bevCorners(b) {
+    const hx = b.size[0] / 2, hy = b.size[1] / 2, c = Math.cos(yawOf(b)), s = Math.sin(yawOf(b));
+    return [[hx, hy], [-hx, hy], [-hx, -hy], [hx, -hy]].map(([x, y]) => [c * x - s * y + b.center[0], s * x + c * y + b.center[1]]);
+  }
+  function area(p) {
+    let a = 0;
+    for (let i = 0; i < p.length; i++) { const q = p[(i + 1) % p.length]; a += p[i][0] * q[1] - q[0] * p[i][1]; }
+    return Math.abs(a) / 2;
+  }
+  function clip(subject, cp) {
+    let out = subject;
+    for (let i = 0; i < cp.length && out.length; i++) {
+      const a = cp[i], b = cp[(i + 1) % cp.length], inp = out;
+      out = [];
+      const inside = (p) => (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]) >= -1e-12;
+      const inter = (p, q) => {
+        const den = (p[0] - q[0]) * (a[1] - b[1]) - (p[1] - q[1]) * (a[0] - b[0]);
+        if (Math.abs(den) < 1e-15) return q;
+        const t = ((p[0] - a[0]) * (a[1] - b[1]) - (p[1] - a[1]) * (a[0] - b[0])) / den;
+        return [p[0] + t * (q[0] - p[0]), p[1] + t * (q[1] - p[1])];
+      };
+      let s = inp[inp.length - 1];
+      for (const e of inp) {
+        if (inside(e)) { if (!inside(s)) out.push(inter(s, e)); out.push(e); }
+        else if (inside(s)) out.push(inter(s, e));
+        s = e;
+      }
+    }
+    return out;
+  }
+  const vol = (b) => Math.abs(b.size[0] * b.size[1] * b.size[2]);
+  function iou3d(a, b) {
+    const ra = 0.5 * Math.hypot(a.size[0], a.size[1]), rb = 0.5 * Math.hypot(b.size[0], b.size[1]);
+    if (Math.hypot(a.center[0] - b.center[0], a.center[1] - b.center[1]) > ra + rb) return 0;
+    const z = Math.min(a.center[2] + a.size[2] / 2, b.center[2] + b.size[2] / 2) - Math.max(a.center[2] - a.size[2] / 2, b.center[2] - b.size[2] / 2);
+    if (z <= 0) return 0;
+    const inter = area(clip(bevCorners(a), bevCorners(b))) * z;
+    const u = vol(a) + vol(b) - inter;
+    return inter > 0 && u > 0 ? inter / u : 0;
+  }
+  function pointsInBox(pts, b) {
+    const c = Math.cos(yawOf(b)), s = Math.sin(yawOf(b)), hx = b.size[0] / 2, hy = b.size[1] / 2, hz = b.size[2] / 2;
+    let n = 0;
+    for (let i = 0; i < pts.length; i += 3) {
+      const dx = pts[i] - b.center[0], dy = pts[i + 1] - b.center[1], dz = pts[i + 2] - b.center[2];
+      if (Math.abs(c * dx + s * dy) <= hx && Math.abs(-s * dx + c * dy) <= hy && Math.abs(dz) <= hz) n++;
+    }
+    return n;
+  }
+
+  // ---------------- luật & kiểm tra hợp lệ profile
+  function validateProfile(d) {
+    const e = [];
+    if (!d || typeof d !== 'object') return ['Profile phải là object JSON'];
+    if (!d.profile) e.push("Thiếu 'profile' (tên profile)");
+    if (!d.classes || typeof d.classes !== 'object' || !Object.keys(d.classes).length) e.push("Thiếu 'classes'");
+    else {
+      for (const [k, c] of Object.entries(d.classes)) {
+        for (const dim of ['length', 'width', 'height']) {
+          const r = c.size && c.size[dim];
+          if (!(Array.isArray(r) && r.length === 2 && Number.isFinite(r[0]) && Number.isFinite(r[1]) && r[0] <= r[1])) {
+            e.push(`classes.${k}.size.${dim} phải là [min, max] với min ≤ max`);
+          }
+        }
+        if (c.group && !(d.groups && d.groups[c.group])) e.push(`classes.${k}.group '${c.group}' không có trong 'groups'`);
+      }
+    }
+    for (const sec of ['size', 'points', 'overlap', 'heading']) if (!d[sec]) e.push(`Thiếu mục '${sec}'`);
+    if (d.heading && d.heading.front_axis && !['+x', '-x', '+y', '-y'].includes(d.heading.front_axis)) e.push('heading.front_axis phải là +x, -x, +y hoặc -y');
+    if (d.dt_seconds != null && !(d.dt_seconds > 0)) e.push('dt_seconds phải > 0');
+    return e;
+  }
+
+  function makeRules(data) {
+    const alias = {};
+    for (const [k, c] of Object.entries(data.classes || {})) {
+      alias[normName(k)] = k;
+      (c.aliases || []).forEach((a) => (alias[normName(a)] = k));
+    }
+    const canonical = (label) => {
+      const n = normName(label);
+      for (const c of [n, n.split('.').pop(), n.split('/').pop()]) if (alias[c]) return alias[c];
+      return null;
+    };
+    const cls = (l) => { const k = canonical(l); return k ? data.classes[k] : null; };
+    const groupCfg = (l) => { const c = cls(l); return c && c.group && data.groups && data.groups[c.group] ? data.groups[c.group] : {}; };
+    return { data, canonical, cls, groupCfg, isVehicle: (l) => !!(cls(l) && cls(l).is_vehicle) };
+  }
+
+  const issue = (type, severity, b, message, extra) =>
+    Object.assign({ type, severity, frame: b.frame, shape_id: b.id, track_id: b.track_id ?? null, label: b.label, message, other_id: null, details: {}, fix: null }, extra || {});
+  const key = (i) => `${i.shape_id}|${i.frame}`;
+  const lengthWidth = (b, fa, axisFree) =>
+    axisFree ? [Math.max(b.size[0], b.size[1]), Math.min(b.size[0], b.size[1])] : fa[1] === 'x' ? [b.size[0], b.size[1]] : [b.size[1], b.size[0]];
+
+  // 0. taxonomy
+  function checkTaxonomy(boxes, R) {
+    const cfg = R.data.taxonomy || {};
+    if (!cfg.enabled) return [];
+    const out = [];
+    for (const b of boxes) {
+      if (R.canonical(b.label) == null) {
+        out.push(issue('taxonomy', 'high', b, `Class '${b.label}' không nằm trong danh sách class của guideline`));
+      }
+    }
+    return out;
+  }
+
+  // 1. ít điểm
+  function checkPoints(boxes, pbf, R) {
+    const cfg = R.data.points;
+    if (cfg.enabled === false || !pbf) return [];
+    const skipOcc = !!cfg.skip_occluded;
+    const out = [];
+    for (const b of boxes) {
+      if (skipOcc && b.occluded) continue;
+      const pts = pbf[b.frame], cls = R.cls(b.label);
+      if (!pts || !cls) continue;
+      const d = Math.hypot(b.center[0], b.center[1]);
+      const need = Math.max(cfg.min_floor || 1, Math.ceil((cls.min_points ?? 5) * Math.min(1, ((cfg.ref_distance || 20) / Math.max(d, 1e-3)) ** 2)));
+      const n = pointsInBox(pts, b);
+      if (n < need) {
+        let sev = n === 0 ? 'high' : 'medium';
+        if (b.occluded && sev === 'high') sev = 'medium';
+        const occNote = b.occluded ? ' (đang occluded)' : '';
+        out.push(issue('few_points', sev, b, `Chỉ có ${n} điểm LiDAR (cần ≥ ${need} ở khoảng cách ${d.toFixed(1)} m)${occNote}`, { details: { points: n, required: need, distance: +d.toFixed(2) } }));
+      }
+    }
+    return out;
+  }
+
+  // 2. kích thước
+  function checkSize(boxes, R) {
+    const cfg = R.data.size, fa = R.data.heading.front_axis || '+x';
+    if (cfg.enabled === false) return [];
+    const out = [];
+    for (const b of boxes) {
+      if (b.size.some((v) => v < (cfg.min_dim || 0.05))) {
+        out.push(issue('bad_size', 'high', b, `Kích thước ≤ 0 hoặc quá nhỏ: [${b.size.map((v) => v.toFixed(2))}]`));
+        continue;
+      }
+      const cls = R.cls(b.label);
+      if (!cls) continue;
+      const axisFree = !!cls.axis_free;
+      const tol = Number(R.groupCfg(b.label).size_tolerance || 0);
+      const [L, W] = lengthWidth(b, fa, axisFree);
+      const bad = []; let worst = 0;
+      for (const [n, v] of [['length', L], ['width', W], ['height', b.size[2]]]) {
+        const [lo0, hi0] = cls.size[n];
+        const lo = lo0 * (1 - tol), hi = hi0 * (1 + tol);
+        if (v < lo - 1e-9 || v > hi + 1e-9) {
+          worst = Math.max(worst, v < lo ? (lo - v) / Math.max(lo, 1e-6) : (v - hi) / Math.max(hi, 1e-6));
+          const tolTxt = tol > 0 ? ` (±${Math.round(tol * 100)}%)` : '';
+          bad.push(`${n}=${v.toFixed(2)}m (chuẩn ${lo0}–${hi0}m${tolTxt})`);
+        }
+      }
+      if (bad.length) out.push(issue('bad_size', worst >= (cfg.high_if_off_by || 0.5) ? 'high' : 'medium', b, 'Kích thước phi lý cho class: ' + bad.join('; '), { details: { off_ratio: +worst.toFixed(3) } }));
+    }
+    return out;
+  }
+
+  // 2b. phạm vi khoảng cách
+  function checkRange(boxes, R) {
+    const cfg = R.data.range || {};
+    if (!cfg.enabled) return [];
+    const out = [];
+    for (const b of boxes) {
+      const g = R.groupCfg(b.label);
+      if (g.max_range_m == null) continue;
+      const d = Math.hypot(b.center[0], b.center[1]);
+      if (d > g.max_range_m) {
+        out.push(issue('out_of_range', d > g.max_range_m * 1.1 ? 'medium' : 'low', b,
+          `Ngoài phạm vi cho phép: ${d.toFixed(1)} m > ${g.max_range_m} m (nhóm ${g.label || b.label})`,
+          { details: { distance: +d.toFixed(2), max_range_m: g.max_range_m } }));
+      }
+    }
+    return out;
+  }
+
+  // 2c. nhất quán kích thước theo track
+  function median(xs) { const s = xs.slice().sort((a, b) => a - b), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; }
+  function checkSizeConsistency(boxes, R) {
+    const cfg = R.data.size_consistency || {};
+    if (!cfg.enabled) return [];
+    const maxDev = Number(cfg.max_deviation ?? 0.05), fa = R.data.heading.front_axis || '+x';
+    const tracks = new Map();
+    for (const b of boxes) if (b.track_id != null && !b.interpolated) {
+      if (!tracks.has(b.track_id)) tracks.set(b.track_id, []);
+      tracks.get(b.track_id).push(b);
+    }
+    const out = [];
+    for (const [tid, bs] of tracks) {
+      if (bs.length < 2) continue;
+      const cls = R.cls(bs[0].label) || {}, axisFree = !!cls.axis_free;
+      const dims = bs.map((b) => [...lengthWidth(b, fa, axisFree), b.size[2]]);
+      const med = [0, 1, 2].map((k) => median(dims.map((d) => d[k])));
+      bs.forEach((b, idx) => {
+        const d = dims[idx], diffs = []; let worst = 0;
+        ['length', 'width', 'height'].forEach((name, k) => {
+          const ref = med[k];
+          if (ref <= 1e-6) return;
+          const ratio = Math.abs(d[k] - ref) / ref;
+          if (ratio > maxDev + 1e-6) {
+            worst = Math.max(worst, ratio);
+            diffs.push(`${name}=${d[k].toFixed(2)}m lệch ${(ratio * 100).toFixed(1)}% so với chuẩn track ${ref.toFixed(2)}m`);
+          }
+        });
+        if (diffs.length) {
+          out.push(issue('size_consistency', worst >= maxDev * 3 ? 'high' : 'medium', b,
+            `Kích thước không nhất quán trong track #${tid} (cho phép ±${Math.round(maxDev * 100)}%): ` + diffs.join('; '),
+            { details: { max_deviation: +worst.toFixed(3) } }));
+        }
+      });
+    }
+    return out;
+  }
+
+  // 3. chồng nhau
+  function checkOverlap(boxes, R) {
+    const cfg = R.data.overlap;
+    if (cfg.enabled === false) return [];
+    const allowed = new Set((cfg.allowed_pairs || []).map((p) => [...new Set(p.map(normName))].sort().join('|')));
+    const byFrame = new Map();
+    for (const b of boxes) { if (!byFrame.has(b.frame)) byFrame.set(b.frame, []); byFrame.get(b.frame).push(b); }
+    const out = [];
+    for (const [f, bs] of byFrame) {
+      for (let i = 0; i < bs.length; i++) for (let j = i + 1; j < bs.length; j++) {
+        let a = bs[i], b = bs[j];
+        if (a.id > b.id) [a, b] = [b, a];
+        if (a.track_id != null && a.track_id === b.track_id) continue;
+        const ca = R.canonical(a.label), cb = R.canonical(b.label);
+        if (ca && cb && allowed.has([...new Set([normName(ca), normName(cb)])].sort().join('|'))) continue;
+        const v = iou3d(a, b);
+        if (v > cfg.max_iou) out.push(issue('overlap', v >= (cfg.high_iou || 0.5) ? 'high' : 'medium', a, `Chồng nhau với #${b.id} (${b.label}), IoU 3D = ${v.toFixed(2)}`, { other_id: b.id, details: { iou: +v.toFixed(3) } }));
+      }
+    }
+    return out;
+  }
+
+  // 4. hướng
+  function frontVector(yaw, fa) {
+    let v = fa[1] === 'x' ? [Math.cos(yaw), Math.sin(yaw)] : [-Math.sin(yaw), Math.cos(yaw)];
+    return fa[0] === '+' ? v : [-v[0], -v[1]];
+  }
+  function trackVelocities(boxes, R) {
+    const dt = R.data.dt_seconds || 0.5, cfg = R.data.heading, tracks = new Map();
+    for (const b of boxes) if (b.track_id != null) { if (!tracks.has(b.track_id)) tracks.set(b.track_id, []); tracks.get(b.track_id).push(b); }
+    const raw = new Map(), perFrame = new Map();
+    for (const [tid, bs] of tracks) {
+      bs.sort((a, b) => a.frame - b.frame);
+      bs.forEach((b, i) => {
+        const p = i > 0 ? bs[i - 1] : b, n = i + 1 < bs.length ? bs[i + 1] : b;
+        if (n.frame === p.frame) return;
+        const k = (n.frame - p.frame) * dt, v = [(n.center[0] - p.center[0]) / k, (n.center[1] - p.center[1]) / k];
+        raw.set(`${tid}|${b.frame}`, v);
+        if (R.isVehicle(bs[0].label) || cfg.vehicle_only === false) { if (!perFrame.has(b.frame)) perFrame.set(b.frame, []); perFrame.get(b.frame).push(v); }
+      });
+    }
+    const ego = new Map();
+    if ((cfg.ego_motion || 'median') === 'median') for (const [f, vs] of perFrame) if (vs.length >= 3) ego.set(f, [median(vs.map((v) => v[0])), median(vs.map((v) => v[1]))]);
+    const out = new Map();
+    for (const [k, v] of raw) { const e = ego.get(+k.split('|')[1]) || [0, 0]; out.set(k, [v[0] - e[0], v[1] - e[1]]); }
+    return out;
+  }
+  function checkHeading(boxes, R) {
+    const cfg = R.data.heading;
+    if (cfg.enabled === false) return [];
+    const fa = cfg.front_axis || '+x', dt = R.data.dt_seconds || 0.5, out = [], vel = trackVelocities(boxes, R);
+    const vehOK = (b) => {
+      const cls = R.cls(b.label) || {};
+      if (cls.axis_free) return false;
+      return cfg.vehicle_only === false || R.isVehicle(b.label);
+    };
+    for (const b of boxes) {
+      if (b.track_id == null || !vehOK(b)) continue;
+      const v = vel.get(`${b.track_id}|${b.frame}`);
+      if (!v) continue;
+      const sp = Math.hypot(v[0], v[1]);
+      if (sp < (cfg.min_speed_mps || 1)) continue;
+      const h = frontVector(yawOf(b), fa);
+      const ang = deg(Math.acos(Math.max(-1, Math.min(1, (h[0] * v[0] + h[1] * v[1]) / sp))));
+      if (ang > (cfg.reverse_angle_deg || 135)) out.push(issue('heading', 'high', b, `Hướng ngược chiều di chuyển: lệch ${ang.toFixed(0)}° (tốc độ ${sp.toFixed(1)} m/s)`, { details: { angle_deg: +ang.toFixed(1), speed: +sp.toFixed(2), kind: 'velocity' } }));
+    }
+    const flagged = new Set(out.map(key)), tracks = new Map(), maxRate = cfg.max_yaw_rate_deg_s;
+    for (const b of boxes) if (b.track_id != null && !b.interpolated && vehOK(b)) { if (!tracks.has(b.track_id)) tracks.set(b.track_id, []); tracks.get(b.track_id).push(b); }
+    for (const [tid, bs] of tracks) {
+      bs.sort((a, b) => a.frame - b.frame);
+      for (let i = 0; i + 1 < bs.length; i++) {
+        const p = bs[i], n = bs[i + 1];
+        if (flagged.has(`${p.id}|${p.frame}`) || flagged.has(`${n.id}|${n.frame}`)) continue;
+        const d = Math.abs(deg(wrap(yawOf(n) - yawOf(p))));
+        if (d > (cfg.flip_angle_deg || 150)) {
+          out.push(issue('heading', 'medium', n, `Hướng đảo ${d.toFixed(0)}° so với frame ${p.frame} của cùng track`, { details: { angle_deg: +d.toFixed(1), kind: 'flip' } }));
+        } else if (maxRate && d > 30) {
+          const span = Math.max((n.frame - p.frame) * dt, dt), rate = d / span;
+          if (rate > maxRate) out.push(issue('heading', 'medium', n, `Yaw nhảy ${d.toFixed(0)}° trong ${span.toFixed(1)}s (${rate.toFixed(0)}°/s > ${maxRate}°/s) so với frame ${p.frame}`, { details: { angle_deg: +d.toFixed(1), yaw_rate: +rate.toFixed(1), kind: 'yaw_jump' } }));
+        }
+      }
+    }
+    return out;
+  }
+
+  // 5. quỹ đạo
+  function checkTrajectory(boxes, R) {
+    const cfg = R.data.trajectory || {};
+    if (!cfg.enabled) return [];
+    const vel = trackVelocities(boxes, R), out = [];
+    for (const b of boxes) {
+      if (b.track_id == null) continue;
+      const cls = R.cls(b.label);
+      if (!cls || cls.max_speed_mps == null) continue;
+      const v = vel.get(`${b.track_id}|${b.frame}`);
+      if (!v) continue;
+      const sp = Math.hypot(v[0], v[1]), lim = Number(cls.max_speed_mps);
+      if (sp > lim) out.push(issue('trajectory', sp > lim * 1.5 ? 'high' : 'medium', b, `Quỹ đạo nhảy bất thường: tốc độ ${sp.toFixed(1)} m/s > ${lim.toFixed(1)} m/s (${b.label})`, { details: { speed: +sp.toFixed(2), max_speed_mps: lim } }));
+    }
+    return out;
+  }
+
+  // 6. thuộc tính & track ID
+  function checkAttributes(boxes, R, rawAnn, labels) {
+    const cfg = R.data.attributes || {};
+    if (!cfg.enabled) return [];
+    const out = [], maxOcc = cfg.max_occluded_frames;
+    if (maxOcc) {
+      const tracks = new Map();
+      for (const b of boxes) if (b.track_id != null) { if (!tracks.has(b.track_id)) tracks.set(b.track_id, []); tracks.get(b.track_id).push(b); }
+      for (const [tid, bs] of tracks) {
+        bs.sort((a, b) => a.frame - b.frame);
+        let run = 0, startB = null, reported = false, prevF = null;
+        for (const b of bs) {
+          if (b.occluded && (prevF === null || b.frame === prevF + 1)) {
+            if (run === 0) startB = b;
+            run++;
+            if (run > maxOcc && !reported) {
+              const target = !startB.interpolated ? startB : b;
+              out.push(issue('attributes', 'medium', target, `Track #${tid} bật occluded liên tiếp > ${maxOcc} frame (từ frame ${startB.frame}): cần kết thúc track`, { details: { kind: 'long_occluded' } }));
+              reported = true;
+            }
+          } else {
+            run = b.occluded ? 1 : 0;
+            startB = b.occluded ? b : null;
+            reported = false;
+          }
+          prevF = b.frame;
+        }
+      }
+    }
+    if (rawAnn) {
+      const name = (id) => (labels && (labels[id] || labels[String(id)])) || `label_${id}`;
+      const forbidBoth = cfg.forbid_occluded_and_outside !== false;
+      const forbidReuse = cfg.forbid_track_reuse !== false;
+      for (const s of rawAnn.shapes || []) {
+        if (s.type === 'cuboid' && forbidBoth && s.occluded && s.outside) {
+          out.push(issue('attributes', 'medium', { id: s.id, frame: s.frame, track_id: null, label: name(s.label_id) }, 'Bật đồng thời occluded và outside (vi phạm guideline)', { details: { kind: 'occluded_and_outside' } }));
+        }
+      }
+      for (const t of rawAnn.tracks || []) {
+        const lbl = name(t.label_id);
+        const ks = (t.shapes || []).filter((s) => (s.type || 'cuboid') === 'cuboid').sort((a, b) => a.frame - b.frame);
+        let outsideFrame = null;
+        for (const s of ks) {
+          if (forbidBoth && s.occluded && s.outside) {
+            out.push(issue('attributes', 'medium', { id: s.id, frame: s.frame, track_id: t.id, label: lbl }, `Track #${t.id} bật đồng thời occluded và outside`, { details: { kind: 'occluded_and_outside' } }));
+          }
+          if (s.outside) outsideFrame = s.frame;
+          else if (outsideFrame !== null && forbidReuse) {
+            out.push(issue('attributes', 'high', { id: s.id, frame: s.frame, track_id: t.id, label: lbl }, `Tái sử dụng track_id #${t.id}: đã outside ở frame ${outsideFrame}, xuất hiện lại ở frame ${s.frame}`, { details: { outside_frame: outsideFrame, kind: 'track_reuse' } }));
+            outsideFrame = null;
+          }
+        }
+      }
+    }
+    return out;
+  }
+
+  function runChecks(boxes, R, pbf, rawAnn, labels) {
+    let issues = [
+      ...checkTaxonomy(boxes, R),
+      ...checkPoints(boxes, pbf, R),
+      ...checkSize(boxes, R),
+      ...checkRange(boxes, R),
+      ...checkSizeConsistency(boxes, R),
+      ...checkOverlap(boxes, R),
+      ...checkHeading(boxes, R),
+      ...checkTrajectory(boxes, R),
+      ...checkAttributes(boxes, R, rawAnn, labels),
+    ];
+    if (!R.data.report_interpolated) {
+      const valid = new Set(boxes.filter((b) => !b.interpolated).map((b) => `${b.id}|${b.frame}`));
+      if (rawAnn) {
+        (rawAnn.shapes || []).forEach((s) => valid.add(`${s.id}|${s.frame}`));
+        (rawAnn.tracks || []).forEach((t) => (t.shapes || []).forEach((s) => valid.add(`${s.id}|${s.frame}`)));
+      }
+      issues = issues.filter((i) => valid.has(key(i)));
+    }
+    const ord = { high: 0, medium: 1, low: 2 };
+    return issues.sort((a, b) => a.frame - b.frame || ord[a.severity] - ord[b.severity] || (a.type < b.type ? -1 : a.type > b.type ? 1 : 0) || a.shape_id - b.shape_id);
+  }
+
+  // ---------------- PCD + zip (chỉ đọc)
+  function parsePcd(buf) {
+    const u8 = new Uint8Array(buf), txt = new TextDecoder('latin1').decode(u8.subarray(0, Math.min(u8.length, 2048)));
+    const m = /DATA\s+(\w+)\s*\n/.exec(txt);
+    if (!m) throw new Error('PCD không hợp lệ');
+    const head = txt.slice(0, m.index), start = m.index + m[0].length, kv = {};
+    head.split('\n').forEach((l) => { const p = l.trim().split(/\s+/); if (p[0] && p[0][0] !== '#') kv[p[0].toUpperCase()] = p.slice(1); });
+    const fields = kv.FIELDS, sizes = kv.SIZE.map(Number), counts = (kv.COUNT || fields.map(() => '1')).map(Number), n = Number(kv.POINTS[0]);
+    const mode = m[1].toLowerCase();
+    if (mode !== 'binary') throw new Error('Chỉ hỗ trợ PCD binary (DATA ' + mode + ')');
+    let stride = 0; const off = {};
+    fields.forEach((f, i) => { off[f] = stride; stride += sizes[i] * counts[i]; });
+    if (kv.TYPE.slice(0, 3).join('') !== 'FFF' || sizes[0] !== 4) throw new Error('x,y,z phải là float32');
+    const dv = new DataView(buf, u8.byteOffset + start), out = new Float32Array(n * 3);
+    let k = 0;
+    for (let i = 0; i < n; i++) {
+      const x = dv.getFloat32(i * stride + off.x, true), y = dv.getFloat32(i * stride + off.y, true), z = dv.getFloat32(i * stride + off.z, true);
+      if (isFinite(x + y + z)) { out[k++] = x; out[k++] = y; out[k++] = z; }
+    }
+    return out.subarray(0, k);
+  }
+  async function readZip(buf) {
+    const dv = new DataView(buf), u8 = new Uint8Array(buf);
+    let e = u8.length - 22;
+    while (e >= 0 && dv.getUint32(e, true) !== 0x06054b50) e--;
+    if (e < 0) throw new Error('Không phải file zip');
+    const n = dv.getUint16(e + 10, true); let p = dv.getUint32(e + 16, true); const files = [];
+    for (let i = 0; i < n; i++) {
+      const method = dv.getUint16(p + 10, true), csize = dv.getUint32(p + 20, true), nl = dv.getUint16(p + 28, true), el = dv.getUint16(p + 30, true), cl = dv.getUint16(p + 32, true), lo = dv.getUint32(p + 42, true);
+      files.push({ name: new TextDecoder().decode(u8.subarray(p + 46, p + 46 + nl)), method, csize, lo });
+      p += 46 + nl + el + cl;
+    }
+    files.sort((a, b) => (a.name < b.name ? -1 : 1));
+    const out = [];
+    for (const f of files) {
+      const ds = f.lo + 30 + dv.getUint16(f.lo + 26, true) + dv.getUint16(f.lo + 28, true), raw = u8.slice(ds, ds + f.csize);
+      let data = raw.buffer;
+      if (f.method === 8) data = await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer();
+      out.push({ name: f.name, data });
+    }
+    return out;
+  }
+
+  const api = {
+    ISSUE_META, loadAnnotations, iou3d, makeRules, validateProfile, runChecks,
+    checkTaxonomy, checkPoints, checkSize, checkRange, checkSizeConsistency, checkOverlap, checkHeading, checkTrajectory, checkAttributes,
+    parsePcd, readZip, pointsInBox,
+  };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.QC = api;
+})(typeof self !== 'undefined' ? self : this);
