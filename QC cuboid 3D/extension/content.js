@@ -9,6 +9,8 @@
   const BUILTIN_FILES = ['guideline_3d_cuboid_v1', 'default'];
   const JOBS_LIST_PATH = /^\/jobs\/?$/;
   const ANNOTATION_JOB_PATH = /\/jobs\/([1-9]\d*)\/?$/;
+  const FRAME_PAGE_SIZE = 50;
+  const ISSUE_PAGE_SIZE = 100;
 
   // ---------------- cầu nối sang MAIN world (nhảy frame & inspect không reload trang)
   let reqSeq = 1;
@@ -43,13 +45,16 @@
     frameMode: 'all', // 'all' | 'current' | 'specific'
     selectedFrame: '',
     currentCvatFrame: null,
-    groupByFrame: true,
     filterType: 'all',
     filterSev: 'all',
+    framePage: 0,
+    expandedFrame: null,
+    issuePage: 0,
   };
   const listChecks = new Map();
   let selectedListCheck = null;
   let annotationCheck = null;
+  let reportIndex = null;
 
   function loadCustoms() {
     try { state.customs = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}'); } catch (_) { state.customs = {}; }
@@ -127,7 +132,6 @@
                 <button data-fmode="current">Frame hiện tại</button>
               </div>
               <select class="qc-select" id="qc-frame-pick" style="width:135px"><option value="">Chọn frame…</option></select>
-              <label class="qc-field"><input type="checkbox" id="qc-group-chk" checked> Nhóm theo frame</label>
             </div>
             <div class="qc-chips" id="qc-type-chips"></div>
           </div>
@@ -380,6 +384,7 @@
     state.selectedFrame = '';
     state.filterType = 'all';
     state.filterSev = 'all';
+    resetResultPage();
     $('#qc-frame-now').textContent = check?.jobUrl ? `Job #${check.jobId}` : '';
     $$('#qc-frame-seg button').forEach((button) => {
       button.hidden = Boolean(check?.jobUrl) && button.dataset.fmode === 'current';
@@ -453,6 +458,7 @@
       if (isDisplayed(check)) {
         state.filterType = 'all';
         state.selectedFrame = '';
+        resetResultPage();
         if (!jobUrl) {
           // Giữ frame mới nếu người dùng đã đổi frame trong lúc tải LiDAR.
           if (state.currentCvatFrame === frameAtStart) updateCurrentFrame(canvasFrame);
@@ -510,37 +516,69 @@
     if (index < 0) return;
     const body = $('.qc-body');
     const scrollTop = body.scrollTop;
-    const collapsedFrames = new Set(
-      $$('#qc-results .qc-frame-group.collapsed').map((group) => group.dataset.frame),
-    );
 
     issues.splice(index, 1);
+    reportIndex = null;
     check.dismissedCount++;
-    if (!issues.some((issue) => issue.type === state.filterType)) state.filterType = 'all';
+    if (state.filterType !== 'all' && !issues.some((issue) => issue.type === state.filterType)) state.filterType = 'all';
     if (state.selectedFrame !== '' && !issues.some((issue) => issue.frame === Number(state.selectedFrame))) {
       state.selectedFrame = '';
     }
     updateResultControls();
     renderResults();
-
-    $$('#qc-results .qc-frame-group').forEach((group) => {
-      group.classList.toggle('collapsed', collapsedFrames.has(group.dataset.frame));
-    });
     body.scrollTop = scrollTop;
     if (!check.running) setCheckStatus(check, `Đã bỏ qua lỗi ở frame ${item.frame} trong lượt QC này.`, 'ok');
   }
 
   // ---------------- lọc & hiển thị kết quả
-  function getFilteredIssues(issues) {
-    let list = issues;
-    if (state.frameMode === 'current' && state.currentCvatFrame != null) {
-      list = list.filter((i) => i.frame === state.currentCvatFrame);
-    } else if (state.selectedFrame !== '') {
-      list = list.filter((i) => i.frame === Number(state.selectedFrame));
+  function resetResultPage() {
+    state.framePage = 0;
+    state.expandedFrame = null;
+    state.issuePage = 0;
+  }
+
+  function indexReport(report) {
+    const byFrame = new Map();
+    const typeCounts = new Map();
+    let nHigh = 0;
+    let nMed = 0;
+    for (const issue of report.issues) {
+      let group = byFrame.get(issue.frame);
+      if (!group) {
+        group = { frame: issue.frame, issues: [], high: 0 };
+        byFrame.set(issue.frame, group);
+      }
+      group.issues.push(issue);
+      if (issue.severity === 'high') {
+        group.high++;
+        nHigh++;
+      }
+      if (issue.severity === 'medium') nMed++;
+      typeCounts.set(issue.type, (typeCounts.get(issue.type) ?? 0) + 1);
     }
-    if (state.filterType !== 'all') list = list.filter((i) => i.type === state.filterType);
-    if (state.filterSev !== 'all') list = list.filter((i) => i.severity === state.filterSev);
-    return list;
+    const groups = [...byFrame.values()].sort((a, b) => a.frame - b.frame);
+    return { report, groups, byFrame, typeCounts, nHigh, nMed };
+  }
+
+  function getFilteredFrames(index) {
+    const { frameMode, currentCvatFrame, selectedFrame, filterType, filterSev } = state;
+    const frame = frameMode === 'current' && currentCvatFrame != null
+      ? currentCvatFrame
+      : selectedFrame === '' ? null : Number(selectedFrame);
+    const group = index.byFrame.get(frame);
+    const groups = frame === null ? index.groups : group ? [group] : [];
+    if (filterType === 'all' && filterSev === 'all') return groups;
+
+    const filtered = [];
+    for (const group of groups) {
+      const issues = group.issues.filter((issue) =>
+        (filterType === 'all' || issue.type === filterType) &&
+        (filterSev === 'all' || issue.severity === filterSev));
+      if (issues.length) {
+        filtered.push({ frame: group.frame, issues, high: issues.filter((issue) => issue.severity === 'high').length });
+      }
+    }
+    return filtered;
   }
 
   function renderResults() {
@@ -550,6 +588,7 @@
     $('#qc-metrics').style.display = report ? 'grid' : 'none';
     $('#qc-filters').style.display = report?.issues.length ? 'block' : 'none';
     if (!report) {
+      reportIndex = null;
       const empty = document.createElement('div');
       empty.className = 'qc-empty';
       empty.textContent = check?.running ? 'Đang kiểm tra…' : 'Chưa có kết quả QC.';
@@ -557,50 +596,138 @@
       return;
     }
     const { issues: all, boxCount, hasPointCloud } = report;
+    const pick = $('#qc-frame-pick');
+    if (reportIndex?.report !== report) {
+      reportIndex = indexReport(report);
+      pick.innerHTML = '<option value="">Tất cả frame có lỗi</option>' +
+        reportIndex.groups.map(({ frame, issues }) =>
+          `<option value="${frame}">Frame ${frame} (${issues.length} lỗi)</option>`).join('');
+    }
+    pick.value = state.selectedFrame;
 
-    const nHigh = all.filter((i) => i.severity === 'high').length;
-    const nMed = all.filter((i) => i.severity === 'medium').length;
+    const { nHigh, nMed, typeCounts } = reportIndex;
     $('#m-total-box').textContent = boxCount;
     $('#m-total-err').textContent = all.length;
     $('#m-high').textContent = nHigh;
     $('#m-med').textContent = nMed;
     $('#m-err-box').className = 'qc-metric ' + (all.length === 0 ? 'ok' : nHigh > 0 ? 'high' : 'med');
 
-    // Frame picker
-    const frameCounts = new Map();
-    all.forEach((i) => frameCounts.set(i.frame, (frameCounts.get(i.frame) || 0) + 1));
-    const pick = $('#qc-frame-pick');
-    const curPick = state.selectedFrame;
-    pick.innerHTML = '<option value="">Tất cả frame có lỗi</option>' +
-      [...frameCounts.keys()].sort((a, b) => a - b)
-        .map((f) => `<option value="${f}" ${String(f) === String(curPick) ? 'selected' : ''}>Frame ${f} (${frameCounts.get(f)} lỗi)</option>`)
-        .join('');
-
     // Type chips
-    const typeCounts = {};
-    all.forEach((i) => (typeCounts[i.type] = (typeCounts[i.type] || 0) + 1));
     const chips = $('#qc-type-chips');
     chips.innerHTML = `<button class="qc-chip ${state.filterType === 'all' ? 'active' : ''}" data-type="all">Tất cả (${all.length})</button>` +
-      Object.entries(typeCounts).map(([t, cnt]) => {
+      [...typeCounts].map(([t, cnt]) => {
         const meta = QC.ISSUE_META[t] || { label: t, color: '#64748b' };
-        return `<button class="qc-chip ${state.filterType === t ? 'active' : ''}" data-type="${t}"><span class="dot" style="background:${meta.color}"></span>${esc(meta.label)} (${cnt})</button>`;
+        return `<button class="qc-chip ${state.filterType === t ? 'active' : ''}" data-type="${esc(t)}"><span class="dot" style="background:${meta.color}"></span>${esc(meta.label)} (${cnt})</button>`;
       }).join('');
     chips.querySelectorAll('.qc-chip').forEach((btn) => {
-      btn.onclick = () => { state.filterType = btn.dataset.type; renderResults(); };
+      btn.onclick = () => {
+        if (state.filterType === btn.dataset.type) return;
+        state.filterType = btn.dataset.type;
+        resetResultPage();
+        renderResults();
+      };
     });
 
-    const filtered = getFilteredIssues(all);
     if (all.length === 0) {
       box.innerHTML = check.dismissedCount
         ? `<div class="qc-empty">Đã bỏ qua ${check.dismissedCount} lỗi. Danh sách lượt QC này đã trống.</div>`
         : `<div class="qc-empty"><b>Không phát hiện lỗi nào</b> trong ${boxCount} cuboid (đếm điểm LiDAR: ${hasPointCloud ? 'có' : 'không'}).</div>`;
       return;
     }
-    if (filtered.length === 0) {
+    const groups = getFilteredFrames(reportIndex);
+    if (groups.length === 0) {
       box.innerHTML = `<div class="qc-empty">Không có lỗi khớp bộ lọc hiện tại${state.frameMode === 'current' && state.currentCvatFrame != null ? ` (Frame ${state.currentCvatFrame})` : ''}.</div>`;
       return;
     }
+    renderFramePage(check, groups);
+  }
 
+  function lastPage(total, pageSize) {
+    return Math.max(0, Math.ceil(total / pageSize) - 1);
+  }
+
+  function prependPageNav(container, page, total, pageSize, label, onPage) {
+    if (total <= pageSize) return;
+    const last = lastPage(total, pageSize);
+    const start = page * pageSize + 1;
+    const end = Math.min(start + pageSize - 1, total);
+    const nav = document.createElement('div');
+    nav.className = 'qc-page-nav';
+    nav.setAttribute('role', 'group');
+    nav.setAttribute('aria-label', `Phân trang ${label}`);
+    nav.innerHTML = `
+      <span>${start}–${end} / ${total} ${label} · Trang ${page + 1}/${last + 1}</span>
+      <div class="qc-page-buttons">
+        <button type="button" class="qc-btn sm" data-step="-1" ${page === 0 ? 'disabled' : ''}>‹ Trước</button>
+        <button type="button" class="qc-btn sm" data-step="1" ${page === last ? 'disabled' : ''}>Sau ›</button>
+      </div>`;
+    nav.querySelectorAll('button').forEach((button) => {
+      button.onclick = () => {
+        onPage(page + Number(button.dataset.step));
+        const nextButton = container.querySelector(`.qc-page-nav button[data-step="${button.dataset.step}"]:enabled`)
+          || container.querySelector('.qc-page-nav button:enabled');
+        nextButton?.focus({ preventScroll: true });
+      };
+    });
+    container.prepend(nav);
+  }
+
+  function renderFramePage(check, groups) {
+    const box = $('#qc-results');
+    state.framePage = Math.min(state.framePage, lastPage(groups.length, FRAME_PAGE_SIZE));
+    const start = state.framePage * FRAME_PAGE_SIZE;
+    const visible = groups.slice(start, start + FRAME_PAGE_SIZE);
+    box.innerHTML = visible.map(({ frame, issues, high }) => `
+      <div class="qc-frame-group" data-frame="${frame}">
+        <button type="button" class="qc-frame-head" aria-controls="qc-frame-detail-${frame}" aria-expanded="false">
+          <span><span class="qc-frame-arrow" aria-hidden="true">▸</span> Frame ${frame}</span>
+          <span class="qc-frame-count${high ? ' high' : ''}">${issues.length} lỗi${high ? ` (${high} nghiêm trọng)` : ''}</span>
+        </button>
+        <div class="qc-frame-body" id="qc-frame-detail-${frame}" hidden></div>
+      </div>`).join('');
+
+    prependPageNav(box, state.framePage, groups.length, FRAME_PAGE_SIZE, 'frame', (page) => {
+      resetResultPage();
+      state.framePage = page;
+      renderFramePage(check, groups);
+      $('.qc-body').scrollTop = 0;
+    });
+
+    let openHeader = null;
+    box.querySelectorAll('.qc-frame-head').forEach((header, idx) => {
+      const group = visible[idx];
+      const open = () => {
+        openHeader = header;
+        header.setAttribute('aria-expanded', 'true');
+        const detail = header.nextElementSibling;
+        detail.hidden = false;
+        renderFrameIssues(check, group, detail);
+      };
+      header.onclick = () => {
+        const wasOpen = openHeader === header;
+        if (openHeader) {
+          openHeader.setAttribute('aria-expanded', 'false');
+          const detail = openHeader.nextElementSibling;
+          detail.hidden = true;
+          detail.replaceChildren();
+          openHeader = null;
+        }
+        state.expandedFrame = wasOpen ? null : group.frame;
+        state.issuePage = 0;
+        if (!wasOpen) open();
+      };
+      if (state.expandedFrame === group.frame) open();
+    });
+    if (!openHeader) {
+      state.expandedFrame = null;
+      state.issuePage = 0;
+    }
+  }
+
+  function renderFrameIssues(check, group, detail) {
+    state.issuePage = Math.min(state.issuePage, lastPage(group.issues.length, ISSUE_PAGE_SIZE));
+    const start = state.issuePage * ISSUE_PAGE_SIZE;
+    const issues = group.issues.slice(start, start + ISSUE_PAGE_SIZE);
     const issueHtml = (i, idx) => {
       const meta = QC.ISSUE_META[i.type] || { label: i.type, color: '#64748b', hint: '' };
       const sevLabel = i.severity === 'high' ? 'Nghiêm trọng' : i.severity === 'medium' ? 'Cảnh báo' : 'Lưu ý';
@@ -629,29 +756,11 @@
         </div>`;
     };
 
-    if (state.groupByFrame) {
-      const byFrame = new Map();
-      filtered.forEach((item, idx) => {
-        if (!byFrame.has(item.frame)) byFrame.set(item.frame, []);
-        byFrame.get(item.frame).push({ item, idx });
-      });
-      box.innerHTML = [...byFrame.entries()].sort((a, b) => a[0] - b[0]).map(([f, arr]) => {
-        const hi = arr.filter((x) => x.item.severity === 'high').length;
-        return `
-          <div class="qc-frame-group" data-frame="${f}">
-            <div class="qc-frame-head">
-              <span>▾ Frame ${f}</span>
-              <span style="font-weight:600;color:${hi ? '#dc2626' : '#475569'}">${arr.length} lỗi${hi ? ` (${hi} nghiêm trọng)` : ''}</span>
-            </div>
-            <div class="qc-frame-body">${arr.map((x) => issueHtml(x.item, x.idx)).join('')}</div>
-          </div>`;
-      }).join('');
-      box.querySelectorAll('.qc-frame-head').forEach((h) => {
-        h.onclick = () => h.parentElement.classList.toggle('collapsed');
-      });
-    } else {
-      box.innerHTML = filtered.map((item, idx) => issueHtml(item, idx)).join('');
-    }
+    detail.innerHTML = issues.map(issueHtml).join('');
+    prependPageNav(detail, state.issuePage, group.issues.length, ISSUE_PAGE_SIZE, 'lỗi', (page) => {
+      state.issuePage = page;
+      renderFrameIssues(check, group, detail);
+    });
 
     // Từ danh sách Jobs, Soi 3D mở riêng frame và giữ báo cáo trong tab hiện tại.
     const triggerInspect = async (item) => {
@@ -674,8 +783,8 @@
         setStatus((res && res.message) || 'Không điều khiển được CVAT (hãy kiểm tra lại trang job)', 'err');
       }
     };
-    box.querySelectorAll('.qc-issue').forEach((el) => {
-      const item = filtered[Number(el.dataset.idx)];
+    detail.querySelectorAll('.qc-issue').forEach((el) => {
+      const item = issues[Number(el.dataset.idx)];
       if (!check.jobUrl) {
         el.ondblclick = (e) => {
           if (e.target.closest('.qc-issue-actions')) return;
@@ -696,6 +805,7 @@
       $$('#qc-frame-seg button').forEach((b) => b.classList.toggle('active', b === btn));
       state.frameMode = btn.dataset.fmode;
       state.selectedFrame = '';
+      resetResultPage();
       if (state.frameMode === 'current') {
         const st = await bridge('GET_STATE');
         if (!isDisplayed(check)) return;
@@ -706,13 +816,13 @@
   });
   $('#qc-frame-pick').onchange = (e) => {
     state.selectedFrame = e.target.value;
+    resetResultPage();
     if (state.selectedFrame !== '') {
       state.frameMode = 'all';
       $$('#qc-frame-seg button').forEach((b) => b.classList.toggle('active', b.dataset.fmode === 'all'));
     }
     renderResults();
   };
-  $('#qc-group-chk').onchange = (e) => { state.groupByFrame = e.target.checked; renderResults(); };
 
   // Theo dõi frame hiện tại khi người dùng lướt frame trên CVAT
   setInterval(async () => {
@@ -722,6 +832,7 @@
     const st = await bridge('GET_STATE');
     if (!isDisplayed(check)) return;
     if (st?.ok && updateCurrentFrame(st.frame) && state.frameMode === 'current' && check.report?.issues.length) {
+      resetResultPage();
       renderResults();
     }
   }, 1200);
