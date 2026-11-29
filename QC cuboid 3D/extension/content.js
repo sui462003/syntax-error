@@ -121,7 +121,7 @@
           </div>
 
           <div id="qc-filters" style="display:none">
-            <div class="qc-row" style="justify-content:space-between;margin-bottom:8px">
+            <div class="qc-row qc-frame-filter-row">
               <div class="qc-seg" id="qc-frame-seg">
                 <button class="active" data-fmode="all">Tất cả frame</button>
                 <button data-fmode="current">Frame hiện tại</button>

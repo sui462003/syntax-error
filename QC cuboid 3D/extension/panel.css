@@ -205,6 +205,8 @@
   margin-bottom: 6px;
 }
 .qc-row:last-child { margin-bottom: 0; }
+.qc-frame-filter-row { margin-bottom: 8px; }
+.qc-frame-filter-row > .qc-field { margin-inline-start: auto; }
 .qc-field {
   display: inline-flex;
   align-items: center;
