@@ -4,9 +4,14 @@
   const wrap = (a) => ((((a + Math.PI) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI)) - Math.PI;
   const deg = (r) => (r * 180) / Math.PI;
   const normName = (s) => (s || '').trim().toLowerCase().replace(/[ -]/g, '_');
+  const DEFAULT_FLOATING_GAP_M = 0.35;
+  const GROUND_CELL_M = 0.5;
+  const GROUND_RESIDUAL_M = 0.1;
+  const MAX_GROUND_SLOPE = 0.6;
 
   const ISSUE_META = {
     few_points: { label: 'Ít điểm LiDAR', color: '#e11d48', hint: 'Kiểm tra lại xem vật có tồn tại / có bị lệch hộp khỏi đám mây điểm hoặc cần bật occluded không.' },
+    floating_box: { label: 'Box lơ lửng', color: '#0891b2', hint: 'Mở Side hoặc Front view để kiểm tra khoảng hở giữa đáy box và mặt đất.' },
     bad_size: { label: 'Kích thước phi lý', color: '#ea580c', hint: 'Mở Top / Side / Front view chỉnh lại L × W × H cho khớp điểm và bảng tham chiếu.' },
     overlap: { label: 'Chồng nhau', color: '#9333ea', hint: 'Kiểm tra có vẽ trùng 2 box cho cùng vật thể hoặc gộp sai Pedestrian/Two_wheels không.' },
     heading: { label: 'Sai hướng / Yaw', color: '#dc2626', hint: 'Bật Cuboid orientation, xoay mũi tên đỏ theo đúng đầu xe / hướng di chuyển mượt qua các frame.' },
@@ -57,6 +62,38 @@
       });
     }
     return out;
+  }
+
+  // Phép kiểm lơ lửng dùng tọa độ mà annotator đang thấy trên frame hiện tại.
+  function withLiveFrame(boxes, snapshot) {
+    if (!snapshot?.ok || !Array.isArray(snapshot.cuboids)) return boxes;
+    const saved = new Map();
+    for (const box of boxes) {
+      if (box.frame !== snapshot.frame) continue;
+      const id = box.track_id == null ? `shape:${box.id}` : `track:${box.track_id}`;
+      saved.set(id, box);
+    }
+    const replaced = new Set(), live = [];
+    for (const item of snapshot.cuboids) {
+      if (!Number.isInteger(item.clientId) || !['shape', 'track'].includes(item.objectType) ||
+          !Array.isArray(item.points) || item.points.length !== 9 || !item.points.every(Number.isFinite)) continue;
+      const old = saved.get(`${item.objectType}:${item.serverId}`);
+      if (old) replaced.add(old);
+      if (item.outside) continue;
+      const changed = old
+        ? [...old.center, ...old.rot, ...old.size].some((v, i) => Math.abs(v - item.points[i]) > 1e-6)
+        : item.serverId == null;
+      live.push(fromPoints(item.points, {
+        id: old?.id ?? (item.objectType === 'shape' ? item.serverId : null) ?? -1 - item.clientId,
+        frame: snapshot.frame,
+        label: item.label || old?.label || 'Cuboid',
+        track_id: item.objectType === 'track' ? item.serverId : null,
+        occluded: item.occluded,
+        interpolated: item.objectType === 'track' && !item.keyframe && !changed,
+        client_id: item.clientId,
+      }));
+    }
+    return boxes.filter((box) => !replaced.has(box)).concat(live);
   }
 
   // ---------------- hình học
@@ -130,6 +167,17 @@
     for (const sec of ['size', 'points', 'overlap', 'heading']) if (!d[sec]) e.push(`Thiếu mục '${sec}'`);
     if (d.heading && d.heading.front_axis && !['+x', '-x', '+y', '-y'].includes(d.heading.front_axis)) e.push('heading.front_axis phải là +x, -x, +y hoặc -y');
     if (d.dt_seconds != null && !(d.dt_seconds > 0)) e.push('dt_seconds phải > 0');
+    if ('floating' in d) {
+      const f = d.floating;
+      if (!f || typeof f !== 'object' || Array.isArray(f)) {
+        e.push('floating phải là object JSON');
+      } else {
+        if ('enabled' in f && typeof f.enabled !== 'boolean') e.push('floating.enabled phải là true hoặc false');
+        if ('max_gap_m' in f && (!Number.isFinite(f.max_gap_m) || f.max_gap_m < 0)) {
+          e.push('Khoảng hở tối đa phải là số không âm');
+        }
+      }
+    }
     return e;
   }
 
@@ -187,6 +235,211 @@
         const occNote = b.occluded ? ' (đang occluded)' : '';
         out.push(issue('few_points', sev, b, `Chỉ có ${n} điểm LiDAR (cần ≥ ${need} ở khoảng cách ${d.toFixed(1)} m)${occNote}`, { details: { points: n, required: need, distance: +d.toFixed(2) } }));
       }
+    }
+    return out;
+  }
+
+  function floatingSettings(profile) {
+    return {
+      enabled: profile?.floating?.enabled !== false,
+      max_gap_m: profile?.floating?.max_gap_m ?? DEFAULT_FLOATING_GAP_M,
+    };
+  }
+
+  function fitRoadPlane(points) {
+    const n = points.length;
+    let mx = 0, my = 0, mz = 0;
+    for (const [x, y, z] of points) { mx += x / n; my += y / n; mz += z / n; }
+    let xx = 0, yy = 0, xy = 0, xz = 0, yz = 0;
+    for (const [x, y, z] of points) {
+      const dx = x - mx, dy = y - my, dz = z - mz;
+      xx += dx * dx; yy += dy * dy; xy += dx * dy; xz += dx * dz; yz += dy * dz;
+    }
+    const det = xx * yy - xy * xy;
+    if (det <= 1e-6) return null;
+    const a = (xz * yy - yz * xy) / det;
+    const b = (yz * xx - xz * xy) / det;
+    if (Math.hypot(a, b) > MAX_GROUND_SLOPE) return null;
+    return { a, b, c: mz - a * mx - b * my };
+  }
+
+  const roadZ = (plane, x, y) => plane.a * x + plane.b * y + plane.c;
+  const roadResidual = (plane, [x, y, z]) => Math.abs(z - roadZ(plane, x, y));
+
+  function estimateGround(samples, hx, hy) {
+    if (samples.length < 8) return null;
+    const bins = new Map();
+    for (const p of samples) {
+      const id = `${Math.floor(p[0] / GROUND_CELL_M)}:${Math.floor(p[1] / GROUND_CELL_M)}`;
+      if (!bins.has(id)) bins.set(id, []);
+      bins.get(id).push(p);
+    }
+    // Mỗi ô có một phiếu, dù bên trong có rất nhiều điểm ở một ổ gà.
+    const cells = [...bins.values()].map((bin) => {
+      bin.sort((a, b) => a[2] - b[2]);
+      return bin[Math.floor((bin.length - 1) / 4)];
+    });
+    const minCells = Math.max(6, Math.ceil(cells.length * 0.55));
+    if (cells.length < minCells) return null;
+
+    function support(plane) {
+      if (!plane) return null;
+      const inliers = [];
+      let loss = 0, minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+      for (const p of cells) {
+        const error = roadResidual(plane, p);
+        if (error > GROUND_RESIDUAL_M) continue;
+        inliers.push(p);
+        loss += error;
+        minX = Math.min(minX, p[0]); maxX = Math.max(maxX, p[0]);
+        minY = Math.min(minY, p[1]); maxY = Math.max(maxY, p[1]);
+      }
+      if (inliers.length < minCells || maxX - minX < Math.max(0.5, hx) ||
+          maxY - minY < Math.max(0.5, hy)) return null;
+      return { plane, inliers, loss };
+    }
+
+    // RANSAC với seed cố định để hai lần QC cho cùng kết quả.
+    let seed = 0x9e3779b9, best = null;
+    function index(n) {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+      return Math.floor(seed * n / 4294967296);
+    }
+    const n = cells.length;
+    for (let attempt = 0; attempt < 96; attempt++) {
+      const i = index(n);
+      let j = index(n - 1), k = index(n - 2);
+      if (j >= i) j++;
+      if (k >= Math.min(i, j)) k++;
+      if (k >= Math.max(i, j)) k++;
+      const candidate = support(fitRoadPlane([cells[i], cells[j], cells[k]]));
+      if (!candidate) continue;
+      if (!best || candidate.inliers.length > best.inliers.length ||
+          (candidate.inliers.length === best.inliers.length && candidate.loss < best.loss)) best = candidate;
+      if (best.inliers.length === n) break;
+    }
+    if (!best) return null;
+    const refined = support(fitRoadPlane(best.inliers));
+    if (refined && refined.inliers.length >= best.inliers.length) best = refined;
+    let count = 0;
+    for (const p of samples) if (roadResidual(best.plane, p) <= GROUND_RESIDUAL_M) count++;
+    return count >= 8 ? { ...best.plane, count, cells: best.inliers.length } : null;
+  }
+
+  function floatingBottomCorners(box, c, s) {
+    const [hx, hy, hz] = box.size.map((v) => v / 2);
+    const [rx, ry] = box.rot;
+    const cx = Math.cos(rx), sx = Math.sin(rx), cy = Math.cos(ry), sy = Math.sin(ry);
+    // CVAT dùng Euler XYZ. Đưa kết quả về hệ ngang theo yaw dùng để fit nền.
+    return [-hx, hx].flatMap((x) => [-hy, hy].map((y) => {
+      const vx = c * x - s * y, vy = s * x + c * y;
+      const wx = cy * vx - sy * hz, wz = -sy * vx - cy * hz;
+      const wy = cx * vy - sx * wz;
+      return [c * wx + s * wy, -s * wx + c * wy, box.center[2] + sx * vy + cx * wz];
+    }));
+  }
+
+  function measureFloating(b, pts, maxGap, frameBoxes) {
+    if (!pts?.length) return { reason: 'missing-pcd' };
+    if (pts.length < 24) return { reason: 'no-ground' };
+    const [cx, cy] = b.center;
+    const yaw = yawOf(b);
+    if (![...b.center, ...b.rot].every(Number.isFinite) || b.size.some((v) => !Number.isFinite(v) || v <= 0)) {
+      return { reason: 'invalid-box' };
+    }
+
+    const c = Math.cos(yaw), s = Math.sin(yaw);
+    const corners = floatingBottomCorners(b, c, s);
+    const hx = Math.max(...corners.map((p) => Math.abs(p[0])));
+    const hy = Math.max(...corners.map((p) => Math.abs(p[1])));
+    const outerX = hx + 1.4, outerY = hy + 1.4;
+    const minBottom = Math.min(...corners.map((p) => p[2]));
+    const maxBottom = Math.max(...corners.map((p) => p[2]));
+    const zReach = MAX_GROUND_SLOPE * Math.hypot(outerX, outerY);
+    const lowZ = minBottom - Math.max(3, maxGap + 1) - zReach;
+    const highZ = maxBottom + zReach;
+    const reachX = Math.abs(c) * outerX + Math.abs(s) * outerY;
+    const reachY = Math.abs(s) * outerX + Math.abs(c) * outerY;
+    const neighbors = [];
+    for (const other of frameBoxes) {
+      if (other === b) continue;
+      const [x, y, z] = other.center;
+      const [hw, hd, hh] = other.size.map((v) => v / 2);
+      const radius = Math.hypot(hw, hd);
+      if (Math.abs(x - cx) > reachX + radius || Math.abs(y - cy) > reachY + radius ||
+          z + hh < lowZ || z - hh > highZ) continue;
+      const angle = yawOf(other);
+      neighbors.push({ x, y, z, hw, hd, hh, c: Math.cos(angle), s: Math.sin(angle) });
+    }
+    const around = [], nearby = [], under = [];
+    for (let i = 0; i < pts.length; i += 3) {
+      const z = pts[i + 2];
+      if (!(lowZ <= z && z <= highZ)) continue;
+      const dx = pts[i] - cx, dy = pts[i + 1] - cy;
+      if (Math.abs(dx) > reachX || Math.abs(dy) > reachY) continue;
+      const x = c * dx + s * dy, y = -s * dx + c * dy;
+      const ax = Math.abs(x), ay = Math.abs(y);
+      if (ax <= outerX && ay <= outerY) {
+        // Điểm nằm trong box bên cạnh thuộc vật thể, không dùng để ước lượng nền.
+        if (neighbors.some((n) => {
+          const ox = pts[i] - n.x, oy = pts[i + 1] - n.y;
+          return Math.abs(z - n.z) <= n.hh &&
+            Math.abs(n.c * ox + n.s * oy) <= n.hw && Math.abs(-n.s * ox + n.c * oy) <= n.hd;
+        })) continue;
+        const sample = [x, y, z];
+        if (ax <= hx && ay <= hy) {
+          if (z <= minBottom + GROUND_RESIDUAL_M) under.push(sample);
+        }
+        else {
+          around.push(sample);
+          if (ax <= hx + 0.8 && ay <= hy + 0.8) nearby.push(sample);
+        }
+      }
+    }
+    const reference = estimateGround(around, hx, hy) || estimateGround(nearby.concat(under), hx, hy);
+    if (!reference) return { reason: 'no-ground' };
+    const gaps = corners.map(([x, y, z]) => z - roadZ(reference, x, y));
+    const gap = Math.min(...gaps);
+    const bottom = corners[gaps.indexOf(gap)][2];
+    return {
+      bottom, ground: bottom - gap, gap, gaps, count: reference.count, groundCells: reference.cells,
+      slopeDeg: deg(Math.atan(Math.hypot(reference.a, reference.b))),
+    };
+  }
+
+  function checkFloating(boxes, pbf, R, stats = {}) {
+    const { enabled, max_gap_m: maxGap } = floatingSettings(R.data);
+    Object.assign(stats, { enabled, total: 0, checked: 0, missingPcd: 0 });
+    const out = [];
+    if (!enabled) return out;
+    const byFrame = new Map();
+    for (const b of boxes) {
+      if (!byFrame.has(b.frame)) byFrame.set(b.frame, []);
+      byFrame.get(b.frame).push(b);
+    }
+    for (const b of boxes) {
+      const selected = b.client_id != null && b.client_id === stats.selectedClientId;
+      const skipped = b.interpolated && !R.data.report_interpolated;
+      const measurement = skipped ? { reason: 'interpolated' } : measureFloating(b, pbf?.[b.frame], maxGap, byFrame.get(b.frame));
+      if (selected) stats.selected = { ...measurement, frame: b.frame, id: b.client_id };
+      if (skipped) continue;
+      stats.total++;
+      if (measurement.reason) {
+        if (measurement.reason === 'missing-pcd') stats.missingPcd++;
+        continue;
+      }
+      stats.checked++;
+      const { bottom, ground, gap, gaps, count, groundCells, slopeDeg } = measurement;
+      if (gap <= maxGap + 1e-6) continue;
+      out.push(issue('floating_box', 'medium', b,
+        `Khoảng hở nhỏ nhất ở bốn góc đáy là ${gap.toFixed(2)} m (ngưỡng ${maxGap} m).`, {
+          details: {
+            gap_m: +gap.toFixed(3), ground_z_m: +ground.toFixed(3), bottom_z_m: +bottom.toFixed(3),
+            ground_points: count, ground_cells: groundCells, ground_slope_deg: +slopeDeg.toFixed(1),
+            corner_gaps_m: gaps.map((v) => +v.toFixed(3)),
+            max_gap_m: maxGap, ...(b.client_id == null ? {} : { client_id: b.client_id }),
+          },
+        }));
     }
     return out;
   }
@@ -436,7 +689,7 @@
     return out;
   }
 
-  function runChecks(boxes, R, pbf, rawAnn, labels) {
+  function runChecks(boxes, R, pbf, rawAnn, labels, { floating, floatingBoxes = boxes } = {}) {
     let issues = [
       ...checkTaxonomy(boxes, R),
       ...checkPoints(boxes, pbf, R),
@@ -456,28 +709,71 @@
       }
       issues = issues.filter((i) => valid.has(key(i)));
     }
+    for (const item of checkFloating(floatingBoxes, pbf, R, floating)) issues.push(item);
     const ord = { high: 0, medium: 1, low: 2 };
     return issues.sort((a, b) => a.frame - b.frame || ord[a.severity] - ord[b.severity] || (a.type < b.type ? -1 : a.type > b.type ? 1 : 0) || a.shape_id - b.shape_id);
   }
 
   // ---------------- PCD + zip (chỉ đọc)
   function parsePcd(buf) {
-    const u8 = new Uint8Array(buf), txt = new TextDecoder('latin1').decode(u8.subarray(0, Math.min(u8.length, 2048)));
-    const m = /DATA\s+(\w+)\s*\n/.exec(txt);
+    const u8 = new Uint8Array(buf);
+    const txt = new TextDecoder('latin1').decode(u8.subarray(0, 65536));
+    const m = /^DATA[ \t]+(\w+)[ \t]*\r?\n/im.exec(txt);
     if (!m) throw new Error('PCD không hợp lệ');
     const head = txt.slice(0, m.index), start = m.index + m[0].length, kv = {};
     head.split('\n').forEach((l) => { const p = l.trim().split(/\s+/); if (p[0] && p[0][0] !== '#') kv[p[0].toUpperCase()] = p.slice(1); });
-    const fields = kv.FIELDS, sizes = kv.SIZE.map(Number), counts = (kv.COUNT || fields.map(() => '1')).map(Number), n = Number(kv.POINTS[0]);
+    const fields = (kv.FIELDS || []).map((f) => f.toLowerCase());
+    const counts = kv.COUNT ? kv.COUNT.map(Number) : fields.map(() => 1);
+    const axes = ['x', 'y', 'z'].map((axis) => fields.indexOf(axis));
+    const n = Number(kv.POINTS?.[0]);
+    if (!Number.isSafeInteger(n) || n < 0 || axes.some((axis) => axis < 0) ||
+        counts.length !== fields.length || counts.some((c) => !Number.isSafeInteger(c) || c < 1)) {
+      throw new Error('Header PCD thiếu POINTS hoặc trường tọa độ x, y, z hợp lệ');
+    }
     const mode = m[1].toLowerCase();
-    if (mode !== 'binary') throw new Error('Chỉ hỗ trợ PCD binary (DATA ' + mode + ')');
-    let stride = 0; const off = {};
-    fields.forEach((f, i) => { off[f] = stride; stride += sizes[i] * counts[i]; });
-    if (kv.TYPE.slice(0, 3).join('') !== 'FFF' || sizes[0] !== 4) throw new Error('x,y,z phải là float32');
-    const dv = new DataView(buf, u8.byteOffset + start), out = new Float32Array(n * 3);
+    const body = u8.subarray(start);
+    if (mode !== 'ascii' && mode !== 'binary') throw new Error('Chưa hỗ trợ PCD DATA ' + mode);
+    if (n > body.length) throw new Error('PCD thiếu dữ liệu điểm');
+    const out = new Float32Array(n * 3);
     let k = 0;
-    for (let i = 0; i < n; i++) {
-      const x = dv.getFloat32(i * stride + off.x, true), y = dv.getFloat32(i * stride + off.y, true), z = dv.getFloat32(i * stride + off.z, true);
-      if (isFinite(x + y + z)) { out[k++] = x; out[k++] = y; out[k++] = z; }
+    const append = (x, y, z) => {
+      if (Number.isFinite(x) && Number.isFinite(y) && Number.isFinite(z)) {
+        out[k++] = x;
+        out[k++] = y;
+        out[k++] = z;
+      }
+    };
+
+    if (mode === 'ascii') {
+      let stride = 0;
+      const offsets = counts.map((count) => { const offset = stride; stride += count; return offset; });
+      const [x, y, z] = axes.map((axis) => offsets[axis]);
+      let read = 0;
+      for (const line of new TextDecoder().decode(body).split(/\r?\n/)) {
+        const text = line.trim();
+        if (!text || text.startsWith('#')) continue;
+        if (read >= n) break;
+        const cols = text.split(/\s+/);
+        if (cols.length < stride) throw new Error('PCD ASCII thiếu cột dữ liệu');
+        append(Number(cols[x]), Number(cols[y]), Number(cols[z]));
+        read++;
+      }
+      if (read < n) throw new Error('PCD ASCII thiếu điểm so với header');
+    } else {
+      const sizes = (kv.SIZE || []).map(Number);
+      if (sizes.length !== fields.length || sizes.some((size) => !Number.isSafeInteger(size) || size < 1) ||
+          axes.some((axis) => kv.TYPE?.[axis]?.toUpperCase() !== 'F' || sizes[axis] !== 4)) {
+        throw new Error('Tọa độ x, y, z trong PCD binary phải là float32');
+      }
+      let stride = 0;
+      const offsets = sizes.map((size, i) => { const offset = stride; stride += size * counts[i]; return offset; });
+      if (body.length < n * stride) throw new Error('PCD binary thiếu điểm so với header');
+      const [x, y, z] = axes.map((axis) => offsets[axis]);
+      const dv = new DataView(body.buffer, body.byteOffset, body.byteLength);
+      for (let i = 0; i < n; i++) {
+        const offset = i * stride;
+        append(dv.getFloat32(offset + x, true), dv.getFloat32(offset + y, true), dv.getFloat32(offset + z, true));
+      }
     }
     return out.subarray(0, k);
   }
@@ -504,8 +800,8 @@
   }
 
   const api = {
-    ISSUE_META, loadAnnotations, iou3d, makeRules, validateProfile, runChecks,
-    checkTaxonomy, checkPoints, checkSize, checkRange, checkSizeConsistency, checkOverlap, checkHeading, checkTrajectory, checkAttributes,
+    ISSUE_META, floatingSettings, loadAnnotations, withLiveFrame, iou3d, makeRules, validateProfile, runChecks,
+    checkTaxonomy, checkPoints, checkFloating, checkSize, checkRange, checkSizeConsistency, checkOverlap, checkHeading, checkTrajectory, checkAttributes,
     parsePcd, readZip, pointsInBox,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.QC = api;

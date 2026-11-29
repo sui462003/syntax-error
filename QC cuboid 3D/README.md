@@ -20,15 +20,21 @@ Các quy tắc đã ánh xạ trực tiếp từ **3D Cuboid Annotation Guidelin
 
 Các ngưỡng ước lượng không có số cụ thể trong guideline (như `min_points`, `max_speed_mps`, `max_yaw_rate_deg_s`) được ghi rõ trong mục `assumptions` của file JSON và hiển thị ở tab **Hướng dẫn** trong extension.
 
-## 2. Chrome Extension (cập nhật 0.2.0)
+## 2. Chrome Extension (cập nhật 0.2.6)
 1. Nếu vừa sửa file trong `rules/`, chạy `python scripts/sync_rules.py` để đồng bộ vào `extension/rules/`.
 2. Chrome → `chrome://extensions` → bật **Developer mode** → **Load unpacked** → chọn thư mục `extension` (nếu đã cài bản cũ thì chỉ cần bấm biểu tượng **Reload ↻** trên thẻ extension, rồi tải lại tab CVAT).
 3. Mở một job CVAT (`/tasks/X/jobs/Y`), bấm nút **QC 3D** ở góc phải dưới:
+   - Kéo góc trên bên trái của popup vào trong để thu nhỏ, hoặc kéo ra ngoài để mở rộng.
    - **Tab Kiểm tra QC:** chọn profile (mặc định `guideline_3d_cuboid_v1`), bấm **▶ Chạy QC**.
      - Lọc theo **Tất cả frame**, **Frame hiện tại** (tự cập nhật khi lướt frame), hoặc chọn riêng 1 frame; bật/tắt **Nhóm theo frame**; lọc theo loại lỗi bằng các chip màu.
+     - Bật **Dùng dữ liệu LiDAR (tải PCD)** để kiểm tra box lơ lửng. QC ước lượng mặt phẳng đường từ các điểm LiDAR trải rộng quanh box và loại các điểm lệch như nhiễu hoặc điểm dưới ổ gà. QC báo **Cảnh báo** khi cả bốn góc đáy đều cách mặt đường bên dưới quá 0,35 m theo profile mặc định.
+     - Dòng **Box lơ lửng** cho biết số box đã kiểm, số cảnh báo và số box bị bỏ qua vì thiếu dữ liệu hoặc thiếu điểm nền tin cậy. Profile cũ dùng ngưỡng mặc định nếu chưa lưu thiết lập này.
+     - Chọn box trên canvas rồi chạy QC để xem khoảng hở hoặc lý do box bị bỏ qua. Phép kiểm lơ lửng dùng cả vị trí chưa lưu ở frame đang mở nếu đọc được trạng thái CVAT.
      - **Ấn đúp vào thẻ lỗi** (hoặc bấm **Soi 3D**) để nhảy tới đúng frame và kích hoạt/inspect cuboid ngay trong CVAT 3D + làm nổi bật ở sidebar Objects **mà không tải lại trang**.
+     - Bấm **Bỏ qua lỗi** cạnh **Soi 3D** để ẩn thẻ lỗi trong lượt QC hiện tại. Lượt chạy tiếp theo sẽ kiểm tra lại cuboid.
      - Xuất báo cáo **JSON** / **CSV**.
    - **Tab Quản lý Profile:** tạo mới, nhân bản, chỉnh sửa trực tiếp toàn bộ thông số guideline (nhóm, bảng class L×W×H, ngưỡng điểm/IoU/yaw/thuộc tính) bằng form, **Nhập JSON** hoặc **Xuất file JSON** để dùng lại cho Python CLI.
+     - Trong **Ngưỡng các bộ kiểm tra**, dùng ô **Kiểm box lơ lửng** và chỉnh **Khoảng hở tối đa (m)**. Lưu profile để áp dụng cho lần chạy tiếp theo.
 
 ## 3. Python CLI & Benchmark (CVAT local)
 ```powershell

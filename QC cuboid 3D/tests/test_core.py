@@ -96,6 +96,23 @@ class Checkers(unittest.TestCase):
         parked = [box(10 + f, c=(10, 0, 0), yaw=math.pi, frame=f, track_id=9) for f in range(6)]
         self.assertNotIn("heading", self.types(parked + track(math.pi / 2)))
 
+    def test_floating_box(self):
+        legacy = Rules({k: v for k, v in RULES_V1.data.items() if k != "floating"})
+        floor = [[x, y, 0] for x in (-2, -1, 0, 1, 2) for y in (-1, 1)]
+        object_points = [[i / 20 - 0.75, 0, 0.7] for i in range(30)]
+        clutter = [[x, y, 0.65] for x, y, _ in floor]
+        cloud = np.asarray(floor + object_points + clutter, dtype=np.float32)
+        elevated = box(51, c=(0, 0, 1.5))
+        grounded = box(52, frame=1, c=(0, 0, 0.75))
+        missing = box(53, frame=2, c=(0, 0, 1.5))
+        sparse = box(54, frame=3, c=(0, 0, 1.5))
+        pbf = {0: cloud, 1: cloud, 3: cloud[:4]}
+        warnings = [i for i in run_checks([elevated, grounded, missing, sparse], legacy, pbf)
+                    if i.type == "floating_box"]
+        self.assertEqual([(i.shape_id, i.details["gap_m"]) for i in warnings], [(51, 0.75)])
+        disabled = Rules({**legacy.data, "floating": {"enabled": False}})
+        self.assertNotIn("floating_box", self.types([elevated], pbf, rules=disabled))
+
     def test_guideline_v1_rules(self):
         # 1. Taxonomy: class lạ
         self.assertIn("taxonomy", self.types([box(label="UFO")], rules=RULES_V1))

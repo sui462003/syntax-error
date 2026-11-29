@@ -85,10 +85,42 @@
     return { ok: false, reason: 'Không tự chuyển được frame trong CVAT player' };
   }
 
-  function findClientState(store, shapeId, trackId) {
+  function readFrameCuboids(jobId) {
+    const annotation = findReduxStore()?.getState()?.annotation;
+    const frame = annotation?.player?.frame;
+    const annotations = annotation?.annotations;
+    if (annotation?.job?.instance?.id !== jobId || !Number.isInteger(frame?.number) ||
+        frame.fetching || annotations?.initialized === false || !Array.isArray(annotations?.states)) {
+      return { ok: false };
+    }
+    const cuboids = [];
+    for (const state of annotations.states) {
+      if (state.frame !== frame.number || state.shapeType !== 'cuboid' || state.isGroundTruth ||
+          !['shape', 'track'].includes(state.objectType)) continue;
+      const points = state.points?.slice(0, 9);
+      if (!points || points.length !== 9 || !points.every(Number.isFinite)) continue;
+      cuboids.push({
+        clientId: state.clientID,
+        serverId: state.serverID ?? null,
+        objectType: state.objectType,
+        points: Array.from(points),
+        label: state.label?.name,
+        outside: !!state.outside,
+        occluded: !!state.occluded,
+        keyframe: state.keyframe !== false,
+      });
+    }
+    return { ok: true, frame: frame.number, selectedClientId: annotations.activatedStateID ?? null, cuboids };
+  }
+
+  function findClientState(store, shapeId, trackId, clientId) {
     if (!store) return null;
     try {
       const states = store.getState()?.annotation?.annotations?.states || [];
+      if (Number.isInteger(clientId)) {
+        const byClient = states.find((s) => s.clientID === clientId && s.shapeType === 'cuboid');
+        if (byClient) return byClient;
+      }
       if (trackId != null) {
         const byTrack = states.find((s) => s.serverID === trackId && s.objectType === 'track');
         if (byTrack) return byTrack;
@@ -162,7 +194,7 @@
     return { activated, clientID };
   }
 
-  async function inspectObject({ frame, shapeId, trackId }) {
+  async function inspectObject({ frame, shapeId, trackId, clientId }) {
     const nav = await goToFrame(frame);
     if (!nav.ok) return { ok: false, message: nav.reason };
 
@@ -170,7 +202,7 @@
     // Chờ thêm một chút để danh sách state của frame mới sẵn sàng
     let target = null;
     for (let i = 0; i < 15; i++) {
-      target = findClientState(store, shapeId, trackId);
+      target = findClientState(store, shapeId, trackId, clientId);
       if (target) break;
       await sleep(80);
     }
@@ -199,6 +231,8 @@
     try {
       if (action === 'GET_STATE') {
         result = { ok: true, frame: getCurrentFrame(), idMap: getServerToClientMap() };
+      } else if (action === 'GET_FRAME_CUBOIDS') {
+        result = readFrameCuboids(payload.jobId);
       } else if (action === 'GO_FRAME') {
         result = await goToFrame(payload.frame);
       } else if (action === 'INSPECT') {

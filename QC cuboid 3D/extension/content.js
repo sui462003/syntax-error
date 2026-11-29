@@ -40,6 +40,7 @@
     boxesCount: 0,
     withPts: false,
     issues: [],
+    dismissedCount: 0,
     frameMode: 'all', // 'all' | 'current' | 'specific'
     selectedFrame: '',
     currentCvatFrame: null,
@@ -69,6 +70,7 @@
   root.id = 'qc-root';
   root.innerHTML = `
     <div id="qc-panel">
+      <span id="qc-resize" title="Kéo góc để đổi kích thước popup" aria-hidden="true"></span>
       <div class="qc-header">
         <div class="qc-title">
           <span>QC Cuboid 3D</span>
@@ -99,13 +101,15 @@
               <button class="qc-btn primary" id="qc-run" style="margin-left:auto">▶ Chạy QC</button>
             </div>
             <div class="qc-row">
-              <label class="qc-field"><input type="checkbox" id="qc-pcd" checked> Đếm điểm LiDAR (tải PCD)</label>
+              <label class="qc-field"><input type="checkbox" id="qc-pcd" checked> Dùng dữ liệu LiDAR (tải PCD)</label>
               <label class="qc-field"><input type="checkbox" id="qc-interp"> Báo cả frame nội suy</label>
               <div style="margin-left:auto;display:flex;gap:5px">
                 <button class="qc-btn sm" id="qc-exp-json" disabled>Xuất JSON</button>
                 <button class="qc-btn sm" id="qc-exp-csv" disabled>Xuất CSV</button>
               </div>
             </div>
+            <div id="qc-floating-status" role="status">Box lơ lửng · đang đọc profile</div>
+            <div id="qc-floating-selection" hidden></div>
           </div>
 
           <div class="qc-metrics" id="qc-metrics" style="display:none">
@@ -195,6 +199,9 @@
               <label class="qc-field">KC tham chiếu (m): <input class="qc-input" type="number" id="pe-pts-ref" style="width:65px"></label>
               <label class="qc-field">Điểm sàn tối thiểu: <input class="qc-input" type="number" id="pe-pts-floor" style="width:65px"></label>
 
+              <label class="qc-field"><input type="checkbox" id="pe-floating-on"> Kiểm box lơ lửng</label>
+              <label class="qc-field">Khoảng hở tối đa (m): <input class="qc-input" type="number" min="0" step="0.01" id="pe-floating-gap" style="width:65px"></label>
+
               <label class="qc-field"><input type="checkbox" id="pe-size-on"> Kiểm kích thước</label>
               <label class="qc-field"><input type="checkbox" id="pe-cons-on"> Khóa kích thước track</label>
               <label class="qc-field">Lệch track tối đa (%): <input class="qc-input" type="number" id="pe-cons-dev" style="width:65px"></label>
@@ -202,8 +209,8 @@
 
               <label class="qc-field"><input type="checkbox" id="pe-ov-on"> Kiểm chồng nhau</label>
               <label class="qc-field">IoU tối đa: <input class="qc-input" type="number" step="0.01" id="pe-ov-max" style="width:65px"></label>
-              <label class="qc-field" style="grid-column:1/-1">Cặp cho phép chồng (vd <code>pedestrian+bicycle, ...</code>):
-                <input class="qc-input" id="pe-ov-allow" style="flex:1">
+              <label class="qc-field qc-overlap-pairs">Cặp cho phép chồng (vd <code>pedestrian+bicycle, ...</code>):
+                <input class="qc-input" id="pe-ov-allow">
               </label>
 
               <label class="qc-field"><input type="checkbox" id="pe-hd-on"> Kiểm hướng & Yaw</label>
@@ -235,6 +242,7 @@
             <ul class="qc-help-list">
               <li><b>Ấn đúp</b> vào một thẻ lỗi (hoặc bấm nút <b>Soi 3D</b>) để tự động chuyển đúng frame và kích hoạt/inspect cuboid ngay trong CVAT 3D (mở khung Top/Side/Front, <b>không tải lại trang</b>).</li>
               <li><b>Lọc theo frame:</b> chuyển giữa <i>Tất cả frame</i>, <i>Frame hiện tại</i>, hoặc chọn riêng từng frame có lỗi.</li>
+              <li><b>Box lơ lửng</b> cần bật <i>Dùng dữ liệu LiDAR</i>. Bật hoặc chỉnh ngưỡng của phép kiểm tra trong <i>Quản lý Profile → Ngưỡng các bộ kiểm tra</i>.</li>
               <li><b>Quản lý Profile:</b> tạo/chỉnh sửa quy tắc trực tiếp bằng biểu mẫu, lưu vào trình duyệt, hoặc <b>Xuất file JSON</b> để dùng chung cho công cụ benchmark Python (<code>--rules file.json</code>).</li>
               <li><b>Lưu ý an toàn:</b> extension chỉ gọi <code>GET</code> tới API của chính trang CVAT, không tự sửa dữ liệu và không gửi dữ liệu ra ngoài.</li>
             </ul>
@@ -263,9 +271,78 @@
     bar.className = 'qc-statusbar' + (kind ? ' ' + kind : '');
   }
 
+  function renderFloatingStatus(profile, stats, snapshot) {
+    const status = $('#qc-floating-status');
+    const selection = $('#qc-floating-selection');
+    selection.hidden = true;
+    if (!profile) {
+      status.textContent = 'Box lơ lửng · chưa nạp được profile';
+      return;
+    }
+    const settings = QC.floatingSettings(profile);
+    if (!settings.enabled) {
+      status.textContent = 'Box lơ lửng · tắt trong profile';
+      return;
+    }
+    if (!stats) {
+      status.textContent = $('#qc-pcd').checked
+        ? `Box lơ lửng · đang bật, ngưỡng ${settings.max_gap_m} m · chờ chạy QC`
+        : 'Box lơ lửng · bật Dùng dữ liệu LiDAR để kiểm tra';
+      return;
+    }
+    const noGround = stats.total - stats.checked - stats.missingPcd;
+    const warningCount = document.createElement('span');
+    warningCount.id = 'qc-floating-warning-count';
+    const notes = [];
+    if (stats.missingPcd) notes.push(` · ${stats.missingPcd} box thiếu dữ liệu LiDAR`);
+    if (noGround) notes.push(` · ${noGround} box chưa đủ điểm nền tin cậy`);
+    status.replaceChildren(`Box lơ lửng · đã kiểm ${stats.checked}/${stats.total} box · `, warningCount, ...notes);
+
+    selection.hidden = false;
+    if (!snapshot) {
+      selection.textContent = 'Đang đọc bản đã lưu. Nếu vừa nâng box, hãy Save trong CVAT rồi chạy lại.';
+      return;
+    }
+    const measured = stats.selected;
+    if (!measured) {
+      selection.textContent = `Đã đọc vị trí hiện tại trên frame ${snapshot.frame}. Chọn box trên canvas rồi chạy QC để xem riêng box đó.`;
+      return;
+    }
+    const reasons = {
+      'missing-pcd': 'chưa tải được điểm LiDAR',
+      'no-ground': 'chưa đủ điểm để ước lượng mặt phẳng đường tin cậy',
+      'invalid-box': 'tọa độ hoặc kích thước box không hợp lệ',
+      interpolated: 'frame nội suy. Bật Báo cả frame nội suy nếu cần kiểm frame này',
+    };
+    const detail = measured.reason
+      ? reasons[measured.reason]
+      : `khoảng hở nhỏ nhất ở 4 góc đáy ${measured.gap.toFixed(2)} m (ngưỡng ${settings.max_gap_m} m)`;
+    selection.textContent = `Box #${measured.id} · frame ${measured.frame} · ${detail}.`;
+  }
+
   // ---------------- điều hướng panel & tabs
-  $('#qc-fab').onclick = () => $('#qc-panel').classList.toggle('open');
-  $('#qc-close').onclick = () => $('#qc-panel').classList.remove('open');
+  const panel = $('#qc-panel');
+  $('#qc-fab').onclick = () => panel.classList.toggle('open');
+  $('#qc-close').onclick = () => panel.classList.remove('open');
+
+  const resizeGrip = $('#qc-resize');
+  let resizeStart = null;
+  resizeGrip.onpointerdown = (event) => {
+    if (resizeStart || !event.isPrimary || event.button !== 0) return;
+    const { width, height } = panel.getBoundingClientRect();
+    resizeStart = { pointerId: event.pointerId, x: event.clientX, y: event.clientY, width, height };
+    resizeGrip.setPointerCapture(event.pointerId);
+    event.preventDefault();
+  };
+  resizeGrip.onpointermove = (event) => {
+    if (event.pointerId !== resizeStart?.pointerId) return;
+    const width = Math.max(0, resizeStart.width + resizeStart.x - event.clientX);
+    const height = Math.max(0, resizeStart.height + resizeStart.y - event.clientY);
+    panel.style.width = `${width}px`;
+    panel.style.height = `${height}px`;
+  };
+  resizeGrip.onlostpointercapture = () => { resizeStart = null; };
+
   $$('.qc-tab').forEach((btn) => {
     btn.onclick = () => {
       $$('.qc-tab').forEach((b) => b.classList.toggle('active', b === btn));
@@ -301,61 +378,114 @@
       page++;
     }
   }
-  async function loadPoints(id, meta) {
-    const { start_frame: s, stop_frame: e, chunk_size: cs } = meta, pbf = {};
-    for (let idx = 0; idx * cs <= e - s; idx++) {
-      setStatus(`Đang tải dữ liệu LiDAR (chunk ${idx + 1})…`);
-      const files = (await QC.readZip(await apiGet(`/api/jobs/${id}/data`, { type: 'chunk', quality: 'compressed', index: idx }, true)))
-        .filter((f) => /\.pcd$/i.test(f.name));
-      files.forEach((f, k) => (pbf[s + idx * cs + k] = QC.parsePcd(f.data)));
+  async function loadPoints(id, meta, frames) {
+    const { start_frame: start, stop_frame: stop, chunk_size: size } = meta;
+    const endpoint = `/api/jobs/${id}/data`;
+    const pbf = {};
+    let firstError = '';
+    function store(frame, data) {
+      const pts = QC.parsePcd(data);
+      if (!pts.length) throw new Error('PCD không có điểm hợp lệ');
+      pbf[frame] = pts;
     }
-    return pbf;
+
+    // Ghép theo vị trí trong chunk chỉ khi metadata cho biết các frame liền nhau.
+    if (Number.isInteger(size) && size > 0 && Number.isInteger(start) && Number.isInteger(stop) &&
+        meta.included_frames == null && !meta.deleted_frames?.length &&
+        (!meta.frame_filter || /^step\s*=\s*1$/.test(meta.frame_filter.trim()))) {
+      const chunks = new Map();
+      for (const frame of frames) {
+        if (frame < start || frame > stop) continue;
+        const idx = Math.floor((frame - start) / size);
+        if (!chunks.has(idx)) chunks.set(idx, []);
+        chunks.get(idx).push(frame);
+      }
+      for (const [idx, requested] of chunks) {
+        setStatus(`Đang tải dữ liệu LiDAR (chunk ${idx + 1})…`);
+        try {
+          const bytes = await apiGet(endpoint, { type: 'chunk', quality: 'compressed', index: idx }, true);
+          const files = (await QC.readZip(bytes)).filter((f) => /\.pcd$/i.test(f.name));
+          const first = start + idx * size;
+          if (files.length !== Math.min(size, stop - first + 1)) continue;
+          for (const frame of requested) {
+            try { store(frame, files[frame - first].data); } catch (_) { /* thử tải riêng frame này */ }
+          }
+        } catch (_) { /* thử tải riêng các frame của chunk này */ }
+      }
+    }
+
+    for (const frame of frames) {
+      if (pbf[frame]) continue;
+      setStatus(`Đang tải dữ liệu LiDAR frame ${frame}…`);
+      try {
+        store(frame, await apiGet(endpoint, { type: 'frame', quality: 'original', number: frame }, true));
+      } catch (e) {
+        if (!firstError) firstError = `frame ${frame}: ${e.message}`;
+      }
+    }
+    return { pbf, firstError };
   }
 
   // ---------------- chạy QC
+  $('#qc-pcd').onchange = () => renderFloatingStatus(getActiveProfile());
   $('#qc-run').onclick = async () => {
+    const button = $('#qc-run');
+    button.disabled = true;
     try {
       const m = location.pathname.match(/jobs\/(\d+)/);
       if (!m) throw new Error('Hãy mở trang một job CVAT (URL có /jobs/<id>)');
       state.jobId = +m[1];
       const baseProf = clone(getActiveProfile());
       baseProf.report_interpolated = $('#qc-interp').checked;
+      renderFloatingStatus(baseProf);
 
       setStatus('Đang tải annotation & nhãn…');
+      const useFloating = QC.floatingSettings(baseProf).enabled;
       const [job, ann, labels, meta, cvatSt] = await Promise.all([
         apiGet(`/api/jobs/${state.jobId}`),
         apiGet(`/api/jobs/${state.jobId}/annotations`),
         labelsOf(state.jobId),
         apiGet(`/api/jobs/${state.jobId}/data/meta`),
-        bridge('GET_STATE'),
+        useFloating ? bridge('GET_FRAME_CUBOIDS', { jobId: state.jobId }) : bridge('GET_STATE'),
       ]);
       if (cvatSt && cvatSt.ok) state.currentCvatFrame = cvatSt.frame;
 
       const boxes = QC.loadAnnotations(ann, labels, job.stop_frame);
-      state.boxesCount = boxes.length;
+      const snapshot = cvatSt?.ok && Array.isArray(cvatSt.cuboids) ? cvatSt : null;
+      const floatingBoxes = QC.withLiveFrame(boxes, snapshot);
+      state.boxesCount = Math.max(boxes.length, floatingBoxes.length);
       let pbf = null, warn = '';
-      if ($('#qc-pcd').checked && boxes.length > 0) {
-        try { pbf = await loadPoints(state.jobId, meta); } catch (e) { warn = ` (không đọc được PCD: ${e.message})`; }
+      if ($('#qc-pcd').checked && state.boxesCount > 0) {
+        const candidates = snapshot ? boxes.concat(floatingBoxes) : boxes;
+        const frames = [...new Set(candidates.filter((b) => baseProf.report_interpolated || !b.interpolated).map((b) => b.frame))];
+        const data = await loadPoints(state.jobId, meta, frames);
+        pbf = data.pbf;
+        if (data.firstError) warn = ` (thiếu PCD ở ${data.firstError})`;
       }
-      state.withPts = !!pbf;
-      state.issues = QC.runChecks(boxes, QC.makeRules(baseProf), pbf, ann, labels);
+      state.withPts = !!pbf && Object.keys(pbf).length > 0;
+      const floating = { selectedClientId: snapshot?.selectedClientId };
+      state.issues = QC.runChecks(boxes, QC.makeRules(baseProf), pbf, ann, labels, { floating, floatingBoxes });
+      state.dismissedCount = 0;
+      renderFloatingStatus(baseProf, floating, snapshot);
       state.filterType = 'all';
       state.selectedFrame = '';
-      updateFab();
+      updateResultControls();
       renderResults();
       setStatus(
-        boxes.length === 0
+        state.boxesCount === 0
           ? `Job #${state.jobId} chưa có cuboid nào.`
-          : `Đã kiểm tra ${boxes.length} cuboid (profile '${baseProf.profile}')${warn}`,
+          : `Đã kiểm tra ${state.boxesCount} cuboid (profile '${baseProf.profile}')${warn}`,
         state.issues.length ? '' : 'ok',
       );
     } catch (e) {
       setStatus('Lỗi: ' + e.message, 'err');
       console.error('[QC]', e);
+    } finally {
+      button.disabled = false;
     }
   };
 
-  function updateFab() {
+  function updateResultControls() {
     const n = state.issues.length;
     const fab = $('#qc-fab');
     const badge = $('#qc-fab-count');
@@ -364,6 +494,36 @@
     badge.textContent = String(n);
     $('#qc-exp-json').disabled = state.jobId == null;
     $('#qc-exp-csv').disabled = state.jobId == null;
+    const floatingCount = $('#qc-floating-warning-count');
+    if (floatingCount) {
+      const warnings = state.issues.filter((item) => item.type === 'floating_box').length;
+      floatingCount.textContent = `${warnings} cảnh báo`;
+    }
+  }
+
+  function dismissIssue(item) {
+    const index = state.issues.indexOf(item);
+    if (index < 0) return;
+    const body = $('.qc-body');
+    const scrollTop = body.scrollTop;
+    const collapsedFrames = new Set(
+      $$('#qc-results .qc-frame-group.collapsed').map((group) => group.dataset.frame),
+    );
+
+    state.issues.splice(index, 1);
+    state.dismissedCount++;
+    if (!state.issues.some((issue) => issue.type === state.filterType)) state.filterType = 'all';
+    if (state.selectedFrame !== '' && !state.issues.some((issue) => issue.frame === Number(state.selectedFrame))) {
+      state.selectedFrame = '';
+    }
+    updateResultControls();
+    renderResults();
+
+    $$('#qc-results .qc-frame-group').forEach((group) => {
+      group.classList.toggle('collapsed', collapsedFrames.has(group.dataset.frame));
+    });
+    body.scrollTop = scrollTop;
+    setStatus(`Đã bỏ qua lỗi ở frame ${item.frame} trong lượt QC này.`, 'ok');
   }
 
   // ---------------- lọc & hiển thị kết quả
@@ -418,7 +578,9 @@
     const filtered = getFilteredIssues();
     const box = $('#qc-results');
     if (all.length === 0) {
-      box.innerHTML = `<div class="qc-empty"><b>Không phát hiện lỗi nào</b> trong ${state.boxesCount} cuboid (đếm điểm LiDAR: ${state.withPts ? 'có' : 'không'}).</div>`;
+      box.innerHTML = state.dismissedCount
+        ? `<div class="qc-empty">Đã bỏ qua ${state.dismissedCount} lỗi. Danh sách lượt QC này đã trống.</div>`
+        : `<div class="qc-empty"><b>Không phát hiện lỗi nào</b> trong ${state.boxesCount} cuboid (đếm điểm LiDAR: ${state.withPts ? 'có' : 'không'}).</div>`;
       return;
     }
     if (filtered.length === 0) {
@@ -429,7 +591,9 @@
     const issueHtml = (i, idx) => {
       const meta = QC.ISSUE_META[i.type] || { label: i.type, color: '#64748b', hint: '' };
       const sevLabel = i.severity === 'high' ? 'Nghiêm trọng' : i.severity === 'medium' ? 'Cảnh báo' : 'Lưu ý';
-      const idTxt = i.track_id != null ? `Track #${i.track_id} · Shape #${i.shape_id}` : `Shape #${i.shape_id}`;
+      const boxId = i.shape_id < 0 && Number.isInteger(i.details?.client_id)
+        ? `Box CVAT #${i.details.client_id}` : `Shape #${i.shape_id}`;
+      const idTxt = i.track_id != null ? `Track #${i.track_id} · ${boxId}` : boxId;
       return `
         <div class="qc-issue sev-${i.severity}" data-idx="${idx}" title="Ấn đúp để nhảy tới Frame ${i.frame} và inspect cuboid này trong CVAT">
           <div class="qc-issue-top">
@@ -437,9 +601,14 @@
               <span class="qc-badge" style="background:${meta.color}">${esc(meta.label)}</span>
               <span class="qc-badge cls">${esc(i.label)}</span>
               <span class="qc-badge id">${esc(idTxt)}</span>
-              <span class="qc-badge sev-${i.severity}">${sevLabel}</span>
             </div>
-            <button class="qc-btn sm qc-inspect-btn" data-idx="${idx}" title="Inspect cuboid ở Frame ${i.frame}">Soi 3D</button>
+            <div class="qc-issue-toolbar">
+              <span class="qc-badge sev-${i.severity}">${sevLabel}</span>
+              <div class="qc-issue-actions">
+                <button type="button" class="qc-btn sm qc-inspect-btn" title="Inspect cuboid ở Frame ${i.frame}">Soi 3D</button>
+                <button type="button" class="qc-btn sm qc-dismiss-btn" title="Ẩn thẻ lỗi trong lượt QC này">Bỏ qua lỗi</button>
+              </div>
+            </div>
           </div>
           <div class="qc-issue-msg">${esc(i.message)}</div>
           ${meta.hint ? `<div class="qc-issue-hint">Gợi ý: ${esc(meta.hint)}</div>` : ''}
@@ -473,7 +642,9 @@
     // Bind double-click trên thẻ lỗi & click trên nút Soi 3D (KHÔNG reload trang!)
     const triggerInspect = async (item) => {
       setStatus(`Đang chuyển tới Frame ${item.frame} & inspect #${item.track_id ?? item.shape_id}…`);
-      const res = await bridge('INSPECT', { frame: item.frame, shapeId: item.shape_id, trackId: item.track_id });
+      const res = await bridge('INSPECT', {
+        frame: item.frame, shapeId: item.shape_id, trackId: item.track_id, clientId: item.details?.client_id,
+      });
       if (res && res.ok) {
         state.currentCvatFrame = item.frame;
         $('#qc-frame-now').textContent = `Frame: ${item.frame}`;
@@ -484,11 +655,13 @@
     };
     box.querySelectorAll('.qc-issue').forEach((el) => {
       const item = filtered[Number(el.dataset.idx)];
-      el.ondblclick = (e) => { e.preventDefault(); triggerInspect(item); };
-    });
-    box.querySelectorAll('.qc-inspect-btn').forEach((btn) => {
-      const item = filtered[Number(btn.dataset.idx)];
-      btn.onclick = (e) => { e.stopPropagation(); triggerInspect(item); };
+      el.ondblclick = (e) => {
+        if (e.target.closest('.qc-issue-actions')) return;
+        e.preventDefault();
+        triggerInspect(item);
+      };
+      el.querySelector('.qc-inspect-btn').onclick = () => triggerInspect(item);
+      el.querySelector('.qc-dismiss-btn').onclick = () => dismissIssue(item);
     });
   }
 
@@ -561,12 +734,14 @@
     $('#pe-select').value = state.activeName;
     $('#qc-active-pill').textContent = state.activeName;
     localStorage.setItem(ACTIVE_KEY, state.activeName);
+    renderFloatingStatus(all[state.activeName]);
   }
 
   $('#qc-prof-select').onchange = (e) => {
     state.activeName = e.target.value;
     $('#qc-active-pill').textContent = state.activeName;
     localStorage.setItem(ACTIVE_KEY, state.activeName);
+    renderFloatingStatus(getActiveProfile());
     renderAssumptions();
   };
 
@@ -616,6 +791,10 @@
     $('#pe-pts-occ').checked = !!d.points.skip_occluded;
     $('#pe-pts-ref').value = d.points.ref_distance ?? 20;
     $('#pe-pts-floor').value = d.points.min_floor ?? 1;
+
+    const floating = QC.floatingSettings(d);
+    $('#pe-floating-on').checked = floating.enabled;
+    $('#pe-floating-gap').value = floating.max_gap_m;
 
     $('#pe-size-on').checked = d.size.enabled !== false;
     $('#pe-cons-on').checked = !!d.size_consistency.enabled;
@@ -709,6 +888,10 @@
       min_floor: Number($('#pe-pts-floor').value) || 1,
       skip_occluded: $('#pe-pts-occ').checked,
     };
+    out.floating = {
+      enabled: $('#pe-floating-on').checked,
+      max_gap_m: $('#pe-floating-gap').valueAsNumber,
+    };
     out.size = {
       enabled: $('#pe-size-on').checked,
       min_dim: (state.draft.size && state.draft.size.min_dim) || 0.05,
@@ -770,6 +953,8 @@
   };
   $('#pe-dup').onclick = () => {
     const cur = readDraftFromEditor();
+    const errs = QC.validateProfile(cur);
+    if (errs.length) { setStatus('Profile chưa hợp lệ: ' + errs[0], 'err'); return; }
     cur.profile = (cur.profile || 'profile') + '_copy';
     state.customs[cur.profile] = cur;
     saveCustoms();
