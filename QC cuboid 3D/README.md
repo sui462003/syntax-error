@@ -36,6 +36,8 @@ Các ngưỡng ước lượng không có số cụ thể trong guideline (như 
    - **Tab Quản lý Profile:** tạo mới, nhân bản, chỉnh sửa trực tiếp toàn bộ thông số guideline (nhóm, bảng class L×W×H, ngưỡng điểm/IoU/yaw/thuộc tính) bằng form, **Nhập JSON** hoặc **Xuất file JSON** để dùng lại cho Python CLI.
      - Trong **Ngưỡng các bộ kiểm tra**, dùng ô **Kiểm box lơ lửng** và chỉnh **Khoảng hở tối đa (m)**. Lưu profile để áp dụng cho lần chạy tiếp theo.
 
+Khi cần debug, `extension/content.js` xử lý panel, `extension/qc_job.js` tải dữ liệu và điều phối lượt QC, còn `extension/qc_core.js` chứa các phép kiểm. Nếu thiếu PCD, mở **F12 → Console** và lọc `[QC]` để xem frame, lỗi tải gốc và lỗi đọc chunk nếu có.
+
 ## 3. Python CLI & Benchmark (CVAT local)
 ```powershell
 pip install -r requirements.txt
@@ -58,4 +60,5 @@ python -m unittest discover -s tests -v
 python scripts/sync_rules.py
 python scripts/make_fixture.py
 node extension/test_parity.js
+node --test extension/test_job.js
 ```
