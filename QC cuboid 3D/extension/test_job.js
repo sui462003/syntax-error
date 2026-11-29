@@ -83,6 +83,21 @@ test('requests original frame PCDs when metadata selects noncontiguous frames', 
   assert.equal(floatingStats.checked, 2);
 });
 
+test('checks saved cuboids and LiDAR without reading an annotation canvas', async (t) => {
+  mockJob(t, {
+    meta: { included_frames: [140, 142] },
+    fetchLidar: () => new Response(pcd),
+  });
+
+  const { report, snapshot, canvasFrame } = await runJobQc({ ...jobOptions, readCanvas: undefined });
+
+  assert.equal(report.jobId, 33);
+  assert.equal(report.boxCount, 2);
+  assert.equal(snapshot, null);
+  assert.equal(canvasFrame, null);
+  assert.deepEqual(report.issues.filter((issue) => issue.type === 'floating_box').map((issue) => issue.frame), [140, 142]);
+});
+
 test('includes the failing CVAT endpoint and preserves the original fetch error', async (t) => {
   const annotationsError = new TypeError('network unavailable');
   mockJob(t, { annotationsError });

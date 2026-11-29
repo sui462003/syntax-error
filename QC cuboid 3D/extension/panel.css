@@ -177,7 +177,7 @@
 }
 .qc-statusbar.err { background: #fee2e2; color: #991b1b; }
 .qc-statusbar.ok { background: #dcfce7; color: #166534; }
-#qc-floating-status, #qc-floating-selection { margin-top: 6px; color: #475569; font-size: 12px; line-height: 1.4; }
+#qc-floating-selection { margin-top: 6px; color: #475569; font-size: 12px; line-height: 1.4; }
 
 /* Body */
 .qc-body {

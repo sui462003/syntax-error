@@ -113,7 +113,7 @@
       getCvatData(connection, `${endpoint}/annotations`),
       loadLabels(connection, jobId),
       getCvatData(connection, `${endpoint}/data/meta`),
-      readCanvas(),
+      readCanvas?.() ?? null,
     ]);
 
     const boxes = QC.loadAnnotations(annotations, labels, job.stop_frame);
