@@ -6,6 +6,7 @@
   const { runJobQc } = self.QCJob;
   const STORAGE_KEY = 'qc_custom_profiles_v1';
   const ACTIVE_KEY = 'qc_active_profile_v1';
+  const PANEL_SHORTCUT_KEY = 'qc_panel_shortcut_v1';
   const BUILTIN_FILES = ['guideline_3d_cuboid_v1', 'default'];
   const JOBS_LIST_PATH = /^\/jobs\/?$/;
   const ANNOTATION_JOB_PATH = /\/jobs\/([1-9]\d*)\/?$/;
@@ -239,6 +240,16 @@
               <label class="qc-field" style="grid-column:1/-1"><input type="checkbox" id="pe-attr-reuse"> Cấm tái sử dụng track_id sau khi outside</label>
             </div>
           </div>
+
+          <div class="qc-card">
+            <div class="qc-sec-title">4. Shortcut key</div>
+            <div class="qc-row">
+              <label class="qc-field">Bật/tắt cửa sổ QC
+                <input class="qc-input" id="pe-shortcut-key" style="width:165px" placeholder="Nhấn phím hoặc tổ hợp" readonly>
+              </label>
+              <button type="button" class="qc-btn sm" id="pe-shortcut-clear">Xóa phím</button>
+            </div>
+          </div>
         </div>
 
         <!-- TAB 3: HELP -->
@@ -316,10 +327,70 @@
 
   // ---------------- điều hướng panel & tabs
   const panel = $('#qc-panel');
-  $('#qc-fab').onclick = () => {
+  const panelToggle = $('#qc-fab');
+  panelToggle.onclick = () => {
     if (panel.classList.toggle('open')) syncPanelCheck();
   };
   $('#qc-close').onclick = () => panel.classList.remove('open');
+
+  const shortcutInput = $('#pe-shortcut-key');
+  const shortcutClear = $('#pe-shortcut-clear');
+  const ignoredKeys = new Set(['Tab', 'Shift', 'Control', 'Alt', 'Meta', 'AltGraph', 'Dead', 'Process', 'Unidentified']);
+  let panelShortcut = '';
+
+  function showPanelShortcut(shortcut) {
+    panelShortcut = shortcut;
+    shortcutInput.value = shortcut;
+    shortcutClear.disabled = !shortcut;
+    panelToggle.title = shortcut ? `Bật/tắt bảng QC (${shortcut})` : 'Mở bảng QC cuboid 3D';
+  }
+
+  function savePanelShortcut(shortcut) {
+    if (shortcut) localStorage.setItem(PANEL_SHORTCUT_KEY, shortcut);
+    else localStorage.removeItem(PANEL_SHORTCUT_KEY);
+    showPanelShortcut(shortcut);
+    setStatus(shortcut ? `Đã lưu phím tắt ${shortcut}.` : 'Đã xóa phím tắt.', 'ok');
+  }
+
+  function shortcutFromEvent(event) {
+    const { key } = event;
+    if (!key || ignoredKeys.has(key) || event.isComposing || event.getModifierState('AltGraph')) return '';
+    const parts = [];
+    if (event.ctrlKey) parts.push('Ctrl');
+    if (event.altKey) parts.push('Alt');
+    if (event.shiftKey) parts.push('Shift');
+    if (event.metaKey) parts.push('Meta');
+    parts.push(key === ' ' ? 'Space' : key.length === 1 ? key.toUpperCase() : key);
+    return parts.join('+');
+  }
+
+  showPanelShortcut(localStorage.getItem(PANEL_SHORTCUT_KEY) || '');
+  shortcutClear.onclick = () => savePanelShortcut('');
+  window.addEventListener('storage', (event) => {
+    if (event.storageArea === localStorage && (event.key === PANEL_SHORTCUT_KEY || event.key === null)) {
+      showPanelShortcut(event.newValue || '');
+    }
+  });
+  window.addEventListener('keydown', (event) => {
+    const recording = event.target === shortcutInput;
+    if (event.defaultPrevented || event.repeat || (!recording && !panelShortcut)) return;
+    const shortcut = shortcutFromEvent(event);
+    if (!shortcut) return;
+    if (!recording) {
+      if (shortcut !== panelShortcut) return;
+      const editing = event.composedPath().some((node) => node instanceof HTMLElement &&
+        (node.isContentEditable || node.matches('input, textarea, select, [role="textbox"]')));
+      if (editing) return;
+    }
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    if (recording) {
+      savePanelShortcut(shortcut);
+      shortcutInput.blur();
+    } else {
+      panelToggle.click();
+    }
+  }, true);
 
   const resizeGrip = $('#qc-resize');
   let resizeStart = null;
