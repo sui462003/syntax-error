@@ -1,6 +1,7 @@
 const assert = require('node:assert/strict');
 const { test } = require('node:test');
 const { runJobQc } = require('./qc_job.js');
+const QC = require('./qc_core.js');
 const profile = require('./rules/guideline_3d_cuboid_v1.json');
 
 const jobOptions = {
@@ -96,6 +97,103 @@ test('checks saved cuboids and LiDAR without reading an annotation canvas', asyn
   assert.equal(snapshot, null);
   assert.equal(canvasFrame, null);
   assert.deepEqual(report.issues.filter((issue) => issue.type === 'floating_box').map((issue) => issue.frame), [140, 142]);
+});
+
+test('uses two workers concurrently and preserves the serial QC report', { timeout: 2000 }, async (t) => {
+  mockJob(t, {
+    meta: { included_frames: [140, 142] },
+    fetchLidar: () => new Response(pcd),
+  });
+  const options = {
+    ...jobOptions,
+    readCanvas: async () => ({
+      ok: true,
+      frame: 140,
+      selectedClientId: 8,
+      cuboids: [{
+        objectType: 'shape', clientId: 8, serverId: 50, label: 'Car',
+        points: [0, 0, 2, 0, 0, 0, 4.5, 1.9, 1.5],
+      }],
+    }),
+  };
+  const expected = await runJobQc(options);
+  const rules = QC.makeRules(profile);
+  const tasks = [];
+  let finishBoth;
+  const bothRunning = new Promise((resolve) => { finishBoth = resolve; });
+  let closed = false;
+  const createLidarPool = async () => ({
+    checks: [0, 1].map((worker) => async (task) => {
+      tasks.push([worker, task.frame, task.points.length]);
+      if (tasks.length === 2) finishBoth();
+      await bothRunning;
+      return QC.checkLidarFrame(task, rules);
+    }),
+    close() { closed = true; },
+  });
+
+  assert.deepEqual(await runJobQc({ ...options, createLidarPool }), expected);
+  assert.deepEqual(tasks, [[0, 140, 30], [1, 142, 30]]);
+  assert.equal(closed, true);
+});
+
+test('checks a frame locally when its worker fails and reports missing PCD separately', async (t) => {
+  mockJob(t, {
+    meta: { included_frames: [140, 142] },
+    fetchLidar: (query) => query.get('number') === '140' ? new Response(pcd) : new Response(null, { status: 404 }),
+  });
+  const expected = await runJobQc(jobOptions);
+  let workerAttempts = 0;
+  let closed = false;
+  const createLidarPool = async () => ({
+    checks: [0, 1].map(() => async () => {
+      workerAttempts++;
+      throw new Error('Worker disconnected');
+    }),
+    close() { closed = true; },
+  });
+  const actual = await runJobQc({ ...jobOptions, createLidarPool });
+
+  assert.deepEqual(actual.report, expected.report);
+  assert.deepEqual(actual.floatingStats, expected.floatingStats);
+  assert.deepEqual(actual.pointCloudFailures.map((failure) => failure.frame), [142]);
+  assert.equal(workerAttempts, 1);
+  assert.equal(closed, true);
+});
+
+test('publishes completed LiDAR frames before the rest of the job finishes', async (t) => {
+  let releaseSecondFrame;
+  const secondFrameReady = new Promise((resolve) => { releaseSecondFrame = resolve; });
+  let notifySecondRequest;
+  const secondFrameRequested = new Promise((resolve) => { notifySecondRequest = resolve; });
+  mockJob(t, {
+    meta: { included_frames: [140, 142] },
+    fetchLidar: async (query) => {
+      if (query.get('number') === '140') return new Response(pcd);
+      notifySecondRequest();
+      await secondFrameReady;
+      return new Response(null, { status: 404 });
+    },
+  });
+
+  const previews = [];
+  const job = runJobQc({ ...jobOptions, onLidarFrame: (preview) => previews.push(preview) });
+  try {
+    await secondFrameRequested;
+    assert.deepEqual(previews.map(({ frame, completed, total }) => [frame, completed, total]), [[140, 1, 2]]);
+    assert.equal(previews[0].boxCount, 2);
+    assert.ok(previews[0].issues.some((issue) => issue.type === 'floating_box'));
+  } finally {
+    releaseSecondFrame();
+  }
+  const { report, pointCloudFailures } = await job;
+
+  assert.deepEqual(previews[1], { frame: 142, completed: 2, total: 2, boxCount: 2, hasPointCloud: false, issues: [] });
+  assert.deepEqual(
+    previews[0].issues,
+    report.issues.filter((issue) => issue.type === 'few_points' || issue.type === 'floating_box'),
+  );
+  assert.deepEqual(pointCloudFailures.map((failure) => failure.frame), [142]);
 });
 
 test('includes the failing CVAT endpoint and preserves the original fetch error', async (t) => {

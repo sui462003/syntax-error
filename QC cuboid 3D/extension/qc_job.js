@@ -61,12 +61,12 @@
     return points;
   }
 
-  async function loadPointClouds(getBytes, meta, frames, onProgress) {
+  async function* loadPointClouds(getBytes, meta, frames, onProgress, failures) {
     const { start_frame: start, stop_frame: stop, chunk_size: size } = meta;
-    const pointsByFrame = {};
+    const remaining = new Set(frames);
     const chunkFailures = new Map();
     for (const [index, requestedFrames] of groupFramesByChunk(meta, frames)) {
-      onProgress(`Đang tải dữ liệu LiDAR (chunk ${index + 1})…`);
+      onProgress(`Đang tải và kiểm tra LiDAR (chunk ${index + 1})…`);
       const firstFrame = start + index * size;
       const expectedCount = Math.min(size, stop - firstFrame + 1);
       let files;
@@ -82,29 +82,123 @@
       }
 
       for (const frame of requestedFrames) {
+        let points;
         try {
-          pointsByFrame[frame] = parsePointCloud(files[frame - firstFrame].data);
+          points = parsePointCloud(files[frame - firstFrame].data);
         } catch (error) {
           chunkFailures.set(frame, { index, error });
+          continue;
+        }
+        remaining.delete(frame);
+        yield { frame, points };
+      }
+    }
+
+    for (const frame of remaining) {
+      onProgress(`Đang tải và kiểm tra LiDAR frame ${frame}…`);
+      let points = null;
+      try {
+        const bytes = await getBytes({ type: 'frame', quality: 'original', number: frame });
+        points = parsePointCloud(bytes);
+      } catch (error) {
+        failures.push({ frame, error, chunk: chunkFailures.get(frame) });
+      }
+      yield { frame, points };
+    }
+  }
+
+  async function checkJobLidar({
+    getBytes, meta, boxes, floatingBoxes, boxCount, rules, floatingStats,
+    createLidarPool, includeIssue, onProgress, onLidarFrame,
+  }) {
+    const { data: profile } = rules;
+    const byFrame = new Map();
+    const requested = new Set();
+    function groupBoxes(list, field) {
+      for (const box of list) {
+        if (!byFrame.has(box.frame)) byFrame.set(box.frame, { boxes: [], floatingBoxes: [] });
+        byFrame.get(box.frame)[field].push(box);
+        if (profile.report_interpolated || !box.interpolated) requested.add(box.frame);
+      }
+    }
+    groupBoxes(boxes, 'boxes');
+    groupBoxes(floatingBoxes, 'floatingBoxes');
+
+    let pool = null;
+    if (requested.size && createLidarPool) {
+      try {
+        onProgress('Đang khởi động worker LiDAR…');
+        pool = await createLidarPool(profile);
+      } catch (_) {
+        onProgress('Không khởi động được worker LiDAR, tiếp tục trên một luồng…');
+      }
+    }
+    let activeWorkers = pool?.checks.length ?? 0;
+    const failures = [];
+    const source = loadPointClouds(getBytes, meta, requested, (message) => {
+      onProgress(activeWorkers ? `${message} · ${activeWorkers} worker` : message);
+    }, failures);
+    const lidar = { pointIssues: [], floatingIssues: [] };
+    let hasPointCloud = false;
+    let completed = 0;
+    Object.assign(floatingStats, { enabled: QC.floatingSettings(profile).enabled, total: 0, checked: 0, missingPcd: 0 });
+
+    const makeTask = ({ frame, points }) => ({
+      frame, points, ...byFrame.get(frame), selectedClientId: floatingStats.selectedClientId,
+    });
+    function addResult(result) {
+      for (const issue of result.pointIssues) lidar.pointIssues.push(issue);
+      for (const issue of result.floatingIssues) lidar.floatingIssues.push(issue);
+      const { floating } = result;
+      floatingStats.total += floating.total;
+      floatingStats.checked += floating.checked;
+      floatingStats.missingPcd += floating.missingPcd;
+      if (floating.selected) floatingStats.selected = floating.selected;
+    }
+
+    // Một nguồn PCD và tối đa một frame đang xử lý trên mỗi worker.
+    async function consume(check) {
+      for await (const frameData of source) {
+        const task = makeTask(frameData);
+        if (task.points) hasPointCloud = true;
+        let result;
+        if (check && task.points) {
+          try {
+            result = await check(task);
+          } catch (_) {
+            check = null;
+            activeWorkers--;
+            onProgress('Worker LiDAR bị gián đoạn, đang kiểm tra lại frame…');
+          }
+        }
+        result ??= QC.checkLidarFrame(task, rules);
+        addResult(result);
+        if (onLidarFrame) {
+          const pointIssues = includeIssue ? result.pointIssues.filter(includeIssue) : result.pointIssues;
+          onLidarFrame({
+            frame: task.frame, completed: ++completed, total: requested.size,
+            boxCount, hasPointCloud: Boolean(task.points),
+            issues: QC.sortIssues(pointIssues.concat(result.floatingIssues)),
+          });
         }
       }
     }
 
-    const failures = [];
-    for (const frame of frames) {
-      if (pointsByFrame[frame]) continue;
-      onProgress(`Đang tải dữ liệu LiDAR frame ${frame}…`);
-      try {
-        const bytes = await getBytes({ type: 'frame', quality: 'original', number: frame });
-        pointsByFrame[frame] = parsePointCloud(bytes);
-      } catch (error) {
-        failures.push({ frame, error, chunk: chunkFailures.get(frame) });
+    try {
+      await Promise.all((pool?.checks ?? [null]).map(consume));
+      for (const frame of byFrame.keys()) {
+        if (!requested.has(frame)) addResult(QC.checkLidarFrame(makeTask({ frame, points: null }), rules));
       }
+    } finally {
+      pool?.close();
     }
-    return { pointsByFrame, failures };
+    return { lidar, hasPointCloud, failures };
   }
 
-  async function runJobQc({ origin, jobId, org, profile, useLidar, readCanvas, onProgress = () => {} }) {
+  async function runJobQc({
+    origin, jobId, org, profile, useLidar, readCanvas, onProgress = () => {}, onLidarFrame,
+    createLidarPool = root.QCLidarWorkers?.createPool,
+  }) {
     const connection = { origin, org };
     const endpoint = `/api/jobs/${jobId}`;
     onProgress('Đang tải annotation & nhãn…');
@@ -120,28 +214,30 @@
     const snapshot = canvas?.ok && Array.isArray(canvas.cuboids) ? canvas : null;
     const floatingBoxes = QC.withLiveFrame(boxes, snapshot);
     const boxCount = Math.max(boxes.length, floatingBoxes.length);
-    let pointsByFrame = null;
+    const floatingStats = { selectedClientId: snapshot?.selectedClientId };
+    const rules = QC.makeRules(profile);
+    let lidar;
+    let includeIssue;
+    let hasPointCloud = false;
     let failures = [];
     if (useLidar && boxCount > 0) {
-      const candidates = snapshot ? boxes.concat(floatingBoxes) : boxes;
-      const frames = new Set();
-      for (const box of candidates) {
-        if (profile.report_interpolated || !box.interpolated) frames.add(box.frame);
-      }
+      if (onLidarFrame && !profile.report_interpolated) includeIssue = QC.keyframeIssueFilter(boxes, annotations);
       const getBytes = (query) => getCvatData(connection, `${endpoint}/data`, { query, binary: true });
-      ({ pointsByFrame, failures } = await loadPointClouds(getBytes, meta, frames, onProgress));
+      ({ lidar, hasPointCloud, failures } = await checkJobLidar({
+        getBytes, meta, boxes, floatingBoxes, boxCount, rules, floatingStats,
+        createLidarPool, includeIssue, onProgress, onLidarFrame,
+      }));
     }
 
-    const floatingStats = { selectedClientId: snapshot?.selectedClientId };
-    const issues = QC.runChecks(boxes, QC.makeRules(profile), pointsByFrame, annotations, labels, {
-      floating: floatingStats,
-      floatingBoxes,
+    onProgress('Đang tổng hợp kết quả QC…');
+    const issues = QC.runChecks(boxes, rules, null, annotations, labels, {
+      floating: floatingStats, floatingBoxes, lidar, includeIssue,
     });
     const report = {
       jobId,
       profile: profile.profile,
       boxCount,
-      hasPointCloud: pointsByFrame != null && Object.keys(pointsByFrame).length > 0,
+      hasPointCloud,
       issues,
     };
     const canvasFrame = canvas?.ok ? canvas.frame : null;

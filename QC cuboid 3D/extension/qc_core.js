@@ -689,10 +689,32 @@
     return out;
   }
 
-  function runChecks(boxes, R, pbf, rawAnn, labels, { floating, floatingBoxes = boxes } = {}) {
+  function checkLidarFrame({ frame, points, boxes, floatingBoxes, selectedClientId }, R) {
+    const pbf = points ? { [frame]: points } : null;
+    const floating = { selectedClientId };
+    const pointIssues = checkPoints(boxes, pbf, R);
+    const floatingIssues = checkFloating(floatingBoxes, pbf, R, floating);
+    return { pointIssues, floatingIssues, floating };
+  }
+
+  function keyframeIssueFilter(boxes, rawAnn) {
+    const valid = new Set(boxes.filter((b) => !b.interpolated).map((b) => `${b.id}|${b.frame}`));
+    if (rawAnn) {
+      (rawAnn.shapes || []).forEach((s) => valid.add(`${s.id}|${s.frame}`));
+      (rawAnn.tracks || []).forEach((t) => (t.shapes || []).forEach((s) => valid.add(`${s.id}|${s.frame}`)));
+    }
+    return (i) => valid.has(key(i));
+  }
+
+  function sortIssues(issues) {
+    const ord = { high: 0, medium: 1, low: 2 };
+    return issues.sort((a, b) => a.frame - b.frame || ord[a.severity] - ord[b.severity] || (a.type < b.type ? -1 : a.type > b.type ? 1 : 0) || a.shape_id - b.shape_id);
+  }
+
+  function runChecks(boxes, R, pbf, rawAnn, labels, { floating, floatingBoxes = boxes, lidar, includeIssue } = {}) {
     let issues = [
       ...checkTaxonomy(boxes, R),
-      ...checkPoints(boxes, pbf, R),
+      ...(lidar?.pointIssues ?? checkPoints(boxes, pbf, R)),
       ...checkSize(boxes, R),
       ...checkRange(boxes, R),
       ...checkSizeConsistency(boxes, R),
@@ -702,16 +724,10 @@
       ...checkAttributes(boxes, R, rawAnn, labels),
     ];
     if (!R.data.report_interpolated) {
-      const valid = new Set(boxes.filter((b) => !b.interpolated).map((b) => `${b.id}|${b.frame}`));
-      if (rawAnn) {
-        (rawAnn.shapes || []).forEach((s) => valid.add(`${s.id}|${s.frame}`));
-        (rawAnn.tracks || []).forEach((t) => (t.shapes || []).forEach((s) => valid.add(`${s.id}|${s.frame}`)));
-      }
-      issues = issues.filter((i) => valid.has(key(i)));
+      issues = issues.filter(includeIssue ?? keyframeIssueFilter(boxes, rawAnn));
     }
-    for (const item of checkFloating(floatingBoxes, pbf, R, floating)) issues.push(item);
-    const ord = { high: 0, medium: 1, low: 2 };
-    return issues.sort((a, b) => a.frame - b.frame || ord[a.severity] - ord[b.severity] || (a.type < b.type ? -1 : a.type > b.type ? 1 : 0) || a.shape_id - b.shape_id);
+    for (const item of (lidar?.floatingIssues ?? checkFloating(floatingBoxes, pbf, R, floating))) issues.push(item);
+    return sortIssues(issues);
   }
 
   // ---------------- PCD + zip (chỉ đọc)
@@ -800,7 +816,8 @@
   }
 
   const api = {
-    ISSUE_META, floatingSettings, loadAnnotations, withLiveFrame, iou3d, makeRules, validateProfile, runChecks,
+    ISSUE_META, floatingSettings, loadAnnotations, withLiveFrame, iou3d, makeRules, validateProfile, runChecks, checkLidarFrame,
+    keyframeIssueFilter, sortIssues,
     checkTaxonomy, checkPoints, checkFloating, checkSize, checkRange, checkSizeConsistency, checkOverlap, checkHeading, checkTrajectory, checkAttributes,
     parsePcd, readZip, pointsInBox,
   };
