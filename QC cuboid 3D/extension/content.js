@@ -1045,7 +1045,7 @@
     const tb = $('#pe-cls-body');
     tb.innerHTML = Object.entries(state.draft.classes).map(([k, c]) => `
       <tr data-cls="${esc(k)}">
-        <td><input class="qc-input c-name" type="text" value="${esc(k)}"></td>
+        <td><textarea class="c-name" rows="1" spellcheck="false" aria-label="Tên class">${esc(k)}</textarea></td>
         <td><select class="qc-select c-grp">${gKeys.map((g) => `<option value="${esc(g)}" ${c.group === g ? 'selected' : ''}>${esc(g)}</option>`).join('')}</select></td>
         <td><input type="checkbox" class="c-veh" ${c.is_vehicle ? 'checked' : ''}></td>
         <td><input type="checkbox" class="c-af" ${c.axis_free ? 'checked' : ''}></td>
