@@ -38,6 +38,16 @@ Các ngưỡng ước lượng không có số cụ thể trong guideline (như 
 
 Khi cần debug, `extension/content.js` xử lý panel, `extension/qc_job.js` tải dữ liệu và điều phối lượt QC, còn `extension/qc_core.js` chứa các phép kiểm. Nếu thiếu PCD, mở **F12 → Console** và lọc `[QC]` để xem frame, lỗi tải gốc và lỗi đọc chunk nếu có.
 
+### Kiểm hướng bằng track và pose trong extension
+
+Syntax tìm keyframe lệch hướng so với hai keyframe gần bên. Nếu các box đã dùng cùng hệ tọa độ, chọn **Hệ tọa độ kiểm hướng → Đã cố định** trong profile. Với box theo tọa độ LiDAR từng frame, chọn **LiDAR theo frame**, **Nhập pose JSON** trong job rồi bấm **Chạy QC**. Cảnh báo ngược chiều di chuyển cần dấu hiệu liên tiếp ở ít nhất ba keyframe.
+
+File dùng chỉ số frame của CVAT, thời gian theo giây, vị trí theo mét và quaternion theo thứ tự `[w, x, y, z]`. `translation` và `rotation` cùng biểu diễn phép đổi từ tọa độ LiDAR sang hệ tọa độ cố định. Thêm `scene` để phân biệt các đoạn quay.
+
+```json
+{"frames":[{"frame":0,"time_s":0,"scene":"scene-1","translation":[0,0,0],"rotation":[1,0,0,0]}]}
+```
+
 ## 3. Python CLI & Benchmark (CVAT local)
 ```powershell
 pip install -r requirements.txt

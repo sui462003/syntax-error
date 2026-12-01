@@ -118,6 +118,12 @@
                 <button class="qc-btn sm" id="qc-exp-csv" disabled>Xuất CSV</button>
               </div>
             </div>
+            <div class="qc-row">
+              <button type="button" class="qc-btn sm" id="qc-pose-import" disabled>Nhập pose JSON</button>
+              <input type="file" id="qc-pose-file" accept=".json,application/json" hidden>
+              <button type="button" class="qc-btn sm" id="qc-pose-clear" disabled>Gỡ pose</button>
+              <span class="qc-field" id="qc-pose-status">Chưa có pose</span>
+            </div>
             <div id="qc-floating-selection" hidden></div>
           </div>
 
@@ -225,7 +231,13 @@
               <label class="qc-field">Trục đầu xe (mũi tên đỏ):
                 <select class="qc-select" id="pe-hd-axis"><option>+x</option><option>-x</option><option>+y</option><option>-y</option></select>
               </label>
-              <label class="qc-field">Bù chuyển động ego:
+              <label class="qc-field">Hệ tọa độ kiểm hướng:
+                <select class="qc-select" id="pe-hd-reference">
+                  <option value="lidar">LiDAR theo frame</option>
+                  <option value="fixed">Đã cố định</option>
+                </select>
+              </label>
+              <label class="qc-field">Bù ego khi kiểm quỹ đạo:
                 <select class="qc-select" id="pe-hd-ego"><option value="median">median</option><option value="none">none</option></select>
               </label>
               <label class="qc-field">Vận tốc tối thiểu (m/s): <input class="qc-input" type="number" step="0.1" id="pe-hd-spd" style="width:65px"></label>
@@ -424,7 +436,10 @@
   $('#qc-pcd').onchange = () => renderFloatingStatus(getActiveProfile());
 
   function createCheck(jobId, jobUrl = null) {
-    return { jobId, jobUrl, report: null, preview: null, dismissedCount: 0, running: false, status: null };
+    return {
+      jobId, jobUrl, report: null, preview: null, dismissedCount: 0, running: false, status: null,
+      framePoses: null, loadingPose: false,
+    };
   }
 
   function currentCheck() {
@@ -441,11 +456,17 @@
     return state.check === check && currentCheck() === check;
   }
 
-  function updateRunButton() {
+  function updateRunControls() {
     const check = state.check;
+    const busy = !check || check.running || check.loadingPose;
     const button = $('#qc-run');
-    button.disabled = !check || check.running;
+    button.disabled = busy;
     button.textContent = check?.jobUrl && check.report ? '↻ Chạy lại QC' : '▶ Chạy QC';
+    $('#qc-pose-import').disabled = busy;
+    $('#qc-pose-clear').disabled = busy || !check.framePoses;
+    $('#qc-pose-status').textContent = check?.loadingPose
+      ? 'Đang đọc pose…'
+      : check?.framePoses ? `${check.framePoses.size} frame có pose` : 'Chưa có pose';
   }
 
   function syncPanelCheck() {
@@ -462,7 +483,7 @@
       button.classList.toggle('active', button.dataset.fmode === 'all');
     });
     renderFloatingStatus();
-    updateRunButton();
+    updateRunControls();
     updateResultControls();
     renderResults();
 
@@ -488,6 +509,33 @@
     check.status = { text, kind };
     if (isDisplayed(check)) setStatus(text, kind);
   }
+
+  $('#qc-pose-import').onclick = () => $('#qc-pose-file').click();
+  $('#qc-pose-file').onchange = async (event) => {
+    const input = event.currentTarget;
+    const file = input.files[0];
+    input.value = '';
+    const check = syncPanelCheck();
+    if (!file || !check || check.running || check.loadingPose) return;
+    check.loadingPose = true;
+    updateRunControls();
+    try {
+      check.framePoses = QC.parseFramePoses(JSON.parse(await file.text()));
+      setCheckStatus(check, `Đã nạp pose cho job #${check.jobId}. Bấm Chạy QC để áp dụng.`, 'ok');
+    } catch (error) {
+      setCheckStatus(check, `Lỗi nhập pose: ${error.message}`, 'err');
+    } finally {
+      check.loadingPose = false;
+      if (isDisplayed(check)) updateRunControls();
+    }
+  };
+  $('#qc-pose-clear').onclick = () => {
+    const check = syncPanelCheck();
+    if (!check || check.running || check.loadingPose) return;
+    check.framePoses = null;
+    updateRunControls();
+    setCheckStatus(check, 'Đã gỡ pose. Bấm Chạy QC để cập nhật kết quả.', 'ok');
+  };
 
   function receiveLidarFrame(check, frameResult) {
     const firstFrame = !check.preview;
@@ -518,12 +566,12 @@
   }
 
   async function runCheck(check) {
-    if (check.running) return;
+    if (check.running || check.loadingPose) return;
     check.running = true;
     let runActive = true;
     setCheckStatus(check, 'Đang chuẩn bị kiểm tra…');
     if (isDisplayed(check)) {
-      updateRunButton();
+      updateRunControls();
       renderFloatingStatus();
       if (!check.report) renderResults();
     }
@@ -548,6 +596,7 @@
         jobId,
         org,
         profile,
+        framePoses: check.framePoses,
         useLidar: $('#qc-pcd').checked,
         readCanvas,
         onProgress: (message) => {
@@ -592,7 +641,7 @@
       check.preview = null;
       check.running = false;
       if (isDisplayed(check)) {
-        updateRunButton();
+        updateRunControls();
         updateResultControls();
         renderResults();
       }
@@ -1098,6 +1147,7 @@
     $('#pe-hd-on').checked = d.heading.enabled !== false;
     $('#pe-hd-veh').checked = d.heading.vehicle_only !== false;
     $('#pe-hd-axis').value = d.heading.front_axis || '+x';
+    $('#pe-hd-reference').value = d.heading.reference_frame ?? 'lidar';
     $('#pe-hd-ego').value = d.heading.ego_motion || 'median';
     $('#pe-hd-spd').value = d.heading.min_speed_mps ?? 1.0;
     $('#pe-hd-rev').value = d.heading.reverse_angle_deg ?? 135;
@@ -1201,6 +1251,7 @@
     out.heading = {
       enabled: $('#pe-hd-on').checked,
       front_axis: $('#pe-hd-axis').value,
+      reference_frame: $('#pe-hd-reference').value,
       min_speed_mps: Number($('#pe-hd-spd').value),
       reverse_angle_deg: Number($('#pe-hd-rev').value),
       flip_angle_deg: Number($('#pe-hd-flip').value),

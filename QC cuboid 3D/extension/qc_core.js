@@ -14,7 +14,7 @@
     floating_box: { label: 'Box lơ lửng', color: '#0891b2', hint: 'Mở Side hoặc Front view để kiểm tra khoảng hở giữa đáy box và mặt đất.' },
     bad_size: { label: 'Kích thước phi lý', color: '#ea580c', hint: 'Mở Top / Side / Front view chỉnh lại L × W × H cho khớp điểm và bảng tham chiếu.' },
     overlap: { label: 'Chồng nhau', color: '#9333ea', hint: 'Kiểm tra có vẽ trùng 2 box cho cùng vật thể hoặc gộp sai Pedestrian/Two_wheels không.' },
-    heading: { label: 'Sai hướng / Yaw', color: '#dc2626', hint: 'Bật Cuboid orientation, xoay mũi tên đỏ theo đúng đầu xe / hướng di chuyển mượt qua các frame.' },
+    heading: { label: 'Sai hướng / Yaw', color: '#dc2626', hint: 'Xem mũi tên hướng box và các keyframe bên cạnh. Dùng ảnh camera để phân biệt xe chạy lùi với box bị quay ngược.' },
     taxonomy: { label: 'Sai class', color: '#b91c1c', hint: 'Đổi nhãn về đúng 8 class chuẩn của guideline.' },
     out_of_range: { label: 'Ngoài phạm vi', color: '#0284c7', hint: 'Vật vượt khoảng cách quy định (Vehicle ≤50m, VRU ≤40m, Barrier ≤30m): cân nhắc switch outside.' },
     size_consistency: { label: 'Lệch kích thước track', color: '#d97706', hint: 'Khóa kích thước theo keyframe dày điểm nhất của track (sai lệch tối đa ±5%).' },
@@ -166,6 +166,9 @@
     }
     for (const sec of ['size', 'points', 'overlap', 'heading']) if (!d[sec]) e.push(`Thiếu mục '${sec}'`);
     if (d.heading && d.heading.front_axis && !['+x', '-x', '+y', '-y'].includes(d.heading.front_axis)) e.push('heading.front_axis phải là +x, -x, +y hoặc -y');
+    if (d.heading?.reference_frame != null && !['lidar', 'fixed'].includes(d.heading.reference_frame)) {
+      e.push('heading.reference_frame phải là lidar hoặc fixed');
+    }
     if (d.dt_seconds != null && !(d.dt_seconds > 0)) e.push('dt_seconds phải > 0');
     if ('floating' in d) {
       const f = d.floating;
@@ -615,6 +618,155 @@
     return out;
   }
 
+  // Pose của cảm biến tại một frame, biểu diễn phép biến đổi LiDAR → hệ tọa độ cố định.
+  function parseFramePoses(value) {
+    if (!Array.isArray(value?.frames) || !value.frames.length) throw new Error('JSON pose cần có mảng frames.');
+    const poses = new Map();
+    for (const item of value.frames) {
+      const { frame, time_s, translation, rotation, scene } = item ?? {};
+      if (!Number.isSafeInteger(frame) || frame < 0) throw new Error('Frame trong JSON pose phải là số nguyên không âm.');
+      if (poses.has(frame)) throw new Error(`Frame ${frame} bị trùng trong JSON pose.`);
+      if (!Number.isFinite(time_s)) throw new Error(`time_s ở frame ${frame} phải là số giây.`);
+      if (!Array.isArray(translation) || translation.length !== 3 || !translation.every(Number.isFinite)) {
+        throw new Error(`translation ở frame ${frame} phải có 3 số.`);
+      }
+      if (!Array.isArray(rotation) || rotation.length !== 4 || !rotation.every(Number.isFinite)) {
+        throw new Error(`rotation ở frame ${frame} phải là quaternion [w, x, y, z].`);
+      }
+      const norm = Math.hypot(...rotation);
+      if (!Number.isFinite(norm) || norm <= 1e-12) throw new Error(`rotation không hợp lệ ở frame ${frame}.`);
+      if (scene != null && typeof scene !== 'string') throw new Error(`scene ở frame ${frame} phải là chuỗi.`);
+      poses.set(frame, { time_s, translation, rotation: rotation.map((v) => v / norm), scene: scene ?? '' });
+    }
+    return poses;
+  }
+
+  function rotateByQuaternion([w, x, y, z], [vx, vy, vz]) {
+    const tx = 2 * (y * vz - z * vy);
+    const ty = 2 * (z * vx - x * vz);
+    const tz = 2 * (x * vy - y * vx);
+    return [
+      vx + w * tx + y * tz - z * ty,
+      vy + w * ty + z * tx - x * tz,
+      vz + w * tz + x * ty - y * tx,
+    ];
+  }
+
+  function headingSample(box, cfg, dt, pose) {
+    const [rx, ry, yaw] = box.rot;
+    const [cx, cy, cz] = box.center;
+    if (![rx, ry, yaw, cx, cy, cz].every(Number.isFinite)) return null;
+    const [x, y] = frontVector(yaw, cfg.front_axis || '+x');
+    const sinX = Math.sin(rx), cosX = Math.cos(rx), pitch = x * Math.sin(ry);
+    let front = [x * Math.cos(ry), y * cosX + pitch * sinX, y * sinX - pitch * cosX];
+    let center = box.center;
+    const fixed = cfg.reference_frame === 'fixed';
+    if (pose && !fixed) {
+      front = rotateByQuaternion(pose.rotation, front);
+      center = rotateByQuaternion(pose.rotation, center).map((v, i) => v + pose.translation[i]);
+    }
+    if (Math.hypot(front[0], front[1]) < 1e-6) return null;
+    return {
+      box, center, yaw: Math.atan2(front[1], front[0]), time: pose?.time_s ?? box.frame * dt,
+      scene: pose?.scene ?? '', hasPose: Boolean(pose), fixed: fixed || Boolean(pose),
+    };
+  }
+
+  const headingDifference = (a, b) => Math.abs(deg(wrap(a - b)));
+
+  function checkHeadingSegment(samples, cfg, out) {
+    if (samples.length < 3) return;
+    const fixed = samples[0].fixed;
+    const outliers = new Set();
+    for (let i = 1; i + 1 < samples.length; i++) {
+      const before = samples[i - 1], current = samples[i], after = samples[i + 1];
+      if (headingDifference(before.yaw, after.yaw) > 30) continue;
+      const a = headingDifference(before.yaw, current.yaw);
+      const b = headingDifference(current.yaw, after.yaw);
+      const angle = Math.min(a, b);
+      const rate = Math.min(a / (current.time - before.time), b / (after.time - current.time));
+      const flip = angle > (cfg.flip_angle_deg || 150);
+      const jump = fixed && cfg.max_yaw_rate_deg_s > 0 && angle > 30 && rate > cfg.max_yaw_rate_deg_s;
+      if (!flip && !jump) continue;
+      outliers.add(i);
+      out.push(issue('heading', 'medium', current.box,
+        `${flip ? 'Lật hướng' : 'Yaw nhảy'} ${angle.toFixed(0)}° giữa hai keyframe ${before.box.frame} và ${after.box.frame}.`, {
+          details: {
+            kind: flip ? 'flip' : 'yaw_jump', angle_deg: +angle.toFixed(1), yaw_rate: +rate.toFixed(1),
+            previous_frame: before.box.frame, next_frame: after.box.frame,
+          },
+        }));
+    }
+    if (!fixed) return;
+
+    let opposite = [];
+    function reportOppositeRun() {
+      if (opposite.length >= 3) {
+        for (const { box, angle, speed } of opposite) {
+          out.push(issue('heading', 'medium', box,
+            `Nghi ngờ ngược chiều di chuyển: lệch ${angle.toFixed(0)}° (tốc độ ${speed.toFixed(1)} m/s) trong đoạn ${opposite.length} keyframe.`, {
+              details: { kind: 'velocity', angle_deg: +angle.toFixed(1), speed: +speed.toFixed(2), evidence_frames: opposite.length },
+            }));
+        }
+      }
+      opposite = [];
+    }
+    for (let i = 0; i < samples.length; i++) {
+      const current = samples[i];
+      const before = samples[Math.max(0, i - 1)], after = samples[Math.min(samples.length - 1, i + 1)];
+      const dx = after.center[0] - before.center[0], dy = after.center[1] - before.center[1];
+      const speed = Math.hypot(dx, dy) / (after.time - before.time);
+      const angle = headingDifference(current.yaw, Math.atan2(dy, dx));
+      if (!outliers.has(i) && speed >= (cfg.min_speed_mps || 1) && angle > (cfg.reverse_angle_deg || 135)) {
+        opposite.push({ box: current.box, angle, speed });
+      } else {
+        reportOppositeRun();
+      }
+    }
+    reportOppositeRun();
+  }
+
+  function checkTrackHeading(boxes, R, annotation, framePoses) {
+    const cfg = R.data.heading;
+    if (cfg.enabled === false) return [];
+    const tracks = new Map();
+    for (const box of boxes) {
+      if (box.track_id == null || box.interpolated || R.cls(box.label)?.axis_free ||
+          (cfg.vehicle_only !== false && !R.isVehicle(box.label))) continue;
+      if (!tracks.has(box.track_id)) tracks.set(box.track_id, []);
+      tracks.get(box.track_id).push(box);
+    }
+    const outside = new Map();
+    for (const track of annotation?.tracks || []) {
+      const frames = (track.shapes || []).filter((s) => s.outside).map((s) => s.frame);
+      if (frames.length) outside.set(track.id, frames.sort((a, b) => a - b));
+    }
+    const dt = R.data.dt_seconds || 0.5;
+    const out = [];
+    for (const [id, track] of tracks) {
+      const exits = outside.get(id) ?? [];
+      let exitIndex = 0;
+      let segment = [];
+      for (const box of track.sort((a, b) => a.frame - b.frame)) {
+        let crossedExit = false;
+        while (exitIndex < exits.length && exits[exitIndex] <= box.frame) {
+          crossedExit = true;
+          exitIndex++;
+        }
+        const sample = box.occluded ? null : headingSample(box, cfg, dt, framePoses?.get(box.frame));
+        const prev = segment.at(-1);
+        if (prev && (crossedExit || !sample || prev.hasPose !== sample.hasPose || prev.scene !== sample.scene ||
+            sample.time <= prev.time || sample.time - prev.time > dt * 2 + 1e-6)) {
+          checkHeadingSegment(segment, cfg, out);
+          segment = [];
+        }
+        if (sample) segment.push(sample);
+      }
+      checkHeadingSegment(segment, cfg, out);
+    }
+    return out;
+  }
+
   // 5. quỹ đạo
   function checkTrajectory(boxes, R) {
     const cfg = R.data.trajectory || {};
@@ -711,7 +863,7 @@
     return issues.sort((a, b) => a.frame - b.frame || ord[a.severity] - ord[b.severity] || (a.type < b.type ? -1 : a.type > b.type ? 1 : 0) || a.shape_id - b.shape_id);
   }
 
-  function runChecks(boxes, R, pbf, rawAnn, labels, { floating, floatingBoxes = boxes, lidar, includeIssue } = {}) {
+  function runChecks(boxes, R, pbf, rawAnn, labels, { floating, floatingBoxes = boxes, lidar, includeIssue, headingIssues } = {}) {
     let issues = [
       ...checkTaxonomy(boxes, R),
       ...(lidar?.pointIssues ?? checkPoints(boxes, pbf, R)),
@@ -719,7 +871,7 @@
       ...checkRange(boxes, R),
       ...checkSizeConsistency(boxes, R),
       ...checkOverlap(boxes, R),
-      ...checkHeading(boxes, R),
+      ...(headingIssues ?? checkHeading(boxes, R)),
       ...checkTrajectory(boxes, R),
       ...checkAttributes(boxes, R, rawAnn, labels),
     ];
@@ -817,7 +969,7 @@
 
   const api = {
     ISSUE_META, floatingSettings, loadAnnotations, withLiveFrame, iou3d, makeRules, validateProfile, runChecks, checkLidarFrame,
-    keyframeIssueFilter, sortIssues,
+    keyframeIssueFilter, sortIssues, parseFramePoses, checkTrackHeading,
     checkTaxonomy, checkPoints, checkFloating, checkSize, checkRange, checkSizeConsistency, checkOverlap, checkHeading, checkTrajectory, checkAttributes,
     parsePcd, readZip, pointsInBox,
   };

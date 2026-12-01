@@ -196,7 +196,7 @@
   }
 
   async function runJobQc({
-    origin, jobId, org, profile, useLidar, readCanvas, onProgress = () => {}, onLidarFrame,
+    origin, jobId, org, profile, useLidar, readCanvas, framePoses, onProgress = () => {}, onLidarFrame,
     createLidarPool = root.QCLidarWorkers?.createPool,
   }) {
     const connection = { origin, org };
@@ -232,6 +232,7 @@
     onProgress('Đang tổng hợp kết quả QC…');
     const issues = QC.runChecks(boxes, rules, null, annotations, labels, {
       floating: floatingStats, floatingBoxes, lidar, includeIssue,
+      headingIssues: QC.checkTrackHeading(boxes, rules, annotations, framePoses),
     });
     const report = {
       jobId,

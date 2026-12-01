@@ -17,7 +17,7 @@ const pcd = [
   ...[-2, -1, 0, 1, 2].flatMap((x) => [`${x} -1 0`, `${x} 1 0`]),
 ].join('\n');
 
-function mockJob(t, { meta = {}, fetchLidar, annotationsError } = {}) {
+function mockJob(t, { meta = {}, fetchLidar, annotationsError, annotations } = {}) {
   const shapes = [140, 142].map((frame, index) => ({
     id: 50 + index,
     frame,
@@ -35,7 +35,7 @@ function mockJob(t, { meta = {}, fetchLidar, annotationsError } = {}) {
         return Response.json({ stop_frame: 142 });
       case '/api/jobs/33/annotations':
         if (annotationsError) throw annotationsError;
-        return Response.json({ shapes, tracks: [] });
+        return Response.json(annotations ?? { shapes, tracks: [] });
       case '/api/labels':
         return Response.json({ results: [{ id: 1, name: 'Car' }], next: null });
       case '/api/jobs/33/data/meta':
@@ -205,4 +205,29 @@ test('includes the failing CVAT endpoint and preserves the original fetch error'
     assert.equal(error.cause, annotationsError);
     return true;
   });
+});
+
+test('uses a job pose file for heading warnings and preserves the other QC checks', async (t) => {
+  const frames = [140, 141, 142];
+  mockJob(t, {
+    annotations: {
+      shapes: [],
+      tracks: [{
+        id: 17, label_id: 1,
+        shapes: frames.map((frame, i) => ({
+          id: i + 20, frame, type: 'cuboid', points: [-2 * i, 0, 1.5, 0, 0, 0, 8, 1.9, 1.5],
+        })),
+      }],
+    },
+  });
+  const options = { ...jobOptions, useLidar: false };
+  const { report: noPoses } = await runJobQc(options);
+  assert.ok(noPoses.issues.some((issue) => issue.type === 'bad_size'));
+  assert.ok(!noPoses.issues.some((issue) => issue.type === 'heading'));
+  const framePoses = QC.parseFramePoses({
+    frames: frames.map((frame, i) => ({ frame, time_s: 0.5 * i, translation: [0, 0, 0], rotation: [1, 0, 0, 0] })),
+  });
+  const { report } = await runJobQc({ ...options, framePoses });
+  assert.deepEqual(report.issues.filter((issue) => issue.type === 'heading').map((issue) => issue.frame), frames);
+  assert.deepEqual(report.issues.filter((issue) => issue.type !== 'heading'), noPoses.issues);
 });
