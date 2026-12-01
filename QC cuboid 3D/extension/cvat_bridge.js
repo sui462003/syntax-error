@@ -149,11 +149,11 @@
 
   function focusInCvat(store, stateObj) {
     const clientID = stateObj.clientID;
+    const canvas = store?.getState()?.annotation?.canvas?.instance;
     let activated = false;
 
     // 1. Kích hoạt trực tiếp trên Canvas3d instance (mở khung Top/Side/Front + highlight khối 3D như khi ấn vào cuboid)
     try {
-      const canvas = store?.getState()?.annotation?.canvas?.instance;
       if (canvas && typeof canvas.activate === 'function') {
         canvas.activate(clientID, null);
         activated = true;
@@ -179,6 +179,8 @@
         item.scrollIntoView({ behavior: 'smooth', block: 'center' });
         item.dispatchEvent(new MouseEvent('mouseenter', { bubbles: true }));
         item.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+        // Dùng thao tác nhấp đúp của CVAT để focus màn hình Perspective.
+        item.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, detail: 2 }));
         const prevOutline = item.style.outline;
         const prevShadow = item.style.boxShadow;
         item.style.outline = '2px solid #ef4444';
@@ -187,6 +189,11 @@
           item.style.outline = prevOutline;
           item.style.boxShadow = prevShadow;
         }, 1800);
+        activated = true;
+      } catch (_) {}
+    } else if (typeof canvas?.focus === 'function') {
+      try {
+        canvas.focus(clientID);
         activated = true;
       } catch (_) {}
     }
@@ -199,11 +206,20 @@
     if (!nav.ok) return { ok: false, message: nav.reason };
 
     const store = findReduxStore();
-    // Chờ thêm một chút để danh sách state của frame mới sẵn sàng
+    // Chờ canvas tải frame đích trước khi yêu cầu camera focus vào cuboid.
     let target = null;
-    for (let i = 0; i < 15; i++) {
-      target = findClientState(store, shapeId, trackId, clientId);
-      if (target) break;
+    let canvasLoading = false;
+    for (let i = 0; i < 30; i++) {
+      const annotation = store?.getState()?.annotation;
+      const currentFrame = annotation?.player?.frame?.number;
+      if (Number.isInteger(currentFrame) && currentFrame !== frame) {
+        return { ok: false, message: `CVAT đã chuyển sang frame ${currentFrame}.` };
+      }
+      canvasLoading = annotation?.canvas?.ready === false;
+      if (!canvasLoading) {
+        target = findClientState(store, shapeId, trackId, clientId);
+        if (target) break;
+      }
       await sleep(80);
     }
 
@@ -211,7 +227,9 @@
       return {
         ok: true,
         focused: false,
-        message: `Đã nhảy tới frame ${frame} (không tìm thấy object trong sidebar của frame này — có thể đã xóa hoặc outside)`,
+        message: canvasLoading
+          ? `Frame ${frame} · CVAT vẫn đang tải khung 3D.`
+          : `Đã nhảy tới frame ${frame} (không tìm thấy object trong sidebar của frame này — có thể đã xóa hoặc outside)`,
       };
     }
 

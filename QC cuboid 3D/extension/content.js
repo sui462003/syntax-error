@@ -41,7 +41,7 @@
       const timer = setTimeout(() => {
         pending.delete(reqId);
         resolve({ ok: false, message: 'Không nhận được phản hồi từ CVAT page bridge' });
-      }, 4500);
+      }, action === 'INSPECT' ? 7000 : 4500);
       pending.set(reqId, (res) => { clearTimeout(timer); resolve(res); });
       window.postMessage({ source: 'QC_EXT_TO_PAGE', reqId, action, payload }, '*');
     });
