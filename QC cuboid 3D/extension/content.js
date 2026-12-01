@@ -553,13 +553,11 @@
     const busy = !check || check.running || check.loadingPose;
     const button = $('#qc-run');
     button.disabled = busy;
-    button.textContent = check?.jobUrl && check.report ? '↻ Chạy lại QC' : '▶ Chạy QC';
     $('#qc-pose-import').disabled = busy;
     $('#qc-pose-clear').disabled = busy || !check.framePoses;
     $('#qc-pose-status').textContent = check?.loadingPose
       ? 'Đang đọc pose…'
       : check?.framePoses ? `${check.framePoses.size} frame có pose` : 'Chưa có pose';
-    button.disabled = !check || check.running;
     button.innerHTML = check?.jobUrl && check.report
       ? '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg><span>Chạy lại QC</span>'
       : '<svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"/></svg><span>Chạy QC</span>';
