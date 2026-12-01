@@ -224,6 +224,245 @@
     };
   }
 
+  // ---------------- tùy chỉnh hiển thị 3D cục bộ (chỉ đổi màu vật liệu Three.js trong trình duyệt)
+  let displayConfig = {
+    cuboidDotEnabled: false,
+    cuboidDotColor: '#facc15',
+    cuboidDotSize: 8,
+    lidarDotEnabled: false,
+    lidarDotColor: '#38bdf8',
+    lidarDotSize: 2,
+  };
+  let displayTimer = null;
+
+  function collectThreeContext(canvasInstance) {
+    const scenes = new Set();
+    const views = [];
+    if (!canvasInstance || typeof canvasInstance !== 'object') return { scenes: [], views: [] };
+
+    const queue = [{ obj: canvasInstance, depth: 0 }];
+    const seen = new Set();
+    let visited = 0;
+
+    while (queue.length && visited < 300) {
+      const { obj, depth } = queue.shift();
+      if (!obj || typeof obj !== 'object' || seen.has(obj)) continue;
+      if (obj instanceof Node || obj === window || obj === document) continue;
+      seen.add(obj);
+      visited++;
+
+      if (obj.isScene && Array.isArray(obj.children)) {
+        scenes.add(obj);
+        continue;
+      }
+      if (obj.scene && obj.scene.isScene) {
+        scenes.add(obj.scene);
+        if (obj.renderer && typeof obj.renderer.render === 'function' && obj.camera) {
+          views.push(obj);
+        }
+      }
+      if (depth >= 4) continue;
+
+      let keys;
+      try {
+        keys = Object.keys(obj);
+      } catch (_) {
+        continue;
+      }
+      for (const k of keys) {
+        if (k.startsWith('__')) continue;
+        let val;
+        try {
+          val = obj[k];
+        } catch (_) {
+          continue;
+        }
+        if (val && typeof val === 'object' && !ArrayBuffer.isView(val)) {
+          queue.push({ obj: val, depth: depth + 1 });
+        }
+      }
+    }
+    return { scenes: Array.from(scenes), views };
+  }
+
+  function parseHexColor(hex) {
+    const m = /^#?([0-9a-f]{6})$/i.exec(String(hex || '').trim());
+    return m ? parseInt(m[1], 16) : null;
+  }
+
+  function materialsOf(obj) {
+    if (!obj || !obj.material) return [];
+    return Array.isArray(obj.material) ? obj.material.filter(Boolean) : [obj.material];
+  }
+
+  function isCuboidHandleObject(obj) {
+    const name = String(obj.name || '');
+    const parentName = String(obj.parent?.name || '');
+    if (obj.isPoints) {
+      const count = obj.geometry?.attributes?.position?.count ?? 0;
+      return count > 0 && count <= 32;
+    }
+    if (obj.isMesh || obj.isSprite) {
+      return /(resize|rotat|point|dot|handle|helper|corner|vertex|control)/i.test(name) ||
+        /(resize|rotat|handle|control)/i.test(parentName);
+    }
+    return false;
+  }
+
+  function isLidarCloudObject(obj) {
+    if (!obj.isPoints) return false;
+    const count = obj.geometry?.attributes?.position?.count ?? 0;
+    return count > 32;
+  }
+
+  function saveOriginalMaterial(mat) {
+    if (!mat.userData) mat.userData = {};
+    if (mat.userData.__qcOrig) return;
+    mat.userData.__qcOrig = {
+      hasColor: !!(mat.color && typeof mat.color.getHex === 'function'),
+      colorHex: mat.color && typeof mat.color.getHex === 'function' ? mat.color.getHex() : null,
+      hasVertexColors: 'vertexColors' in mat,
+      vertexColors: mat.vertexColors,
+      hasSize: typeof mat.size === 'number',
+      size: mat.size,
+      hasSizeAttenuation: typeof mat.sizeAttenuation === 'boolean',
+      sizeAttenuation: mat.sizeAttenuation,
+    };
+  }
+
+  function restoreMaterial(mat) {
+    const orig = mat?.userData?.__qcOrig;
+    if (!orig) return false;
+    let changed = false;
+    if (orig.hasColor && mat.color && mat.color.getHex() !== orig.colorHex) {
+      mat.color.setHex(orig.colorHex);
+      changed = true;
+    }
+    if (orig.hasVertexColors && mat.vertexColors !== orig.vertexColors) {
+      mat.vertexColors = orig.vertexColors;
+      changed = true;
+    }
+    if (orig.hasSize && mat.size !== orig.size) {
+      mat.size = orig.size;
+      changed = true;
+    }
+    if (orig.hasSizeAttenuation && mat.sizeAttenuation !== orig.sizeAttenuation) {
+      mat.sizeAttenuation = orig.sizeAttenuation;
+      changed = true;
+    }
+    delete mat.userData.__qcOrig;
+    if (changed) mat.needsUpdate = true;
+    return changed;
+  }
+
+  function applyColorToMaterial(mat, hexInt, sizeValue) {
+    saveOriginalMaterial(mat);
+    let changed = false;
+    if (mat.color && typeof mat.color.setHex === 'function' && mat.color.getHex() !== hexInt) {
+      mat.color.setHex(hexInt);
+      changed = true;
+    }
+    if ('vertexColors' in mat && mat.vertexColors) {
+      mat.vertexColors = false;
+      changed = true;
+    }
+    if (typeof sizeValue === 'number' && Number.isFinite(sizeValue) && typeof mat.size === 'number') {
+      if (Math.abs(mat.size - sizeValue) > 1e-4) {
+        mat.size = sizeValue;
+        changed = true;
+      }
+      if (typeof mat.sizeAttenuation === 'boolean' && mat.sizeAttenuation) {
+        mat.sizeAttenuation = false;
+        changed = true;
+      }
+    }
+    if (changed) mat.needsUpdate = true;
+    return changed;
+  }
+
+  function applyDisplayToCanvas() {
+    const store = findReduxStore();
+    const canvas = store?.getState()?.annotation?.canvas?.instance;
+    const { scenes, views } = collectThreeContext(canvas);
+    if (!scenes.length) {
+      return { ok: true, scenes: 0, cuboidDots: 0, lidarClouds: 0 };
+    }
+
+    const cuboidHex = displayConfig.cuboidDotEnabled ? parseHexColor(displayConfig.cuboidDotColor) : null;
+    const cuboidSize = Number(displayConfig.cuboidDotSize);
+    const lidarHex = displayConfig.lidarDotEnabled ? parseHexColor(displayConfig.lidarDotColor) : null;
+    const lidarSize = Number(displayConfig.lidarDotSize);
+
+    let changed = false;
+    let cuboidDots = 0;
+    let lidarClouds = 0;
+
+    for (const scene of scenes) {
+      if (typeof scene.traverse !== 'function') continue;
+      scene.traverse((obj) => {
+        if (isCuboidHandleObject(obj)) {
+          cuboidDots++;
+          for (const mat of materialsOf(obj)) {
+            if (cuboidHex !== null) {
+              if (applyColorToMaterial(mat, cuboidHex, obj.isPoints && cuboidSize > 0 ? cuboidSize : null)) {
+                changed = true;
+              }
+            } else if (restoreMaterial(mat)) {
+              changed = true;
+            }
+          }
+        } else if (isLidarCloudObject(obj)) {
+          lidarClouds++;
+          for (const mat of materialsOf(obj)) {
+            if (lidarHex !== null) {
+              if (applyColorToMaterial(mat, lidarHex, lidarSize > 0 ? lidarSize : null)) {
+                changed = true;
+              }
+            } else if (restoreMaterial(mat)) {
+              changed = true;
+            }
+          }
+        }
+      });
+    }
+
+    if (changed) {
+      for (const view of views) {
+        try {
+          view.renderer.render(view.scene, view.camera);
+        } catch (_) {}
+      }
+      try {
+        if (typeof canvas.render === 'function') canvas.render();
+      } catch (_) {}
+    }
+
+    return { ok: true, scenes: scenes.length, cuboidDots, lidarClouds };
+  }
+
+  function setDisplayConfig(next) {
+    displayConfig = {
+      cuboidDotEnabled: !!next?.cuboidDotEnabled,
+      cuboidDotColor: next?.cuboidDotColor || '#facc15',
+      cuboidDotSize: Number(next?.cuboidDotSize) || 8,
+      lidarDotEnabled: !!next?.lidarDotEnabled,
+      lidarDotColor: next?.lidarDotColor || '#38bdf8',
+      lidarDotSize: Number(next?.lidarDotSize) || 2,
+    };
+    const active = displayConfig.cuboidDotEnabled || displayConfig.lidarDotEnabled;
+    if (active && !displayTimer) {
+      displayTimer = setInterval(() => {
+        try {
+          applyDisplayToCanvas();
+        } catch (_) {}
+      }, 450);
+    } else if (!active && displayTimer) {
+      clearInterval(displayTimer);
+      displayTimer = null;
+    }
+    return applyDisplayToCanvas();
+  }
+
   window.addEventListener('message', async (ev) => {
     if (ev.source !== window || !ev.data || ev.data.source !== 'QC_EXT_TO_PAGE') return;
     const { reqId, action, payload } = ev.data;
@@ -237,6 +476,8 @@
         result = await goToFrame(payload.frame);
       } else if (action === 'INSPECT') {
         result = await inspectObject(payload);
+      } else if (action === 'SET_DISPLAY') {
+        result = setDisplayConfig(payload);
       }
     } catch (err) {
       result = { ok: false, message: err.message };

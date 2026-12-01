@@ -7,6 +7,16 @@
   const STORAGE_KEY = 'qc_custom_profiles_v1';
   const ACTIVE_KEY = 'qc_active_profile_v1';
   const PANEL_SHORTCUT_KEY = 'qc_panel_shortcut_v1';
+  const DISPLAY_PREFS_KEY = 'qc_cvat_display_v1';
+  const DEFAULT_DISPLAY_PREFS = {
+    darkMode: false,
+    cuboidDotEnabled: false,
+    cuboidDotColor: '#facc15',
+    cuboidDotSize: 8,
+    lidarDotEnabled: false,
+    lidarDotColor: '#38bdf8',
+    lidarDotSize: 2,
+  };
   const BUILTIN_FILES = ['guideline_3d_cuboid_v1', 'default'];
   const JOBS_LIST_PATH = /^\/jobs\/?$/;
   const ANNOTATION_JOB_PATH = /\/jobs\/([1-9]\d*)\/?$/;
@@ -86,11 +96,14 @@
           <span>QC Cuboid 3D</span>
           <span class="qc-pill" id="qc-active-pill">guideline_3d_cuboid_v1</span>
         </div>
-        <button class="qc-close" id="qc-close" title="Thu gọn">×</button>
+        <button class="qc-close" id="qc-close" title="Thu gọn" aria-label="Thu gọn">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+        </button>
       </div>
       <div class="qc-tabs">
         <button class="qc-tab active" data-tab="qc">Kiểm tra QC</button>
         <button class="qc-tab" data-tab="profile">Quản lý Profile</button>
+        <button class="qc-tab" data-tab="display">Hiển thị CVAT</button>
         <button class="qc-tab" data-tab="help">Hướng dẫn</button>
       </div>
       <div class="qc-statusbar" id="qc-status">
@@ -108,7 +121,7 @@
               <label class="qc-field">Org:
                 <input class="qc-input" type="text" id="qc-org" placeholder="(nếu có)" style="width:95px">
               </label>
-              <button class="qc-btn primary" id="qc-run" style="margin-left:auto">▶ Chạy QC</button>
+              <button class="qc-btn primary" id="qc-run" style="margin-left:auto"><svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"/></svg><span>Chạy QC</span></button>
             </div>
             <div class="qc-row">
               <label class="qc-field"><input type="checkbox" id="qc-pcd" checked> Dùng dữ liệu LiDAR (tải PCD)</label>
@@ -264,7 +277,86 @@
           </div>
         </div>
 
-        <!-- TAB 3: HELP -->
+        <!-- TAB 3: CVAT DISPLAY -->
+        <div class="qc-tab-pane" data-pane="display">
+          <div class="qc-card">
+            <div class="qc-sec-title">1. Giao diện nền tối cho CVAT</div>
+            <div class="qc-row">
+              <label class="qc-field">
+                <input type="checkbox" id="disp-dark-on"> Bật nền tối (Dark Mode) cho trang CVAT
+              </label>
+            </div>
+            <div class="qc-disp-note">
+              Đổi nền trắng của CVAT (header, sidebar, danh sách Jobs, thanh player) sang nền tối dịu mắt. Không làm biến đổi màu ảnh camera hay dữ liệu lưu trên server.
+            </div>
+          </div>
+
+          <div class="qc-card">
+            <div class="qc-sec-title">2. Màu chấm neo của Cuboid (3D & Top / Side / Front)</div>
+            <div class="qc-row">
+              <label class="qc-field">
+                <input type="checkbox" id="disp-cuboid-on"> Tùy chỉnh màu chấm neo cuboid
+              </label>
+            </div>
+            <div class="qc-row qc-disp-controls">
+              <label class="qc-field">Màu chấm:
+                <input type="color" class="qc-color-input" id="disp-cuboid-color" value="#facc15">
+                <code class="qc-color-hex" id="disp-cuboid-hex">#FACC15</code>
+              </label>
+              <label class="qc-field" style="margin-left:auto">Kích thước:
+                <input type="range" id="disp-cuboid-size" min="3" max="16" step="1" value="8" style="width:92px">
+                <span class="qc-range-val" id="disp-cuboid-size-val">8 px</span>
+              </label>
+            </div>
+            <div class="qc-swatches" data-target="cuboid">
+              <button type="button" class="qc-swatch" data-color="#facc15" style="background:#facc15" title="Vàng nổi bật"></button>
+              <button type="button" class="qc-swatch" data-color="#f43f5e" style="background:#f43f5e" title="Đỏ hồng"></button>
+              <button type="button" class="qc-swatch" data-color="#22d3ee" style="background:#22d3ee" title="Xanh ngọc"></button>
+              <button type="button" class="qc-swatch" data-color="#4ade80" style="background:#4ade80" title="Xanh lá"></button>
+              <button type="button" class="qc-swatch" data-color="#fb923c" style="background:#fb923c" title="Cam"></button>
+              <button type="button" class="qc-swatch" data-color="#e879f9" style="background:#e879f9" title="Tím sáng"></button>
+            </div>
+          </div>
+
+          <div class="qc-card">
+            <div class="qc-sec-title">3. Màu điểm LiDAR (Point Cloud)</div>
+            <div class="qc-row">
+              <label class="qc-field">
+                <input type="checkbox" id="disp-lidar-on"> Tùy chỉnh màu đám mây điểm LiDAR
+              </label>
+            </div>
+            <div class="qc-row qc-disp-controls">
+              <label class="qc-field">Màu điểm:
+                <input type="color" class="qc-color-input" id="disp-lidar-color" value="#38bdf8">
+                <code class="qc-color-hex" id="disp-lidar-hex">#38BDF8</code>
+              </label>
+              <label class="qc-field" style="margin-left:auto">Kích thước:
+                <input type="range" id="disp-lidar-size" min="1" max="8" step="0.5" value="2" style="width:92px">
+                <span class="qc-range-val" id="disp-lidar-size-val">2 px</span>
+              </label>
+            </div>
+            <div class="qc-swatches" data-target="lidar">
+              <button type="button" class="qc-swatch" data-color="#38bdf8" style="background:#38bdf8" title="Xanh dương sáng"></button>
+              <button type="button" class="qc-swatch" data-color="#fde047" style="background:#fde047" title="Vàng sáng"></button>
+              <button type="button" class="qc-swatch" data-color="#4ade80" style="background:#4ade80" title="Xanh lá"></button>
+              <button type="button" class="qc-swatch" data-color="#fb923c" style="background:#fb923c" title="Cam"></button>
+              <button type="button" class="qc-swatch" data-color="#f8fafc" style="background:#f8fafc" title="Trắng"></button>
+              <button type="button" class="qc-swatch" data-color="#94a3b8" style="background:#94a3b8" title="Xám dịu"></button>
+            </div>
+          </div>
+
+          <div class="qc-card">
+            <div class="qc-row">
+              <span class="qc-disp-status" id="disp-status">Đang dùng hiển thị mặc định của CVAT.</span>
+              <div style="margin-left:auto;display:flex;gap:5px">
+                <button type="button" class="qc-btn sm" id="disp-reapply">Áp dụng lại</button>
+                <button type="button" class="qc-btn sm" id="disp-reset">Mặc định</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 4: HELP -->
         <div class="qc-tab-pane" data-pane="help">
           <div class="qc-card">
             <div class="qc-sec-title">Cách sử dụng nhanh</div>
@@ -467,6 +559,10 @@
     $('#qc-pose-status').textContent = check?.loadingPose
       ? 'Đang đọc pose…'
       : check?.framePoses ? `${check.framePoses.size} frame có pose` : 'Chưa có pose';
+    button.disabled = !check || check.running;
+    button.innerHTML = check?.jobUrl && check.report
+      ? '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg><span>Chạy lại QC</span>'
+      : '<svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"/></svg><span>Chạy QC</span>';
   }
 
   function syncPanelCheck() {
@@ -1350,6 +1446,100 @@
     setStatus(`Đã xóa profile '${name}'`, 'ok');
   };
 
+  // ---------------- tùy chỉnh hiển thị CVAT (Dark Mode + màu chấm 3D cục bộ)
+  let displayPrefs = { ...DEFAULT_DISPLAY_PREFS };
+
+  function loadDisplayPrefs() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(DISPLAY_PREFS_KEY) || '{}');
+      return { ...DEFAULT_DISPLAY_PREFS, ...(saved && typeof saved === 'object' ? saved : {}) };
+    } catch (_) {
+      return { ...DEFAULT_DISPLAY_PREFS };
+    }
+  }
+
+  function renderDisplayForm() {
+    $('#disp-dark-on').checked = !!displayPrefs.darkMode;
+    $('#disp-cuboid-on').checked = !!displayPrefs.cuboidDotEnabled;
+    $('#disp-cuboid-color').value = displayPrefs.cuboidDotColor;
+    $('#disp-cuboid-hex').textContent = String(displayPrefs.cuboidDotColor).toUpperCase();
+    $('#disp-cuboid-size').value = String(displayPrefs.cuboidDotSize);
+    $('#disp-cuboid-size-val').textContent = `${displayPrefs.cuboidDotSize} px`;
+    $('#disp-lidar-on').checked = !!displayPrefs.lidarDotEnabled;
+    $('#disp-lidar-color').value = displayPrefs.lidarDotColor;
+    $('#disp-lidar-hex').textContent = String(displayPrefs.lidarDotColor).toUpperCase();
+    $('#disp-lidar-size').value = String(displayPrefs.lidarDotSize);
+    $('#disp-lidar-size-val').textContent = `${displayPrefs.lidarDotSize} px`;
+    $$('.qc-swatches[data-target="cuboid"] .qc-swatch').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.color.toLowerCase() === String(displayPrefs.cuboidDotColor).toLowerCase());
+    });
+    $$('.qc-swatches[data-target="lidar"] .qc-swatch').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.color.toLowerCase() === String(displayPrefs.lidarDotColor).toLowerCase());
+    });
+  }
+
+  async function applyDisplayPrefs({ save = false } = {}) {
+    if (save) localStorage.setItem(DISPLAY_PREFS_KEY, JSON.stringify(displayPrefs));
+    document.documentElement.classList.toggle('qc-cvat-dark', !!displayPrefs.darkMode);
+    renderDisplayForm();
+
+    const any3d = displayPrefs.cuboidDotEnabled || displayPrefs.lidarDotEnabled;
+    const statusEl = $('#disp-status');
+    const res = await bridge('SET_DISPLAY', {
+      cuboidDotEnabled: displayPrefs.cuboidDotEnabled,
+      cuboidDotColor: displayPrefs.cuboidDotColor,
+      cuboidDotSize: Number(displayPrefs.cuboidDotSize),
+      lidarDotEnabled: displayPrefs.lidarDotEnabled,
+      lidarDotColor: displayPrefs.lidarDotColor,
+      lidarDotSize: Number(displayPrefs.lidarDotSize),
+    });
+
+    if (!any3d && !displayPrefs.darkMode) {
+      statusEl.textContent = 'Đang dùng hiển thị mặc định của CVAT.';
+    } else if (!any3d && displayPrefs.darkMode) {
+      statusEl.textContent = 'Đã bật giao diện nền tối cho CVAT.';
+    } else if (res?.ok && res.scenes > 0) {
+      statusEl.textContent = `Đã áp dụng trên ${res.scenes} khung nhìn 3D (${res.cuboidDots} nhóm chấm cuboid, ${res.lidarClouds} đám mây LiDAR).`;
+    } else {
+      statusEl.textContent = 'Đã lưu cài đặt — sẽ tự áp dụng khi mở job CVAT 3D.';
+    }
+  }
+
+  function updateDisplayPref(patch) {
+    displayPrefs = { ...displayPrefs, ...patch };
+    void applyDisplayPrefs({ save: true });
+  }
+
+  $('#disp-dark-on').onchange = (e) => updateDisplayPref({ darkMode: e.target.checked });
+  $('#disp-cuboid-on').onchange = (e) => updateDisplayPref({ cuboidDotEnabled: e.target.checked });
+  $('#disp-cuboid-color').oninput = (e) => updateDisplayPref({ cuboidDotColor: e.target.value, cuboidDotEnabled: true });
+  $('#disp-cuboid-size').oninput = (e) => updateDisplayPref({ cuboidDotSize: Number(e.target.value), cuboidDotEnabled: true });
+  $('#disp-lidar-on').onchange = (e) => updateDisplayPref({ lidarDotEnabled: e.target.checked });
+  $('#disp-lidar-color').oninput = (e) => updateDisplayPref({ lidarDotColor: e.target.value, lidarDotEnabled: true });
+  $('#disp-lidar-size').oninput = (e) => updateDisplayPref({ lidarDotSize: Number(e.target.value), lidarDotEnabled: true });
+
+  $$('.qc-swatches .qc-swatch').forEach((btn) => {
+    btn.onclick = () => {
+      const target = btn.parentElement.dataset.target;
+      const color = btn.dataset.color;
+      if (target === 'cuboid') updateDisplayPref({ cuboidDotColor: color, cuboidDotEnabled: true });
+      else if (target === 'lidar') updateDisplayPref({ lidarDotColor: color, lidarDotEnabled: true });
+    };
+  });
+  $('#disp-reapply').onclick = () => void applyDisplayPrefs({ save: false });
+  $('#disp-reset').onclick = () => {
+    displayPrefs = { ...DEFAULT_DISPLAY_PREFS };
+    void applyDisplayPrefs({ save: true });
+    setStatus('Đã khôi phục hiển thị CVAT về mặc định.', 'ok');
+  };
+
+  window.addEventListener('storage', (event) => {
+    if (event.storageArea === localStorage && (event.key === DISPLAY_PREFS_KEY || event.key === null)) {
+      displayPrefs = loadDisplayPrefs();
+      void applyDisplayPrefs({ save: false });
+    }
+  });
+
   // ---------------- khởi tạo
   async function loadProfiles() {
     loadCustoms();
@@ -1367,6 +1557,8 @@
   }
 
   const profilesReady = loadProfiles();
+  displayPrefs = loadDisplayPrefs();
+  void applyDisplayPrefs({ save: false });
   const initialCheck = syncPanelCheck();
   self.QCPanel = { selectListJob };
 
