@@ -7,9 +7,11 @@
   const STORAGE_KEY = 'qc_custom_profiles_v1';
   const ACTIVE_KEY = 'qc_active_profile_v1';
   const PANEL_SHORTCUT_KEY = 'qc_panel_shortcut_v1';
+  const PANEL_POS_KEY = 'qc_panel_pos_v1';
   const DISPLAY_PREFS_KEY = 'qc_cvat_display_v1';
   const DEFAULT_DISPLAY_PREFS = {
-    darkMode: false,
+    cvatDarkMode: false,
+    toolDarkMode: false,
     cuboidDotEnabled: false,
     cuboidDotColor: '#facc15',
     cuboidDotSize: 8,
@@ -91,8 +93,9 @@
   root.innerHTML = `
     <div id="qc-panel">
       <span id="qc-resize" title="Kéo góc để đổi kích thước popup" aria-hidden="true"></span>
-      <div class="qc-header">
+      <div class="qc-header" id="qc-drag-handle" title="Kéo để di chuyển cửa sổ · Nháy đúp để đưa về vị trí mặc định">
         <div class="qc-title">
+          <svg class="qc-drag-icon" width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></svg>
           <span>QC Cuboid 3D</span>
           <span class="qc-pill" id="qc-active-pill">guideline_3d_cuboid_v1</span>
         </div>
@@ -116,27 +119,34 @@
           <div class="qc-card">
             <div class="qc-row">
               <label class="qc-field">Profile:
-                <select class="qc-select" id="qc-prof-select" style="max-width:210px"></select>
-              </label>
-              <label class="qc-field">Org:
-                <input class="qc-input" type="text" id="qc-org" placeholder="(nếu có)" style="width:95px">
+                <select class="qc-select" id="qc-prof-select" style="max-width:240px"></select>
               </label>
               <button class="qc-btn primary" id="qc-run" style="margin-left:auto"><svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"/></svg><span>Chạy QC</span></button>
             </div>
             <div class="qc-row">
               <label class="qc-field"><input type="checkbox" id="qc-pcd" checked> Dùng dữ liệu LiDAR (tải PCD)</label>
-              <label class="qc-field"><input type="checkbox" id="qc-interp"> Báo cả frame nội suy</label>
               <div style="margin-left:auto;display:flex;gap:5px">
                 <button class="qc-btn sm" id="qc-exp-json" disabled>Xuất JSON</button>
                 <button class="qc-btn sm" id="qc-exp-csv" disabled>Xuất CSV</button>
               </div>
             </div>
-            <div class="qc-row">
-              <button type="button" class="qc-btn sm" id="qc-pose-import" disabled>Nhập pose JSON</button>
-              <input type="file" id="qc-pose-file" accept=".json,application/json" hidden>
-              <button type="button" class="qc-btn sm" id="qc-pose-clear" disabled>Gỡ pose</button>
-              <span class="qc-field" id="qc-pose-status">Chưa có pose</span>
-            </div>
+            <details class="qc-advanced">
+              <summary>Tùy chọn nâng cao (Org, nội suy, Pose JSON)</summary>
+              <div class="qc-advanced-body">
+                <div class="qc-row">
+                  <label class="qc-field">Org:
+                    <input class="qc-input" type="text" id="qc-org" placeholder="(nếu có)" style="width:110px">
+                  </label>
+                  <label class="qc-field"><input type="checkbox" id="qc-interp"> Báo cả frame nội suy</label>
+                </div>
+                <div class="qc-row">
+                  <button type="button" class="qc-btn sm" id="qc-pose-import" disabled>Nhập pose JSON</button>
+                  <input type="file" id="qc-pose-file" accept=".json,application/json" hidden>
+                  <button type="button" class="qc-btn sm" id="qc-pose-clear" disabled>Gỡ pose</button>
+                  <span class="qc-field" id="qc-pose-status">Chưa có pose</span>
+                </div>
+              </div>
+            </details>
             <div id="qc-floating-selection" hidden></div>
           </div>
 
@@ -218,52 +228,54 @@
           </div>
 
           <div class="qc-card">
-            <div class="qc-sec-title">3. Ngưỡng các bộ kiểm tra</div>
+            <div class="qc-sec-title">3. Bật/tắt bộ kiểm tra & Ngưỡng</div>
             <div class="qc-grid2">
               <label class="qc-field"><input type="checkbox" id="pe-pts-on"> Kiểm điểm LiDAR</label>
-              <label class="qc-field"><input type="checkbox" id="pe-pts-occ"> Bỏ qua khi occluded</label>
-              <label class="qc-field">KC tham chiếu (m): <input class="qc-input" type="number" id="pe-pts-ref" style="width:65px"></label>
-              <label class="qc-field">Điểm sàn tối thiểu: <input class="qc-input" type="number" id="pe-pts-floor" style="width:65px"></label>
-
               <label class="qc-field"><input type="checkbox" id="pe-floating-on"> Kiểm box lơ lửng</label>
-              <label class="qc-field">Khoảng hở tối đa (m): <input class="qc-input" type="number" min="0" step="0.01" id="pe-floating-gap" style="width:65px"></label>
-
               <label class="qc-field"><input type="checkbox" id="pe-size-on"> Kiểm kích thước</label>
               <label class="qc-field"><input type="checkbox" id="pe-cons-on"> Khóa kích thước track</label>
-              <label class="qc-field">Lệch track tối đa (%): <input class="qc-input" type="number" id="pe-cons-dev" style="width:65px"></label>
-              <label class="qc-field">Ngưỡng nghiêm trọng (%): <input class="qc-input" type="number" id="pe-size-high" style="width:65px"></label>
-
               <label class="qc-field"><input type="checkbox" id="pe-ov-on"> Kiểm chồng nhau</label>
-              <label class="qc-field">IoU tối đa: <input class="qc-input" type="number" step="0.01" id="pe-ov-max" style="width:65px"></label>
-              <label class="qc-field qc-overlap-pairs">Cặp cho phép chồng (vd <code>pedestrian+bicycle, ...</code>):
-                <input class="qc-input" id="pe-ov-allow">
-              </label>
-
               <label class="qc-field"><input type="checkbox" id="pe-hd-on"> Kiểm hướng & Yaw</label>
-              <label class="qc-field"><input type="checkbox" id="pe-hd-veh"> Chỉ kiểm cho xe</label>
-              <label class="qc-field">Trục đầu xe (mũi tên đỏ):
-                <select class="qc-select" id="pe-hd-axis"><option>+x</option><option>-x</option><option>+y</option><option>-y</option></select>
-              </label>
-              <label class="qc-field">Hệ tọa độ kiểm hướng:
-                <select class="qc-select" id="pe-hd-reference">
-                  <option value="lidar">LiDAR theo frame</option>
-                  <option value="fixed">Đã cố định</option>
-                </select>
-              </label>
-              <label class="qc-field">Bù ego khi kiểm quỹ đạo:
-                <select class="qc-select" id="pe-hd-ego"><option value="median">median</option><option value="none">none</option></select>
-              </label>
-              <label class="qc-field">Vận tốc tối thiểu (m/s): <input class="qc-input" type="number" step="0.1" id="pe-hd-spd" style="width:65px"></label>
-              <label class="qc-field">Góc ngược chiều (°): <input class="qc-input" type="number" id="pe-hd-rev" style="width:65px"></label>
-              <label class="qc-field">Góc đảo đột ngột (°): <input class="qc-input" type="number" id="pe-hd-flip" style="width:65px"></label>
-              <label class="qc-field">Yaw nhảy tối đa (°/s): <input class="qc-input" type="number" id="pe-hd-rate" style="width:65px"></label>
-
               <label class="qc-field"><input type="checkbox" id="pe-traj-on"> Kiểm vận tốc quỹ đạo</label>
               <label class="qc-field"><input type="checkbox" id="pe-attr-on"> Kiểm thuộc tính & Track ID</label>
-              <label class="qc-field">Occluded tối đa (frame): <input class="qc-input" type="number" id="pe-attr-occ" style="width:65px"></label>
-              <label class="qc-field"><input type="checkbox" id="pe-attr-both"> Cấm occluded + outside</label>
-              <label class="qc-field" style="grid-column:1/-1"><input type="checkbox" id="pe-attr-reuse"> Cấm tái sử dụng track_id sau khi outside</label>
+              <label class="qc-field" style="grid-column:1/-1">Khoảng hở box lơ lửng tối đa (m): <input class="qc-input" type="number" min="0" step="0.01" id="pe-floating-gap" style="width:65px"></label>
             </div>
+            <details class="qc-advanced">
+              <summary>Thông số kỹ thuật nâng cao (IoU, Ego, Yaw, LiDAR…)</summary>
+              <div class="qc-advanced-body">
+                <div class="qc-grid2">
+                  <label class="qc-field"><input type="checkbox" id="pe-pts-occ"> Bỏ qua điểm khi occluded</label>
+                  <label class="qc-field">KC tham chiếu (m): <input class="qc-input" type="number" id="pe-pts-ref" style="width:65px"></label>
+                  <label class="qc-field">Điểm sàn tối thiểu: <input class="qc-input" type="number" id="pe-pts-floor" style="width:65px"></label>
+                  <label class="qc-field">Lệch track tối đa (%): <input class="qc-input" type="number" id="pe-cons-dev" style="width:65px"></label>
+                  <label class="qc-field">Ngưỡng nghiêm trọng (%): <input class="qc-input" type="number" id="pe-size-high" style="width:65px"></label>
+                  <label class="qc-field">IoU tối đa: <input class="qc-input" type="number" step="0.01" id="pe-ov-max" style="width:65px"></label>
+                  <label class="qc-field qc-overlap-pairs">Cặp cho phép chồng (vd <code>pedestrian+bicycle, ...</code>):
+                    <input class="qc-input" id="pe-ov-allow">
+                  </label>
+                  <label class="qc-field"><input type="checkbox" id="pe-hd-veh"> Chỉ kiểm hướng cho xe</label>
+                  <label class="qc-field">Trục đầu xe (mũi tên đỏ):
+                    <select class="qc-select" id="pe-hd-axis"><option>+x</option><option>-x</option><option>+y</option><option>-y</option></select>
+                  </label>
+                  <label class="qc-field">Hệ tọa độ kiểm hướng:
+                    <select class="qc-select" id="pe-hd-reference">
+                      <option value="lidar">LiDAR theo frame</option>
+                      <option value="fixed">Đã cố định</option>
+                    </select>
+                  </label>
+                  <label class="qc-field">Bù ego khi kiểm quỹ đạo:
+                    <select class="qc-select" id="pe-hd-ego"><option value="median">median</option><option value="none">none</option></select>
+                  </label>
+                  <label class="qc-field">Vận tốc tối thiểu (m/s): <input class="qc-input" type="number" step="0.1" id="pe-hd-spd" style="width:65px"></label>
+                  <label class="qc-field">Góc ngược chiều (°): <input class="qc-input" type="number" id="pe-hd-rev" style="width:65px"></label>
+                  <label class="qc-field">Góc đảo đột ngột (°): <input class="qc-input" type="number" id="pe-hd-flip" style="width:65px"></label>
+                  <label class="qc-field">Yaw nhảy tối đa (°/s): <input class="qc-input" type="number" id="pe-hd-rate" style="width:65px"></label>
+                  <label class="qc-field">Occluded tối đa (frame): <input class="qc-input" type="number" id="pe-attr-occ" style="width:65px"></label>
+                  <label class="qc-field"><input type="checkbox" id="pe-attr-both"> Cấm occluded + outside</label>
+                  <label class="qc-field" style="grid-column:1/-1"><input type="checkbox" id="pe-attr-reuse"> Cấm tái sử dụng track_id sau khi outside</label>
+                </div>
+              </div>
+            </details>
           </div>
 
           <div class="qc-card">
@@ -280,14 +292,19 @@
         <!-- TAB 3: CVAT DISPLAY -->
         <div class="qc-tab-pane" data-pane="display">
           <div class="qc-card">
-            <div class="qc-sec-title">1. Giao diện nền tối cho CVAT</div>
+            <div class="qc-sec-title">1. Chế độ Sáng / Tối (tách riêng CVAT & Tool)</div>
             <div class="qc-row">
               <label class="qc-field">
-                <input type="checkbox" id="disp-dark-on"> Bật nền tối (Dark Mode) cho trang CVAT
+                <input type="checkbox" id="disp-cvat-dark-on"> Nền tối cho trang CVAT (CVAT Dark Mode)
+              </label>
+            </div>
+            <div class="qc-row">
+              <label class="qc-field">
+                <input type="checkbox" id="disp-tool-dark-on"> Nền tối cho bảng QC 3D (Tool Dark Mode)
               </label>
             </div>
             <div class="qc-disp-note">
-              Đổi nền trắng của CVAT (header, sidebar, danh sách Jobs, thanh player) sang nền tối dịu mắt. Không làm biến đổi màu ảnh camera hay dữ liệu lưu trên server.
+              Hai nút hoạt động độc lập: bạn có thể bật tối riêng cho CVAT, riêng cho bảng QC 3D, hoặc bật cả hai. Không làm đổi màu ảnh camera hay dữ liệu lưu trên server.
             </div>
           </div>
 
@@ -433,7 +450,13 @@
   const panel = $('#qc-panel');
   const panelToggle = $('#qc-fab');
   panelToggle.onclick = () => {
-    if (panel.classList.toggle('open')) syncPanelCheck();
+    if (panel.classList.toggle('open')) {
+      if (hasCustomPos) {
+        const rect = panel.getBoundingClientRect();
+        applyPanelPosition(rect.left, rect.top, { save: false });
+      }
+      syncPanelCheck();
+    }
   };
   $('#qc-close').onclick = () => panel.classList.remove('open');
 
@@ -496,23 +519,130 @@
     }
   }, true);
 
+  // ---------------- kéo di chuyển cửa sổ & đổi kích thước
+  const dragHandle = $('#qc-drag-handle');
   const resizeGrip = $('#qc-resize');
+  let dragStart = null;
   let resizeStart = null;
+  let hasCustomPos = false;
+
+  function clampPanelPosition(left, top, width, height) {
+    const pad = 8;
+    const maxLeft = Math.max(pad, window.innerWidth - width - pad);
+    const maxTop = Math.max(pad, window.innerHeight - height - pad);
+    return {
+      left: Math.min(Math.max(pad, Math.round(left)), maxLeft),
+      top: Math.min(Math.max(pad, Math.round(top)), maxTop),
+    };
+  }
+
+  function applyPanelPosition(left, top, { save = false } = {}) {
+    const rect = panel.getBoundingClientRect();
+    const w = rect.width || 560;
+    const h = rect.height || Math.min(window.innerHeight * 0.78, 760);
+    const clamped = clampPanelPosition(left, top, w, h);
+    panel.style.left = `${clamped.left}px`;
+    panel.style.top = `${clamped.top}px`;
+    panel.style.right = 'auto';
+    panel.style.bottom = 'auto';
+    hasCustomPos = true;
+    if (save) {
+      try { localStorage.setItem(PANEL_POS_KEY, JSON.stringify(clamped)); } catch (_) {}
+    }
+  }
+
+  function resetPanelPosition() {
+    panel.style.left = '';
+    panel.style.top = '';
+    panel.style.right = '';
+    panel.style.bottom = '';
+    hasCustomPos = false;
+    try { localStorage.removeItem(PANEL_POS_KEY); } catch (_) {}
+  }
+
+  function restorePanelPosition() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(PANEL_POS_KEY) || 'null');
+      if (saved && Number.isFinite(saved.left) && Number.isFinite(saved.top)) {
+        applyPanelPosition(saved.left, saved.top, { save: false });
+      }
+    } catch (_) {}
+  }
+
+  dragHandle.onpointerdown = (event) => {
+    if (dragStart || resizeStart || !event.isPrimary || event.button !== 0) return;
+    if (event.target.closest('button, input, select, a')) return;
+    const rect = panel.getBoundingClientRect();
+    dragStart = {
+      pointerId: event.pointerId,
+      offsetX: event.clientX - rect.left,
+      offsetY: event.clientY - rect.top,
+      width: rect.width,
+      height: rect.height,
+    };
+    panel.classList.add('dragging');
+    dragHandle.setPointerCapture(event.pointerId);
+    event.preventDefault();
+  };
+  dragHandle.onpointermove = (event) => {
+    if (event.pointerId !== dragStart?.pointerId) return;
+    applyPanelPosition(event.clientX - dragStart.offsetX, event.clientY - dragStart.offsetY, { save: false });
+  };
+  dragHandle.onlostpointercapture = () => {
+    if (!dragStart) return;
+    const rect = panel.getBoundingClientRect();
+    applyPanelPosition(rect.left, rect.top, { save: true });
+    panel.classList.remove('dragging');
+    dragStart = null;
+  };
+  dragHandle.ondblclick = (event) => {
+    if (event.target.closest('button, input, select, a')) return;
+    resetPanelPosition();
+  };
+
+  window.addEventListener('resize', () => {
+    if (!hasCustomPos || !panel.classList.contains('open')) return;
+    const rect = panel.getBoundingClientRect();
+    applyPanelPosition(rect.left, rect.top, { save: false });
+  });
+
   resizeGrip.onpointerdown = (event) => {
-    if (resizeStart || !event.isPrimary || event.button !== 0) return;
-    const { width, height } = panel.getBoundingClientRect();
-    resizeStart = { pointerId: event.pointerId, x: event.clientX, y: event.clientY, width, height };
+    if (resizeStart || dragStart || !event.isPrimary || event.button !== 0) return;
+    const rect = panel.getBoundingClientRect();
+    resizeStart = {
+      pointerId: event.pointerId,
+      x: event.clientX,
+      y: event.clientY,
+      width: rect.width,
+      height: rect.height,
+      right: rect.right,
+      bottom: rect.bottom,
+    };
     resizeGrip.setPointerCapture(event.pointerId);
     event.preventDefault();
   };
   resizeGrip.onpointermove = (event) => {
     if (event.pointerId !== resizeStart?.pointerId) return;
-    const width = Math.max(0, resizeStart.width + resizeStart.x - event.clientX);
-    const height = Math.max(0, resizeStart.height + resizeStart.y - event.clientY);
-    panel.style.width = `${width}px`;
-    panel.style.height = `${height}px`;
+    const minW = Math.min(360, window.innerWidth - 24);
+    const minH = Math.min(260, window.innerHeight - 24);
+    const maxW = hasCustomPos ? resizeStart.right - 8 : window.innerWidth - 24;
+    const maxH = hasCustomPos ? resizeStart.bottom - 8 : window.innerHeight - 24;
+    const width = Math.min(Math.max(minW, resizeStart.width + resizeStart.x - event.clientX), maxW);
+    const height = Math.min(Math.max(minH, resizeStart.height + resizeStart.y - event.clientY), maxH);
+    panel.style.width = `${Math.round(width)}px`;
+    panel.style.height = `${Math.round(height)}px`;
+    if (hasCustomPos) {
+      applyPanelPosition(resizeStart.right - width, resizeStart.bottom - height, { save: false });
+    }
   };
-  resizeGrip.onlostpointercapture = () => { resizeStart = null; };
+  resizeGrip.onlostpointercapture = () => {
+    if (resizeStart && hasCustomPos) {
+      const rect = panel.getBoundingClientRect();
+      applyPanelPosition(rect.left, rect.top, { save: true });
+    }
+    resizeStart = null;
+  };
+  restorePanelPosition();
 
   $$('.qc-tab').forEach((btn) => {
     btn.onclick = () => {
@@ -1450,14 +1580,24 @@
   function loadDisplayPrefs() {
     try {
       const saved = JSON.parse(localStorage.getItem(DISPLAY_PREFS_KEY) || '{}');
-      return { ...DEFAULT_DISPLAY_PREFS, ...(saved && typeof saved === 'object' ? saved : {}) };
+      const obj = saved && typeof saved === 'object' ? saved : {};
+      const legacyDark = typeof obj.darkMode === 'boolean' ? obj.darkMode : false;
+      const prefs = {
+        ...DEFAULT_DISPLAY_PREFS,
+        ...obj,
+        cvatDarkMode: typeof obj.cvatDarkMode === 'boolean' ? obj.cvatDarkMode : legacyDark,
+        toolDarkMode: typeof obj.toolDarkMode === 'boolean' ? obj.toolDarkMode : legacyDark,
+      };
+      delete prefs.darkMode;
+      return prefs;
     } catch (_) {
       return { ...DEFAULT_DISPLAY_PREFS };
     }
   }
 
   function renderDisplayForm() {
-    $('#disp-dark-on').checked = !!displayPrefs.darkMode;
+    $('#disp-cvat-dark-on').checked = !!displayPrefs.cvatDarkMode;
+    $('#disp-tool-dark-on').checked = !!displayPrefs.toolDarkMode;
     $('#disp-cuboid-on').checked = !!displayPrefs.cuboidDotEnabled;
     $('#disp-cuboid-color').value = displayPrefs.cuboidDotColor;
     $('#disp-cuboid-hex').textContent = String(displayPrefs.cuboidDotColor).toUpperCase();
@@ -1478,10 +1618,12 @@
 
   async function applyDisplayPrefs({ save = false } = {}) {
     if (save) localStorage.setItem(DISPLAY_PREFS_KEY, JSON.stringify(displayPrefs));
-    document.documentElement.classList.toggle('qc-cvat-dark', !!displayPrefs.darkMode);
+    document.documentElement.classList.toggle('qc-cvat-dark', !!displayPrefs.cvatDarkMode);
+    root.classList.toggle('qc-tool-dark', !!displayPrefs.toolDarkMode);
     renderDisplayForm();
 
     const any3d = displayPrefs.cuboidDotEnabled || displayPrefs.lidarDotEnabled;
+    const anyDark = displayPrefs.cvatDarkMode || displayPrefs.toolDarkMode;
     const statusEl = $('#disp-status');
     const res = await bridge('SET_DISPLAY', {
       cuboidDotEnabled: displayPrefs.cuboidDotEnabled,
@@ -1492,10 +1634,13 @@
       lidarDotSize: Number(displayPrefs.lidarDotSize),
     });
 
-    if (!any3d && !displayPrefs.darkMode) {
-      statusEl.textContent = 'Đang dùng hiển thị mặc định của CVAT.';
-    } else if (!any3d && displayPrefs.darkMode) {
-      statusEl.textContent = 'Đã bật giao diện nền tối cho CVAT.';
+    if (!any3d && !anyDark) {
+      statusEl.textContent = 'Đang dùng hiển thị mặc định (sáng).';
+    } else if (!any3d && anyDark) {
+      const parts = [];
+      if (displayPrefs.cvatDarkMode) parts.push('CVAT');
+      if (displayPrefs.toolDarkMode) parts.push('bảng QC 3D');
+      statusEl.textContent = `Đã bật nền tối cho ${parts.join(' & ')}.`;
     } else if (res?.ok && res.scenes > 0) {
       statusEl.textContent = `Đã áp dụng trên ${res.scenes} khung nhìn 3D (${res.cuboidDots} nhóm chấm cuboid, ${res.lidarClouds} đám mây LiDAR).`;
     } else {
@@ -1508,7 +1653,8 @@
     void applyDisplayPrefs({ save: true });
   }
 
-  $('#disp-dark-on').onchange = (e) => updateDisplayPref({ darkMode: e.target.checked });
+  $('#disp-cvat-dark-on').onchange = (e) => updateDisplayPref({ cvatDarkMode: e.target.checked });
+  $('#disp-tool-dark-on').onchange = (e) => updateDisplayPref({ toolDarkMode: e.target.checked });
   $('#disp-cuboid-on').onchange = (e) => updateDisplayPref({ cuboidDotEnabled: e.target.checked });
   $('#disp-cuboid-color').oninput = (e) => updateDisplayPref({ cuboidDotColor: e.target.value, cuboidDotEnabled: true });
   $('#disp-cuboid-size').oninput = (e) => updateDisplayPref({ cuboidDotSize: Number(e.target.value), cuboidDotEnabled: true });

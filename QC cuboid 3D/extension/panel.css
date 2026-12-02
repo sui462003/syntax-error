@@ -52,8 +52,8 @@
   -webkit-font-smoothing: antialiased;
 }
 
-/* Tự động đồng bộ giao diện tối tối giản khi bật CVAT Dark Mode */
-html.qc-cvat-dark #qc-root {
+/* Giao diện tối tối giản riêng cho bảng QC 3D (độc lập với CVAT Dark Mode) */
+#qc-root.qc-tool-dark {
   --qc-bg: #111214;
   --qc-surface: #17181c;
   --qc-surface-2: #1f2127;
@@ -91,35 +91,35 @@ html.qc-cvat-dark #qc-root {
   font-family: var(--qc-sans);
 }
 
-/* Nút mở nổi tối giản */
+/* Nút mở nổi tối giản — to rõ, nổi bật */
 #qc-fab {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  height: 36px;
-  padding: 0 14px;
+  gap: 8px;
+  height: 42px;
+  padding: 0 18px;
   background: var(--qc-fab-bg);
   color: var(--qc-fab-fg);
   border: 1px solid var(--qc-fab-border);
   border-radius: 999px;
   cursor: pointer;
   font-weight: 600;
-  font-size: 12.5px;
+  font-size: 13.5px;
   letter-spacing: -0.01em;
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.22);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
   transition: transform 0.16s ease, box-shadow 0.16s ease, opacity 0.16s ease;
 }
 #qc-fab:hover {
   transform: translateY(-1px);
-  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.28);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.35);
 }
 #qc-fab:focus-visible {
   outline: 2px solid var(--qc-focus);
   outline-offset: 2px;
 }
 #qc-fab .qc-fab-dot {
-  width: 7px;
-  height: 7px;
+  width: 8px;
+  height: 8px;
   border-radius: 50%;
   background: var(--qc-ok-dot);
 }
@@ -129,21 +129,21 @@ html.qc-cvat-dark #qc-root {
   color: #ffffff;
   font-family: var(--qc-mono);
   font-variant-numeric: tabular-nums;
-  font-size: 11px;
-  padding: 1px 6px;
+  font-size: 11.5px;
+  padding: 2px 7px;
   border-radius: 999px;
-  font-weight: 600;
+  font-weight: 700;
 }
 
-/* Khung popup chính — bề mặt phẳng đồng nhất */
+/* Khung popup chính — có thể kéo di chuyển tự do mọi nơi trên màn hình */
 #qc-panel {
-  --qc-max-width: calc(100vw - 36px);
-  --qc-max-height: calc(100vh - 86px);
+  --qc-max-width: calc(100vw - 24px);
+  --qc-max-height: calc(100vh - 24px);
   container: qc-popup / inline-size;
   display: none;
-  position: absolute;
-  right: 0;
-  bottom: 46px;
+  position: fixed;
+  right: 18px;
+  bottom: 68px;
   width: 560px;
   min-width: min(360px, var(--qc-max-width));
   max-width: var(--qc-max-width);
@@ -159,6 +159,10 @@ html.qc-cvat-dark #qc-root {
   flex-direction: column;
 }
 #qc-panel.open { display: flex; }
+#qc-panel.dragging {
+  user-select: none;
+  box-shadow: 0 22px 54px rgba(0, 0, 0, 0.34);
+}
 
 /* Tay kéo resize góc trên-trái */
 #qc-resize {
@@ -189,7 +193,7 @@ html.qc-cvat-dark #qc-root {
 #qc-resize:hover { color: var(--qc-text); }
 #qc-resize:hover::before { opacity: 1; }
 
-/* Header phẳng, tối giản */
+/* Header phẳng, tối giản — có thể kéo di chuyển cửa sổ */
 .qc-header {
   background: var(--qc-bg);
   color: var(--qc-text);
@@ -199,7 +203,11 @@ html.qc-cvat-dark #qc-root {
   justify-content: space-between;
   gap: 8px;
   border-bottom: 1px solid var(--qc-border);
+  cursor: grab;
+  user-select: none;
+  touch-action: none;
 }
+#qc-panel.dragging .qc-header { cursor: grabbing; }
 .qc-title {
   display: flex;
   align-items: center;
@@ -209,6 +217,12 @@ html.qc-cvat-dark #qc-root {
   font-size: 13.5px;
   letter-spacing: -0.015em;
 }
+.qc-drag-icon {
+  color: var(--qc-text-subtle);
+  flex: 0 0 auto;
+  opacity: 0.7;
+}
+.qc-header:hover .qc-drag-icon { opacity: 1; }
 .qc-pill {
   font-family: var(--qc-mono);
   font-size: 11px;
@@ -226,8 +240,8 @@ html.qc-cvat-dark #qc-root {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 26px;
-  height: 26px;
+  width: 30px;
+  height: 30px;
   background: transparent;
   border: 0;
   color: var(--qc-text-muted);
@@ -244,7 +258,7 @@ html.qc-cvat-dark #qc-root {
   display: flex;
   background: var(--qc-bg);
   padding: 0 12px;
-  gap: 2px;
+  gap: 4px;
   border-bottom: 1px solid var(--qc-border);
   overflow-x: auto;
 }
@@ -252,8 +266,8 @@ html.qc-cvat-dark #qc-root {
   background: transparent;
   border: 0;
   color: var(--qc-text-muted);
-  padding: 8px 10px;
-  font-size: 12px;
+  padding: 9px 12px;
+  font-size: 12.5px;
   font-weight: 500;
   white-space: nowrap;
   cursor: pointer;
@@ -367,24 +381,25 @@ html.qc-cvat-dark #qc-root {
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--qc-focus) 20%, transparent);
 }
 
-/* Buttons — đơn sắc tinh gọn */
+/* Buttons — to rõ, nổi bật và dễ bấm */
 .qc-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 5px;
+  gap: 6px;
+  min-height: 33px;
   border: 1px solid var(--qc-border-strong);
   background: var(--qc-bg);
   color: var(--qc-text);
   border-radius: var(--qc-radius);
-  padding: 5px 10px;
-  font-size: 12px;
-  font-weight: 500;
+  padding: 6px 14px;
+  font-size: 13px;
+  font-weight: 600;
   cursor: pointer;
-  transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+  transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease, box-shadow 0.14s ease;
 }
 .qc-btn svg { flex: 0 0 auto; }
-.qc-btn:hover { background: var(--qc-surface-hover); }
+.qc-btn:hover { background: var(--qc-surface-hover); border-color: var(--qc-text-subtle); }
 .qc-btn:focus-visible { outline: 2px solid var(--qc-focus); outline-offset: 1px; }
 .qc-btn:disabled { opacity: 0.45; cursor: not-allowed; }
 .qc-btn.primary {
@@ -392,6 +407,7 @@ html.qc-cvat-dark #qc-root {
   border-color: var(--qc-accent);
   color: var(--qc-accent-fg);
   font-weight: 600;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.14);
 }
 .qc-btn.primary:hover {
   background: var(--qc-accent-hover);
@@ -402,7 +418,7 @@ html.qc-cvat-dark #qc-root {
   border-color: var(--qc-high-border);
 }
 .qc-btn.danger:hover { background: var(--qc-high-bg); }
-.qc-btn.sm { padding: 3px 8px; font-size: 11.5px; }
+.qc-btn.sm { min-height: 28px; padding: 4px 11px; font-size: 12px; font-weight: 600; }
 
 /* Metrics Strip — kiểu Swiss grid gọn nhẹ */
 .qc-metrics {
@@ -483,8 +499,8 @@ html.qc-cvat-dark #qc-root {
 .qc-seg button {
   border: 0;
   background: transparent;
-  padding: 3px 9px;
-  font-size: 11.5px;
+  padding: 5px 11px;
+  font-size: 12px;
   font-weight: 500;
   color: var(--qc-text-muted);
   border-radius: 4px;
@@ -782,6 +798,41 @@ html.qc-cvat-dark #qc-root {
   min-width: 0;
 }
 
+/* Mục thu gọn Tùy chọn nâng cao */
+.qc-advanced {
+  margin-top: 8px;
+  padding-top: 7px;
+  border-top: 1px dashed var(--qc-border);
+}
+.qc-advanced > summary {
+  cursor: pointer;
+  user-select: none;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--qc-text-muted);
+  list-style: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 0;
+}
+.qc-advanced > summary::-webkit-details-marker { display: none; }
+.qc-advanced > summary::before {
+  content: "▸";
+  font-size: 11px;
+  color: var(--qc-text-subtle);
+  transition: transform 0.14s ease;
+}
+.qc-advanced[open] > summary::before { transform: rotate(90deg); }
+.qc-advanced > summary:hover { color: var(--qc-text); }
+.qc-advanced-body {
+  margin-top: 8px;
+  padding: 8px 10px;
+  border-radius: var(--qc-radius);
+  background: var(--qc-surface);
+  border: 1px solid var(--qc-border);
+}
+
 @media (prefers-reduced-motion: reduce) {
   #qc-root *,
   #qc-fab {
@@ -876,17 +927,312 @@ html.qc-cvat-dark .ant-menu-item,
 html.qc-cvat-dark .ant-dropdown-menu-item,
 html.qc-cvat-dark .ant-select-item,
 html.qc-cvat-dark .ant-checkbox-wrapper,
-html.qc-cvat-dark .ant-radio-wrapper {
-  color: #a1a1aa !important;
+html.qc-cvat-dark .ant-radio-wrapper,
+html.qc-cvat-dark .ant-form-item-label > label,
+html.qc-cvat-dark .ant-card-head-title,
+html.qc-cvat-dark .ant-modal-title,
+html.qc-cvat-dark .ant-collapse-header,
+html.qc-cvat-dark .ant-empty-description,
+html.qc-cvat-dark .cvat-text-color,
+html.qc-cvat-dark .cvat-black-color {
+  color: #e4e4e7 !important;
 }
 html.qc-cvat-dark .ant-tabs-tab-active .ant-tabs-tab-btn,
 html.qc-cvat-dark .ant-menu-item-selected,
-html.qc-cvat-dark .ant-btn-text:hover {
-  color: #f4f4f5 !important;
+html.qc-cvat-dark .ant-btn-text:hover,
+html.qc-cvat-dark .ant-btn-default:hover {
+  color: #ffffff !important;
+}
+html.qc-cvat-dark .ant-btn-default:hover {
+  background-color: #242833 !important;
+  border-color: #4b5263 !important;
 }
 html.qc-cvat-dark .ant-divider {
   border-color: #2c303a !important;
 }
 html.qc-cvat-dark .cvat-canvas-container {
   background-color: #0b0c10 !important;
+}
+
+/* Nâng độ sáng cho các icon, nút công cụ, mũi tên & phân trang vốn có màu tối trên CVAT */
+html.qc-cvat-dark .anticon,
+html.qc-cvat-dark .ant-select-arrow,
+html.qc-cvat-dark .ant-select-clear,
+html.qc-cvat-dark .ant-modal-close,
+html.qc-cvat-dark .ant-modal-close-x,
+html.qc-cvat-dark .ant-collapse-expand-icon,
+html.qc-cvat-dark .ant-dropdown-trigger,
+html.qc-cvat-dark .ant-pagination-item-link,
+html.qc-cvat-dark .ant-pagination-item a,
+html.qc-cvat-dark .cvat-header .anticon,
+html.qc-cvat-dark .cvat-annotation-header .anticon,
+html.qc-cvat-dark .cvat-annotation-top-bar .anticon,
+html.qc-cvat-dark .cvat-player-controls .anticon,
+html.qc-cvat-dark .cvat-canvas-controls-sidebar .anticon,
+html.qc-cvat-dark .cvat-objects-sidebar .anticon,
+html.qc-cvat-dark .cvat-canvas3d-header .anticon {
+  color: #e4e4e7 !important;
+}
+html.qc-cvat-dark .ant-pagination-item {
+  background-color: #1b1d24 !important;
+  border-color: #343844 !important;
+}
+html.qc-cvat-dark .ant-pagination-item-active {
+  background-color: #272b36 !important;
+  border-color: #60a5fa !important;
+}
+html.qc-cvat-dark .ant-pagination-item-active a {
+  color: #ffffff !important;
+}
+html.qc-cvat-dark .ant-pagination-prev .ant-pagination-item-link,
+html.qc-cvat-dark .ant-pagination-next .ant-pagination-item-link {
+  background-color: #1b1d24 !important;
+  border-color: #343844 !important;
+}
+html.qc-cvat-dark .cvat-canvas-controls-sidebar svg,
+html.qc-cvat-dark .cvat-player-controls svg,
+html.qc-cvat-dark .cvat-annotation-header svg,
+html.qc-cvat-dark .cvat-annotation-top-bar svg,
+html.qc-cvat-dark .cvat-header svg,
+html.qc-cvat-dark .cvat-canvas3d-header svg,
+html.qc-cvat-dark .cvat-objects-sidebar .anticon svg,
+html.qc-cvat-dark .ant-btn:not(.ant-btn-primary) svg,
+html.qc-cvat-dark .ant-dropdown-menu svg {
+  color: #e4e4e7 !important;
+}
+html.qc-cvat-dark .cvat-canvas-controls-sidebar svg path:not([fill="none"]),
+html.qc-cvat-dark .cvat-canvas-controls-sidebar svg rect:not([fill="none"]),
+html.qc-cvat-dark .cvat-canvas-controls-sidebar svg circle:not([fill="none"]),
+html.qc-cvat-dark .cvat-canvas-controls-sidebar svg polygon:not([fill="none"]),
+html.qc-cvat-dark .cvat-player-controls svg path:not([fill="none"]),
+html.qc-cvat-dark .cvat-annotation-top-bar svg path:not([fill="none"]) {
+  fill: #e4e4e7 !important;
+}
+html.qc-cvat-dark .cvat-canvas-controls-sidebar svg [stroke]:not([stroke="none"]),
+html.qc-cvat-dark .cvat-player-controls svg [stroke]:not([stroke="none"]),
+html.qc-cvat-dark .cvat-annotation-top-bar svg [stroke]:not([stroke="none"]) {
+  stroke: #e4e4e7 !important;
+}
+html.qc-cvat-dark :not(#qc-root) svg [fill="#000"],
+html.qc-cvat-dark :not(#qc-root) svg [fill="#000000"],
+html.qc-cvat-dark :not(#qc-root) svg [fill="black"],
+html.qc-cvat-dark :not(#qc-root) svg [fill="#333"],
+html.qc-cvat-dark :not(#qc-root) svg [fill="#333333"],
+html.qc-cvat-dark :not(#qc-root) svg [fill="#262626"],
+html.qc-cvat-dark :not(#qc-root) svg [fill="#3d5467"],
+html.qc-cvat-dark :not(#qc-root) svg [fill="#434343"] {
+  fill: #e4e4e7 !important;
+}
+html.qc-cvat-dark :not(#qc-root) svg [stroke="#000"],
+html.qc-cvat-dark :not(#qc-root) svg [stroke="#000000"],
+html.qc-cvat-dark :not(#qc-root) svg [stroke="black"],
+html.qc-cvat-dark :not(#qc-root) svg [stroke="#333"],
+html.qc-cvat-dark :not(#qc-root) svg [stroke="#333333"],
+html.qc-cvat-dark :not(#qc-root) svg [stroke="#262626"],
+html.qc-cvat-dark :not(#qc-root) svg [stroke="#3d5467"] {
+  stroke: #e4e4e7 !important;
+}
+html.qc-cvat-dark .cvat-canvas-controls-sidebar .cvat-active-canvas-control,
+html.qc-cvat-dark .cvat-canvas-controls-sidebar .anticon:hover,
+html.qc-cvat-dark .cvat-player-controls .anticon:hover,
+html.qc-cvat-dark .cvat-annotation-top-bar .anticon:hover {
+  color: #38bdf8 !important;
+}
+html.qc-cvat-dark .cvat-canvas-controls-sidebar .cvat-active-canvas-control svg path:not([fill="none"]),
+html.qc-cvat-dark .cvat-canvas-controls-sidebar .anticon:hover svg path:not([fill="none"]),
+html.qc-cvat-dark .cvat-player-controls .anticon:hover svg path:not([fill="none"]) {
+  fill: #38bdf8 !important;
+}
+
+/* Sửa các vùng sáng/trắng cố định khiến icon & chữ trắng bị chìm trên CVAT Dark Mode */
+/* 1. Logo CVAT góc trên trái */
+html.qc-cvat-dark .cvat-logo-icon,
+html.qc-cvat-dark .cvat-logo-icon svg,
+html.qc-cvat-dark .cvat-header a[href="/"] svg {
+  filter: brightness(0) invert(0.92) !important;
+}
+
+/* 2. Nút active ở thanh công cụ trái (không bị nền trắng chìm icon) */
+html.qc-cvat-dark .cvat-canvas-controls-sidebar .cvat-active-canvas-control,
+html.qc-cvat-dark .cvat-canvas-controls-sidebar .ant-btn,
+html.qc-cvat-dark .cvat-canvas-controls-sidebar button {
+  background-color: #202430 !important;
+  border-color: #343a4a !important;
+}
+html.qc-cvat-dark .cvat-canvas-controls-sidebar .cvat-active-canvas-control {
+  background-color: #1e293b !important;
+  border: 1px solid #38bdf8 !important;
+  border-radius: 6px !important;
+}
+
+/* 3. Thanh Save / Undo / Redo và các nút điều khiển bị mờ */
+html.qc-cvat-dark .cvat-annotation-header-button,
+html.qc-cvat-dark .cvat-annotation-header-button span {
+  color: #e4e4e7 !important;
+}
+html.qc-cvat-dark .cvat-annotation-header-button[disabled],
+html.qc-cvat-dark .cvat-annotation-header-button-disabled {
+  opacity: 0.5 !important;
+}
+
+/* 4. Thanh zoom / điều hướng màu trắng nằm giữa trên khung 3D & tiêu đề Top/Side/Front */
+html.qc-cvat-dark .cvat-canvas3d-perspective-arrow-directions,
+html.qc-cvat-dark .cvat-canvas3d-perspective-directions,
+html.qc-cvat-dark .cvat-canvas3d-perspective-zoom,
+html.qc-cvat-dark .cvat-canvas3d-perspective-arrow-directions button,
+html.qc-cvat-dark .cvat-canvas3d-perspective-directions button,
+html.qc-cvat-dark .cvat-canvas3d-perspective-zoom button,
+html.qc-cvat-dark .cvat-canvas3d-perspective .ant-btn,
+html.qc-cvat-dark .cvat-canvas3d-fullsize .ant-btn,
+html.qc-cvat-dark [class*="canvas3d-perspective-"] {
+  background-color: #1c202a !important;
+  border-color: #343a4a !important;
+  color: #e4e4e7 !important;
+}
+
+/* 5. Cột ảnh camera (cam04, cam05, cam01...) — thanh tiêu đề nền xám sáng */
+html.qc-cvat-dark .cvat-context-image-wrapper,
+html.qc-cvat-dark .cvat-context-image-header,
+html.qc-cvat-dark .cvat-related-file-header,
+html.qc-cvat-dark .cvat-canvas-context-image-wrapper,
+html.qc-cvat-dark [class*="context-image"] > div:first-child,
+html.qc-cvat-dark [class*="related-file"] > div:first-child {
+  background-color: #1a1d24 !important;
+  border-color: #2c303a !important;
+  color: #f4f4f5 !important;
+}
+
+/* 6. Sidebar phải (Objects / Labels, Items: 15, thanh icon Lock/Occluded/Hide, nút thu gọn) */
+html.qc-cvat-dark .cvat-objects-sidebar,
+html.qc-cvat-dark .cvat-objects-sidebar-sider,
+html.qc-cvat-dark .cvat-objects-sidebar-tabs,
+html.qc-cvat-dark .cvat-objects-sidebar-states-header,
+html.qc-cvat-dark .cvat-objects-sidebar-state-item-header,
+html.qc-cvat-dark .cvat-objects-sidebar .ant-tabs-nav,
+html.qc-cvat-dark .cvat-objects-sidebar .ant-tabs-nav-wrap,
+html.qc-cvat-dark .cvat-objects-sidebar .ant-tabs-content-holder,
+html.qc-cvat-dark .cvat-objects-sidebar .ant-tabs-tab,
+html.qc-cvat-dark .cvat-objects-sidebar-sider-trigger,
+html.qc-cvat-dark .ant-layout-sider-trigger {
+  background-color: #171920 !important;
+  border-color: #2c303a !important;
+  color: #f4f4f5 !important;
+}
+html.qc-cvat-dark .cvat-objects-sidebar .ant-tabs-tab-active {
+  background-color: #222632 !important;
+}
+html.qc-cvat-dark .cvat-objects-sidebar-states-header > div,
+html.qc-cvat-dark .cvat-objects-sidebar-states-header .ant-row,
+html.qc-cvat-dark .cvat-objects-sidebar-states-header .ant-col {
+  background-color: #1d2029 !important;
+  color: #e4e4e7 !important;
+}
+html.qc-cvat-dark .cvat-objects-sidebar-states-header svg path:not([fill="none"]),
+html.qc-cvat-dark .cvat-objects-sidebar-sider-trigger svg path:not([fill="none"]) {
+  fill: #e4e4e7 !important;
+}
+
+/* 7. Mục Appearance (Label | Instance | Group & Checkbox) */
+html.qc-cvat-dark .ant-radio-button-wrapper {
+  background-color: #16181e !important;
+  border-color: #343844 !important;
+  color: #d4d4d8 !important;
+}
+html.qc-cvat-dark .ant-radio-button-wrapper:hover {
+  color: #ffffff !important;
+}
+html.qc-cvat-dark .ant-radio-button-wrapper-checked,
+html.qc-cvat-dark .ant-radio-button-wrapper-checked:not(.ant-radio-button-wrapper-disabled) {
+  background-color: #2563eb !important;
+  border-color: #3b82f6 !important;
+  color: #ffffff !important;
+}
+html.qc-cvat-dark .ant-checkbox-inner {
+  background-color: #16181e !important;
+  border-color: #525866 !important;
+}
+html.qc-cvat-dark .ant-checkbox-checked .ant-checkbox-inner {
+  background-color: #2563eb !important;
+  border-color: #3b82f6 !important;
+}
+
+/* 8. Nút tròn (+ / - / thu phóng / kéo) & icon bánh răng trên header camera (cam01..06) và khung 3D (Top/Side/Front/Perspective) */
+html.qc-cvat-dark .react-grid-item .ant-btn,
+html.qc-cvat-dark .react-grid-item .ant-btn-circle,
+html.qc-cvat-dark .react-grid-item .ant-btn-icon-only,
+html.qc-cvat-dark .cvat-canvas3d-header button,
+html.qc-cvat-dark .cvat-canvas3d-header .ant-btn,
+html.qc-cvat-dark .cvat-context-image-header button,
+html.qc-cvat-dark .cvat-related-file-header button,
+html.qc-cvat-dark [class*="canvas3d"] .ant-btn-circle,
+html.qc-cvat-dark [class*="context-image"] .ant-btn-circle,
+html.qc-cvat-dark [class*="context-image"] button,
+html.qc-cvat-dark [class*="related-file"] button,
+html.qc-cvat-dark .cvat-window-control,
+html.qc-cvat-dark [class*="window-header"] button,
+html.qc-cvat-dark [class*="grid-item"] header button {
+  background-color: #272c38 !important;
+  border: 1px solid #475063 !important;
+  color: #f4f4f5 !important;
+  opacity: 1 !important;
+}
+html.qc-cvat-dark .react-grid-item .ant-btn:hover,
+html.qc-cvat-dark .cvat-canvas3d-header button:hover,
+html.qc-cvat-dark [class*="context-image"] button:hover,
+html.qc-cvat-dark [class*="related-file"] button:hover {
+  background-color: #333b4d !important;
+  border-color: #38bdf8 !important;
+  color: #ffffff !important;
+}
+/* Icon SVG & ký hiệu (+ / - / bánh răng) bên trong header của camera và khung Top/Side/Front/LiDAR */
+html.qc-cvat-dark .react-grid-item .anticon,
+html.qc-cvat-dark .react-grid-item button svg,
+html.qc-cvat-dark .cvat-canvas3d-header .anticon,
+html.qc-cvat-dark .cvat-canvas3d-header svg,
+html.qc-cvat-dark [class*="context-image"] .anticon,
+html.qc-cvat-dark [class*="context-image"] svg,
+html.qc-cvat-dark [class*="related-file"] .anticon,
+html.qc-cvat-dark [class*="related-file"] svg {
+  color: #f4f4f5 !important;
+  opacity: 0.95 !important;
+}
+html.qc-cvat-dark .react-grid-item svg path:not([fill="none"]),
+html.qc-cvat-dark .cvat-canvas3d-header svg path:not([fill="none"]),
+html.qc-cvat-dark [class*="context-image"] svg path:not([fill="none"]),
+html.qc-cvat-dark [class*="related-file"] svg path:not([fill="none"]) {
+  fill: #f4f4f5 !important;
+}
+html.qc-cvat-dark .react-grid-item svg [stroke]:not([stroke="none"]),
+html.qc-cvat-dark .cvat-canvas3d-header svg [stroke]:not([stroke="none"]),
+html.qc-cvat-dark [class*="context-image"] svg [stroke]:not([stroke="none"]),
+html.qc-cvat-dark [class*="related-file"] svg [stroke]:not([stroke="none"]) {
+  stroke: #f4f4f5 !important;
+}
+/* Nút tròn dùng div/span với border-radius tròn trong thanh tiêu đề cửa sổ CVAT 3D */
+html.qc-cvat-dark .react-grid-item [class*="move"],
+html.qc-cvat-dark .react-grid-item [class*="expand"],
+html.qc-cvat-dark .react-grid-item [class*="collapse"],
+html.qc-cvat-dark .react-grid-item [class*="reset"],
+html.qc-cvat-dark .react-grid-item [class*="fullscreen"],
+html.qc-cvat-dark .react-grid-item [class*="close"],
+html.qc-cvat-dark .react-grid-item .cvat-canvas3d-header > div > span,
+html.qc-cvat-dark .react-grid-item .cvat-canvas3d-header > span {
+  background-color: #272c38 !important;
+  color: #f4f4f5 !important;
+}
+
+/* 9. Nhãn ID đối tượng (#14, #15...) & thẻ tag trong sidebar Objects */
+html.qc-cvat-dark .ant-tag,
+html.qc-cvat-dark .cvat-objects-sidebar-state-item .ant-tag,
+html.qc-cvat-dark .cvat-objects-sidebar-state-item-client-id,
+html.qc-cvat-dark .cvat-object-item-id,
+html.qc-cvat-dark .cvat-objects-sidebar-state-item .ant-badge-count,
+html.qc-cvat-dark .cvat-objects-sidebar-state-item > div:first-child b,
+html.qc-cvat-dark .cvat-objects-sidebar-state-item > div:first-child strong {
+  background-color: #272c38 !important;
+  border-color: #475063 !important;
+  color: #f8fafc !important;
+}
+html.qc-cvat-dark .cvat-objects-sidebar-state-item {
+  color: #e4e4e7 !important;
 }
