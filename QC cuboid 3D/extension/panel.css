@@ -833,10 +833,597 @@
   border: 1px solid var(--qc-border);
 }
 
+/* Sub-tabs & Theme Picker trong tab Cài đặt */
+.qc-subtabs {
+  display: flex;
+  gap: 4px;
+  padding: 3px;
+  margin-bottom: 10px;
+  background: var(--qc-surface-2);
+  border: 1px solid var(--qc-border);
+  border-radius: var(--qc-radius-lg);
+}
+.qc-subtab {
+  flex: 1;
+  border: 0;
+  background: transparent;
+  color: var(--qc-text-muted);
+  padding: 7px 10px;
+  font-size: 12.5px;
+  font-weight: 600;
+  border-radius: var(--qc-radius);
+  cursor: pointer;
+  transition: background 0.14s ease, color 0.14s ease;
+}
+.qc-subtab:hover { color: var(--qc-text); }
+.qc-subtab.active {
+  background: var(--qc-bg);
+  color: var(--qc-text);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+}
+.qc-subpane { display: none; }
+.qc-subpane.active { display: block; }
+
+.qc-theme-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+@container qc-popup (max-width: 410px) {
+  .qc-theme-grid { grid-template-columns: 1fr; }
+}
+.qc-theme-option {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  width: 100%;
+  padding: 11px 12px;
+  text-align: left;
+  background: var(--qc-surface);
+  border: 2px solid var(--qc-border);
+  border-radius: var(--qc-radius-lg);
+  color: var(--qc-text);
+  cursor: pointer;
+  transition: border-color 0.14s ease, background 0.14s ease, transform 0.14s ease;
+}
+.qc-theme-option:hover {
+  border-color: var(--qc-border-strong);
+  background: var(--qc-surface-hover);
+}
+.qc-theme-option.active {
+  border-color: var(--qc-focus);
+  background: var(--qc-bg);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--qc-focus) 20%, transparent);
+}
+.qc-theme-swatch {
+  display: flex;
+  gap: 4px;
+  width: 100%;
+  height: 22px;
+  padding: 3px;
+  border-radius: 4px;
+}
+.qc-theme-swatch span { flex: 1; height: 100%; }
+.qc-theme-swatch-minimal {
+  background: #f4f4f5;
+  border: 1px solid #d4d4d8;
+}
+.qc-theme-swatch-minimal span:nth-child(1) { background: #ffffff; border: 1px solid #e4e4e7; }
+.qc-theme-swatch-minimal span:nth-child(2) { background: #18181b; }
+.qc-theme-swatch-minimal span:nth-child(3) { background: #2563eb; }
+.qc-theme-swatch-8bit {
+  background: #101216;
+  border: 2px solid #484D5B;
+  border-radius: 0;
+}
+.qc-theme-swatch-8bit span:nth-child(1) { background: #D9A05B; }
+.qc-theme-swatch-8bit span:nth-child(2) { background: #6EA87A; }
+.qc-theme-swatch-8bit span:nth-child(3) { background: #C46555; }
+.qc-theme-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.qc-theme-meta strong { font-size: 12.5px; color: var(--qc-text); }
+.qc-theme-meta small { font-size: 11px; color: var(--qc-text-subtle); line-height: 1.35; }
+.qc-muted-row { opacity: 0.48; }
+
+/* ==========================================================================
+   THEME OPTION 2: Matte 8-Bit Retro 3D (tuân thủ docs/DESIGN_SYSTEM_8BIT.md)
+   Vuông tuyệt đối, bảng màu than nhám + 3 màu nhấn trầm, khối 3D cứng & steps()
+   ========================================================================== */
+@keyframes qc-8bit-pop {
+  0% { opacity: 0; transform: translate(0, 14px) scale(0.96); }
+  50% { opacity: 1; transform: translate(0, -2px) scale(1.01); }
+  100% { opacity: 1; transform: translate(0, 0) scale(1); }
+}
+@keyframes qc-8bit-tab-in {
+  0% { opacity: 0; transform: translateY(6px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+@keyframes qc-8bit-blink {
+  0%, 49% { opacity: 1; }
+  50%, 100% { opacity: 0.35; }
+}
+@keyframes qc-8bit-amber-pulse {
+  0%, 100% { border-color: #D9A05B; }
+  50% { border-color: #8F632E; }
+}
+@keyframes qc-8bit-stripe {
+  0% { background-position: 0 0; }
+  100% { background-position: 24px 0; }
+}
+
+#qc-root.qc-theme-8bit {
+  --bg-deep: #101216;
+  --bg: #17191E;
+  --panel: #21242C;
+  --panel-2: #2A2E38;
+  --ink: #EAE6D8;
+  --ink-dim: #A09D91;
+  --border: #484D5B;
+  --border-light: #6C7284;
+  --shadow: #0B0C0F;
+  --amber: #D9A05B;
+  --sage: #6EA87A;
+  --brick: #C46555;
+
+  --qc-bg: var(--panel);
+  --qc-surface: var(--bg);
+  --qc-surface-2: var(--bg-deep);
+  --qc-surface-hover: var(--panel-2);
+  --qc-border: var(--border);
+  --qc-border-strong: var(--border-light);
+  --qc-text: var(--ink);
+  --qc-text-muted: var(--ink-dim);
+  --qc-text-subtle: var(--ink-dim);
+  --qc-accent: var(--amber);
+  --qc-accent-hover: #E5B272;
+  --qc-accent-fg: #101216;
+  --qc-focus: var(--amber);
+  --qc-high: var(--brick);
+  --qc-high-bg: rgba(196, 101, 85, 0.16);
+  --qc-high-border: var(--brick);
+  --qc-med: var(--amber);
+  --qc-med-bg: rgba(217, 160, 91, 0.16);
+  --qc-med-border: var(--amber);
+  --qc-low: #8BA8C4;
+  --qc-low-bg: rgba(139, 168, 196, 0.14);
+  --qc-ok: var(--sage);
+  --qc-ok-bg: rgba(110, 168, 122, 0.16);
+  --qc-ok-dot: var(--sage);
+  --qc-sans: "IBM Plex Mono", Consolas, "Courier New", ui-monospace, monospace;
+  --qc-mono: "IBM Plex Mono", Consolas, "Courier New", ui-monospace, monospace;
+  font-size: 13px;
+}
+
+/* Vuông tuyệt đối trên toàn bộ phần tử trong chế độ 8-Bit */
+#qc-root.qc-theme-8bit,
+#qc-root.qc-theme-8bit * {
+  border-radius: 0 !important;
+  font-family: var(--qc-sans);
+}
+
+/* Nút mở nổi 8-bit 3D to rõ */
+#qc-root.qc-theme-8bit #qc-fab {
+  height: 46px;
+  padding: 0 20px;
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  background: var(--panel);
+  color: var(--ink);
+  border: 2px solid var(--amber);
+  box-shadow: 5px 5px 0 var(--shadow), inset 2px 2px 0 rgba(234, 230, 216, 0.12), inset -2px -2px 0 rgba(0, 0, 0, 0.45);
+  transition: transform 0.12s steps(2), box-shadow 0.12s steps(2), background 0.12s steps(2);
+  animation: qc-8bit-amber-pulse 2.8s steps(4) infinite;
+}
+#qc-root.qc-theme-8bit #qc-fab:hover {
+  background: var(--panel-2);
+  transform: translate(-2px, -2px);
+  box-shadow: 7px 7px 0 var(--shadow), inset 2px 2px 0 rgba(234, 230, 216, 0.16), inset -2px -2px 0 rgba(0, 0, 0, 0.45);
+}
+#qc-root.qc-theme-8bit #qc-fab:active {
+  transform: translate(3px, 3px);
+  box-shadow: 2px 2px 0 var(--shadow);
+}
+#qc-root.qc-theme-8bit #qc-fab .qc-fab-dot {
+  width: 9px;
+  height: 9px;
+  background: var(--sage);
+  box-shadow: 2px 2px 0 var(--shadow);
+  animation: qc-8bit-blink 1.4s steps(2) infinite;
+}
+#qc-root.qc-theme-8bit #qc-fab.has-err .qc-fab-dot { background: var(--brick); }
+#qc-root.qc-theme-8bit #qc-fab .qc-fab-badge {
+  background: var(--brick);
+  color: #101216;
+  border: 2px solid var(--shadow);
+  padding: 1px 7px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+/* Khung popup chính dạng khối 3D console nhám */
+#qc-root.qc-theme-8bit #qc-panel {
+  background: var(--bg);
+  border: 3px solid var(--border-light);
+  box-shadow: 8px 8px 0 var(--shadow), inset 2px 2px 0 rgba(234, 230, 216, 0.08), inset -2px -2px 0 rgba(0, 0, 0, 0.5);
+}
+#qc-root.qc-theme-8bit #qc-panel.open {
+  animation: qc-8bit-pop 0.22s steps(4) both;
+}
+#qc-root.qc-theme-8bit #qc-panel.dragging {
+  animation: none;
+  box-shadow: 12px 12px 0 var(--shadow);
+  border-color: var(--amber);
+}
+#qc-root.qc-theme-8bit .qc-header {
+  background: var(--bg-deep);
+  border-bottom: 2px solid var(--border);
+  padding: 12px 14px 12px 30px;
+}
+#qc-root.qc-theme-8bit .qc-title {
+  font-size: 14.5px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+#qc-root.qc-theme-8bit .qc-pill {
+  background: var(--panel);
+  color: var(--amber);
+  border: 2px solid var(--border);
+  box-shadow: 2px 2px 0 var(--shadow);
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 8px;
+}
+#qc-root.qc-theme-8bit .qc-close {
+  width: 32px;
+  height: 32px;
+  background: var(--panel);
+  border: 2px solid var(--border);
+  box-shadow: 2px 2px 0 var(--shadow);
+  color: var(--ink);
+  transition: transform 0.1s steps(2), box-shadow 0.1s steps(2), border-color 0.1s steps(2);
+}
+#qc-root.qc-theme-8bit .qc-close:hover {
+  border-color: var(--brick);
+  color: var(--brick);
+  transform: translate(-1px, -1px);
+  box-shadow: 3px 3px 0 var(--shadow);
+}
+#qc-root.qc-theme-8bit .qc-close:active {
+  transform: translate(2px, 2px);
+  box-shadow: none;
+}
+
+/* Tabs chính & Sub-tabs kiểu thẻ 8-bit nổi khối */
+#qc-root.qc-theme-8bit .qc-tabs {
+  background: var(--bg-deep);
+  border-bottom: 2px solid var(--border);
+  padding: 6px 12px 0;
+  gap: 6px;
+}
+#qc-root.qc-theme-8bit .qc-tab {
+  padding: 9px 14px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--ink-dim);
+  background: var(--bg);
+  border: 2px solid var(--border);
+  border-bottom: 0;
+  margin-bottom: -2px;
+  transition: transform 0.1s steps(2), color 0.1s steps(2), background 0.1s steps(2);
+}
+#qc-root.qc-theme-8bit .qc-tab:hover {
+  color: var(--ink);
+  background: var(--panel);
+  transform: translateY(-2px);
+}
+#qc-root.qc-theme-8bit .qc-tab.active {
+  color: var(--amber);
+  background: var(--panel);
+  border-color: var(--amber);
+  border-bottom: 2px solid var(--panel);
+}
+#qc-root.qc-theme-8bit .qc-tab-pane.active,
+#qc-root.qc-theme-8bit .qc-subpane.active {
+  animation: qc-8bit-tab-in 0.16s steps(3) both;
+}
+
+#qc-root.qc-theme-8bit .qc-subtabs {
+  background: var(--bg-deep);
+  border: 2px solid var(--border);
+  box-shadow: 4px 4px 0 var(--shadow);
+  padding: 4px;
+  gap: 5px;
+  margin-bottom: 12px;
+}
+#qc-root.qc-theme-8bit .qc-subtab {
+  padding: 8px 10px;
+  font-size: 12.5px;
+  border: 2px solid transparent;
+  transition: transform 0.1s steps(2), background 0.1s steps(2);
+}
+#qc-root.qc-theme-8bit .qc-subtab.active {
+  background: var(--panel-2);
+  color: var(--amber);
+  border-color: var(--amber);
+  box-shadow: 2px 2px 0 var(--shadow);
+}
+
+/* Statusbar & LiDAR loading bar kiểu pixel steps */
+#qc-root.qc-theme-8bit .qc-statusbar {
+  background: var(--panel);
+  border-bottom: 2px solid var(--border);
+  padding: 7px 14px;
+  font-size: 12px;
+}
+#qc-root.qc-theme-8bit #qc-lidar-preview {
+  padding: 8px 12px;
+  border: 2px solid var(--amber);
+  box-shadow: 4px 4px 0 var(--shadow);
+  color: var(--ink);
+  background: repeating-linear-gradient(
+    -45deg,
+    rgba(217, 160, 91, 0.16),
+    rgba(217, 160, 91, 0.16) 6px,
+    rgba(16, 18, 22, 0.65) 6px,
+    rgba(16, 18, 22, 0.65) 12px
+  );
+  background-size: 24px 24px;
+  animation: qc-8bit-stripe 0.8s steps(6) infinite;
+}
+
+/* Thân popup & Card 3D to thoáng */
+#qc-root.qc-theme-8bit .qc-body {
+  background: var(--bg);
+  padding: 14px 16px;
+}
+#qc-root.qc-theme-8bit .qc-card {
+  background: var(--panel);
+  border: 2px solid var(--border);
+  padding: 13px 15px;
+  margin-bottom: 12px;
+  box-shadow: 5px 5px 0 var(--shadow), inset 2px 2px 0 rgba(234, 230, 216, 0.06), inset -2px -2px 0 rgba(0, 0, 0, 0.38);
+}
+#qc-root.qc-theme-8bit .qc-sec-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--amber);
+  border-bottom: 2px solid var(--border);
+  padding-bottom: 7px;
+  margin-bottom: 10px;
+}
+
+/* Input & Select 8-bit chìm 3D (inset shadow) */
+#qc-root.qc-theme-8bit .qc-input,
+#qc-root.qc-theme-8bit .qc-select {
+  background: var(--bg-deep);
+  color: var(--ink);
+  border: 2px solid var(--border);
+  padding: 6px 9px;
+  font-size: 12.5px;
+  box-shadow: inset 2px 2px 0 var(--shadow);
+}
+#qc-root.qc-theme-8bit .qc-input:focus,
+#qc-root.qc-theme-8bit .qc-select:focus {
+  border-color: var(--amber);
+  box-shadow: inset 2px 2px 0 var(--shadow), 0 0 0 2px rgba(217, 160, 91, 0.25);
+}
+
+/* Nút bấm 8-bit 3D to rõ — nhấc khi hover, lún sâu khi bấm */
+#qc-root.qc-theme-8bit .qc-btn {
+  min-height: 38px;
+  padding: 8px 16px;
+  font-size: 13px;
+  font-weight: 700;
+  background: var(--panel-2);
+  color: var(--ink);
+  border: 2px solid var(--border-light);
+  box-shadow: 4px 4px 0 var(--shadow), inset 2px 2px 0 rgba(234, 230, 216, 0.12), inset -2px -2px 0 rgba(0, 0, 0, 0.4);
+  transition: transform 0.1s steps(2), box-shadow 0.1s steps(2), border-color 0.1s steps(2), background 0.1s steps(2);
+}
+#qc-root.qc-theme-8bit .qc-btn:hover:not(:disabled) {
+  background: #333845;
+  border-color: var(--amber);
+  transform: translate(-1px, -1px);
+  box-shadow: 5px 5px 0 var(--shadow), inset 2px 2px 0 rgba(234, 230, 216, 0.15), inset -2px -2px 0 rgba(0, 0, 0, 0.4);
+}
+#qc-root.qc-theme-8bit .qc-btn:active:not(:disabled) {
+  transform: translate(3px, 3px);
+  box-shadow: 1px 1px 0 var(--shadow);
+}
+#qc-root.qc-theme-8bit .qc-btn.primary {
+  background: var(--amber);
+  color: #101216;
+  border: 2px solid #F0C689;
+  border-right-color: #8F632E;
+  border-bottom-color: #8F632E;
+  box-shadow: 4px 4px 0 var(--shadow);
+}
+#qc-root.qc-theme-8bit .qc-btn.primary:hover:not(:disabled) {
+  background: #E5B272;
+  border-color: #F7D8A8;
+  border-right-color: #8F632E;
+  border-bottom-color: #8F632E;
+}
+#qc-root.qc-theme-8bit .qc-btn.danger {
+  background: var(--panel-2);
+  color: var(--brick);
+  border-color: var(--brick);
+}
+#qc-root.qc-theme-8bit .qc-btn.danger:hover:not(:disabled) {
+  background: var(--brick);
+  color: #101216;
+}
+#qc-root.qc-theme-8bit .qc-btn.sm {
+  min-height: 31px;
+  padding: 5px 12px;
+  font-size: 12px;
+  box-shadow: 3px 3px 0 var(--shadow), inset 1px 1px 0 rgba(234, 230, 216, 0.1), inset -1px -1px 0 rgba(0, 0, 0, 0.35);
+}
+#qc-root.qc-theme-8bit .qc-btn.sm:active:not(:disabled) {
+  transform: translate(2px, 2px);
+  box-shadow: 1px 1px 0 var(--shadow);
+}
+
+/* Metrics HUD 4 ô 3D riêng biệt */
+#qc-root.qc-theme-8bit .qc-metrics {
+  background: transparent;
+  border: 0;
+  gap: 8px;
+  overflow: visible;
+  margin-bottom: 12px;
+}
+#qc-root.qc-theme-8bit .qc-metric {
+  background: var(--panel);
+  border: 2px solid var(--border);
+  padding: 10px 12px;
+  box-shadow: 4px 4px 0 var(--shadow), inset 2px 2px 0 rgba(234, 230, 216, 0.06), inset -2px -2px 0 rgba(0, 0, 0, 0.35);
+  transition: transform 0.12s steps(2), box-shadow 0.12s steps(2), border-color 0.12s steps(2);
+}
+#qc-root.qc-theme-8bit .qc-metric:hover {
+  transform: translate(-2px, -2px);
+  border-color: var(--amber);
+  box-shadow: 6px 6px 0 var(--shadow);
+}
+#qc-root.qc-theme-8bit .qc-metric .val {
+  font-size: 20px;
+  font-weight: 700;
+}
+#qc-root.qc-theme-8bit .qc-metric .lbl {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+#qc-root.qc-theme-8bit .qc-metric.high { border-color: var(--brick); }
+#qc-root.qc-theme-8bit .qc-metric.med { border-color: var(--amber); }
+#qc-root.qc-theme-8bit .qc-metric.ok { border-color: var(--sage); }
+
+/* Chips, Segmented Toggle, Frame Group & Issue Card RPG 3D */
+#qc-root.qc-theme-8bit .qc-seg {
+  background: var(--bg-deep);
+  border: 2px solid var(--border);
+  box-shadow: 3px 3px 0 var(--shadow);
+  padding: 3px;
+}
+#qc-root.qc-theme-8bit .qc-seg button {
+  padding: 6px 12px;
+  font-size: 12px;
+  font-weight: 700;
+}
+#qc-root.qc-theme-8bit .qc-seg button.active {
+  background: var(--amber);
+  color: #101216;
+  box-shadow: none;
+}
+#qc-root.qc-theme-8bit .qc-chip {
+  padding: 5px 10px;
+  font-size: 12px;
+  font-weight: 700;
+  background: var(--panel);
+  border: 2px solid var(--border);
+  box-shadow: 3px 3px 0 var(--shadow);
+  transition: transform 0.1s steps(2), box-shadow 0.1s steps(2), border-color 0.1s steps(2);
+}
+#qc-root.qc-theme-8bit .qc-chip:hover {
+  transform: translate(-1px, -1px);
+  border-color: var(--amber);
+  box-shadow: 4px 4px 0 var(--shadow);
+}
+#qc-root.qc-theme-8bit .qc-chip.active {
+  background: var(--amber);
+  color: #101216;
+  border-color: #F0C689;
+}
+
+#qc-root.qc-theme-8bit .qc-page-nav {
+  background: var(--panel);
+  border: 2px solid var(--border);
+  box-shadow: 4px 4px 0 var(--shadow);
+  padding: 8px 11px;
+}
+#qc-root.qc-theme-8bit .qc-frame-group {
+  border: 2px solid var(--border);
+  box-shadow: 5px 5px 0 var(--shadow);
+  margin-bottom: 10px;
+  overflow: visible;
+}
+#qc-root.qc-theme-8bit .qc-frame-head {
+  background: var(--panel-2);
+  padding: 9px 12px;
+  font-size: 13px;
+  transition: background 0.1s steps(2);
+}
+#qc-root.qc-theme-8bit .qc-frame-head:hover { background: #333845; }
+#qc-root.qc-theme-8bit .qc-frame-arrow { transition: transform 0.1s steps(2); }
+#qc-root.qc-theme-8bit .qc-frame-body {
+  background: var(--bg);
+  padding: 8px 10px;
+}
+#qc-root.qc-theme-8bit .qc-issue {
+  background: var(--panel);
+  border: 2px solid var(--border);
+  border-left-width: 5px;
+  padding: 11px 13px;
+  margin-bottom: 8px;
+  box-shadow: 4px 4px 0 var(--shadow), inset 1px 1px 0 rgba(234, 230, 216, 0.05);
+  transition: transform 0.12s steps(2), box-shadow 0.12s steps(2), border-color 0.12s steps(2), background 0.12s steps(2);
+}
+#qc-root.qc-theme-8bit .qc-issue:hover {
+  background: var(--panel-2);
+  border-color: var(--amber);
+  transform: translate(-2px, -2px);
+  box-shadow: 6px 6px 0 var(--shadow);
+}
+#qc-root.qc-theme-8bit .qc-issue.sev-high { border-left-color: var(--brick); }
+#qc-root.qc-theme-8bit .qc-issue.sev-high:hover { border-color: var(--brick); }
+#qc-root.qc-theme-8bit .qc-issue.sev-medium { border-left-color: var(--amber); }
+#qc-root.qc-theme-8bit .qc-issue.sev-low { border-left-color: var(--sage); }
+#qc-root.qc-theme-8bit .qc-badge {
+  padding: 2px 7px;
+  font-size: 11px;
+  border: 1px solid rgba(0, 0, 0, 0.35);
+}
+
+/* Theme option cards trong Cài đặt khi ở chế độ 8-Bit */
+#qc-root.qc-theme-8bit .qc-theme-option {
+  background: var(--bg-deep);
+  border: 2px solid var(--border);
+  padding: 13px 14px;
+  box-shadow: 4px 4px 0 var(--shadow);
+  transition: transform 0.12s steps(2), box-shadow 0.12s steps(2), border-color 0.12s steps(2);
+}
+#qc-root.qc-theme-8bit .qc-theme-option:hover {
+  transform: translate(-2px, -2px);
+  border-color: var(--amber);
+  box-shadow: 6px 6px 0 var(--shadow);
+}
+#qc-root.qc-theme-8bit .qc-theme-option.active {
+  background: var(--panel-2);
+  border-color: var(--amber);
+  box-shadow: 5px 5px 0 var(--shadow);
+  animation: qc-8bit-amber-pulse 2.8s steps(4) infinite;
+}
+#qc-root.qc-theme-8bit .qc-swatch {
+  width: 24px;
+  height: 24px;
+  border: 2px solid var(--border-light);
+  box-shadow: 2px 2px 0 var(--shadow);
+}
+#qc-root.qc-theme-8bit .qc-swatch:hover { transform: translate(-1px, -1px); box-shadow: 3px 3px 0 var(--shadow); }
+#qc-root.qc-theme-8bit .qc-swatch.active { border-color: var(--amber); box-shadow: 0 0 0 2px var(--shadow), 3px 3px 0 var(--amber); }
+
 @media (prefers-reduced-motion: reduce) {
   #qc-root *,
-  #qc-fab {
+  #qc-fab,
+  #qc-panel {
     transition: none !important;
+    animation: none !important;
   }
 }
 

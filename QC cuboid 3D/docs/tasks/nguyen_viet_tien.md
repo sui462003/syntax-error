@@ -74,9 +74,10 @@ node --test extension/test_job.js
 ```
 Chỉ tạo PR / merge khi tất cả lệnh trên trả về mã thoát `0`.
 
-### Bước 5: Cập nhật tiến độ lên Google Sheet nhóm
-Sau khi hoàn thành mỗi task (`T1.1`, `T2.4`, `T4.2`...), mở ngay bảng tiến độ chung để đổi trạng thái sang **`Hoàn thành`** (100%) và ghi chú ngắn đầu ra:
-- **Link Google Sheet tiến độ:** https://docs.google.com/spreadsheets/d/1Mp_TNziM-KJ4o4cMDUO43f1TWLbSzXGSPhUHkxDJXVw/edit?usp=sharing
+### Bước 5: Nhận báo cáo QA & Cập nhật tiến độ lên Google Sheet nhóm
+1. Nhận phản hồi lỗi/ngưỡng từ `docs/report/01_lam_anh_edge_case_report.md` và `docs/report/03_trung_hieu_benchmark_tuning_report.md` (lưu ý nhóm QA thử nghiệm nuScenes bằng profile **`default`** từ `data/cvat_ready/`), và lấy số liệu chốt từ `docs/report/04_final_summary_for_mentor.md` để cập nhật vào Slide.
+2. Sau khi hoàn thành mỗi task (`T1.1`, `T2.4`, `T4.2`...), mở ngay bảng tiến độ chung để đổi trạng thái sang **`Hoàn thành`** (100%) và ghi chú ngắn đầu ra:
+   - **Link Google Sheet tiến độ:** https://docs.google.com/spreadsheets/d/1Mp_TNziM-KJ4o4cMDUO43f1TWLbSzXGSPhUHkxDJXVw/edit?usp=sharing
 
 ---
 

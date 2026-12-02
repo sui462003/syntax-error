@@ -7,8 +7,9 @@ __pycache__/
 .venv/
 venv/
 
-# Generated reports
+# Generated reports & raw datasets
 reports/
+data/
 
 # Local AI skills, agent toolkits & generated design-system assets
 .agents/

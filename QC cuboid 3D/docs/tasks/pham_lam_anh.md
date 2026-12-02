@@ -15,11 +15,13 @@
 
 ---
 
-## 2. Lưu ý quan trọng về dữ liệu nuScenes
-- Dataset **nuScenes** gốc có **10 class** (tương ứng `rules/default.json`), trong khi chuẩn dự án mặc định là **8 class** theo *3D Cuboid Annotation Guideline V1* (`rules/guideline_3d_cuboid_v1.json`: `Car`, `Truck`, `Trailer`, `Bus`, `Construction_vehicle`, `Pedestrian`, `Two_wheels`, `Barrier`).
-- Khi tạo job test từ nuScenes, bạn cần xác định rõ đang test theo profile nào:
-  - Dùng `default` nếu giữ nguyên 10 class nuScenes.
-  - Dùng `guideline_3d_cuboid_v1` nếu đã map nhãn sang 8 class chuẩn (và cố tình gõ sai 1 nhãn để test lỗi `taxonomy`).
+## 2. Bộ dữ liệu cần cài & Profile sử dụng (`default` — 10 class)
+- **Thư mục dữ liệu đã lọc sẵn:** `data/cvat_ready/` (xem hướng dẫn 3 bước import vào CVAT local tại `data/cvat_ready/README_IMPORT_CVAT.md`).
+- **Profile mặc định khi thử nghiệm nuScenes:** **`default`** (`rules/default.json` — 10 class: `car`, `truck`, `bus`, `trailer`, `construction_vehicle`, `motorcycle`, `bicycle`, `pedestrian`, `barrier`, `traffic_cone`).
+- **Các file bạn cần import lên CVAT local:**
+  1. **Job tiêm lỗi thủ công & test UX:** `data/cvat_ready/scene-0757/` (`scene-0757_data.zip` + `scene-0757_datumaro3d.zip` — 41 frame, 531 cuboid, 29 track).
+  2. **2 Job chuẩn bị test mù cho Phạm Thanh Tùng (Giai đoạn 3):** `data/cvat_ready/scene-0796/` (513 cuboid) và `data/cvat_ready/scene-1077/` (609 cuboid).
+- *(Lưu ý: Profile `default` kiểm tra 5 bộ lỗi chính gồm `few_points`, `bad_size`, `overlap`, `heading`, `floating_box`. Nếu muốn test thêm 5 bộ của Guideline V1 như `taxonomy`, `out_of_range`, `size_consistency`, `trajectory`, `attributes`, bạn có thể bật thêm trong tab Quản lý Profile hoặc chuyển sang profile `guideline_3d_cuboid_v1` để kiểm chứng riêng).*
 
 ---
 
@@ -51,9 +53,10 @@ Tạo một bản sao job (hoặc ghi chép kỹ để sửa lại sau khi test)
 3. Xuất file **JSON** từ nút xuất báo cáo của Extension và đối chiếu với danh sách lỗi bạn đã tiêm ở Bước 2.
 4. Gửi lại bảng đối chiếu (lỗi bắt được / lỗi sót / lỗi báo nhầm / lỗi UI) cho **Nguyễn Viết Tiến** và **Nguyễn Minh Đức** để fix nếu có.
 
-### Bước 4: Cập nhật tiến độ lên Google Sheet nhóm
-Sau khi hoàn thành mỗi task (`T1.3`, `T2.1`, `T2.2`, `T3.1`), mở ngay bảng tiến độ chung để đổi trạng thái sang **`Hoàn thành`** (100%) và ghi rõ các Job ID nuScenes đã tạo để Tiến, Đức, Thanh Tùng và Trung Hiếu tiếp nhận ngay:
-- **Link Google Sheet tiến độ:** https://docs.google.com/spreadsheets/d/1Mp_TNziM-KJ4o4cMDUO43f1TWLbSzXGSPhUHkxDJXVw/edit?usp=sharing
+### Bước 4: Điền báo cáo & Cập nhật tiến độ lên Google Sheet nhóm
+1. Điền đầy đủ bảng đối chiếu lỗi đã tiêm và kết quả test UX vào file báo cáo: **`docs/report/01_lam_anh_edge_case_report.md`**.
+2. Mở bảng tiến độ chung để đổi trạng thái các task (`T1.3`, `T2.1`, `T2.2`, `T3.1`) sang **`Hoàn thành`** (100%) và ghi rõ các Job ID nuScenes đã tạo để Tiến, Đức, Thanh Tùng và Trung Hiếu tiếp nhận ngay:
+   - **Link Google Sheet tiến độ:** https://docs.google.com/spreadsheets/d/1Mp_TNziM-KJ4o4cMDUO43f1TWLbSzXGSPhUHkxDJXVw/edit?usp=sharing
 
 ---
 

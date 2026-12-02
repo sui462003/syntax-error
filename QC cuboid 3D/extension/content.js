@@ -10,6 +10,7 @@
   const PANEL_POS_KEY = 'qc_panel_pos_v1';
   const DISPLAY_PREFS_KEY = 'qc_cvat_display_v1';
   const DEFAULT_DISPLAY_PREFS = {
+    uiTheme: 'minimal', // 'minimal' | 'retro8bit'
     cvatDarkMode: false,
     toolDarkMode: false,
     cuboidDotEnabled: false,
@@ -106,8 +107,7 @@
       <div class="qc-tabs">
         <button class="qc-tab active" data-tab="qc">Kiểm tra QC</button>
         <button class="qc-tab" data-tab="profile">Quản lý Profile</button>
-        <button class="qc-tab" data-tab="display">Hiển thị CVAT</button>
-        <button class="qc-tab" data-tab="help">Hướng dẫn</button>
+        <button class="qc-tab" data-tab="settings">Cài đặt</button>
       </div>
       <div class="qc-statusbar" id="qc-status">
         <span id="qc-status-text">Sẵn sàng</span>
@@ -289,106 +289,143 @@
           </div>
         </div>
 
-        <!-- TAB 3: CVAT DISPLAY -->
-        <div class="qc-tab-pane" data-pane="display">
-          <div class="qc-card">
-            <div class="qc-sec-title">1. Chế độ Sáng / Tối (tách riêng CVAT & Tool)</div>
-            <div class="qc-row">
-              <label class="qc-field">
-                <input type="checkbox" id="disp-cvat-dark-on"> Nền tối cho trang CVAT (CVAT Dark Mode)
-              </label>
-            </div>
-            <div class="qc-row">
-              <label class="qc-field">
-                <input type="checkbox" id="disp-tool-dark-on"> Nền tối cho bảng QC 3D (Tool Dark Mode)
-              </label>
-            </div>
-            <div class="qc-disp-note">
-              Hai nút hoạt động độc lập: bạn có thể bật tối riêng cho CVAT, riêng cho bảng QC 3D, hoặc bật cả hai. Không làm đổi màu ảnh camera hay dữ liệu lưu trên server.
-            </div>
+        <!-- TAB 3: SETTINGS (Giao diện · Hiển thị CVAT · Hướng dẫn) -->
+        <div class="qc-tab-pane" data-pane="settings">
+          <div class="qc-subtabs" role="tablist">
+            <button type="button" class="qc-subtab active" data-subtab="appearance">Giao diện</button>
+            <button type="button" class="qc-subtab" data-subtab="display">Hiển thị CVAT</button>
+            <button type="button" class="qc-subtab" data-subtab="help">Hướng dẫn</button>
           </div>
 
-          <div class="qc-card">
-            <div class="qc-sec-title">2. Màu chấm neo của Cuboid (3D & Top / Side / Front)</div>
-            <div class="qc-row">
-              <label class="qc-field">
-                <input type="checkbox" id="disp-cuboid-on"> Tùy chỉnh màu chấm neo cuboid
-              </label>
+          <!-- Sub-pane 1: Chọn giao diện & chế độ sáng/tối -->
+          <div class="qc-subpane active" data-subpane="appearance">
+            <div class="qc-card">
+              <div class="qc-sec-title">1. Phong cách giao diện bảng QC 3D</div>
+              <div class="qc-theme-grid">
+                <button type="button" class="qc-theme-option" data-theme="minimal">
+                  <span class="qc-theme-swatch qc-theme-swatch-minimal" aria-hidden="true">
+                    <span></span><span></span><span></span>
+                  </span>
+                  <span class="qc-theme-meta">
+                    <strong>Tối giản Hiện đại</strong>
+                    <small>Phẳng, mảnh kiểu Swiss · hỗ trợ Sáng / Tối</small>
+                  </span>
+                </button>
+                <button type="button" class="qc-theme-option" data-theme="retro8bit">
+                  <span class="qc-theme-swatch qc-theme-swatch-8bit" aria-hidden="true">
+                    <span></span><span></span><span></span>
+                  </span>
+                  <span class="qc-theme-meta">
+                    <strong>8-Bit Retro 3D</strong>
+                    <small>Nhám cổ điển · khối 3D cứng &amp; hiệu ứng pixel</small>
+                  </span>
+                </button>
+              </div>
             </div>
-            <div class="qc-row qc-disp-controls">
-              <label class="qc-field">Màu chấm:
-                <input type="color" class="qc-color-input" id="disp-cuboid-color" value="#facc15">
-                <code class="qc-color-hex" id="disp-cuboid-hex">#FACC15</code>
-              </label>
-              <label class="qc-field" style="margin-left:auto">Kích thước:
-                <input type="range" id="disp-cuboid-size" min="3" max="16" step="1" value="8" style="width:92px">
-                <span class="qc-range-val" id="disp-cuboid-size-val">8 px</span>
-              </label>
-            </div>
-            <div class="qc-swatches" data-target="cuboid">
-              <button type="button" class="qc-swatch" data-color="#facc15" style="background:#facc15" title="Vàng nổi bật"></button>
-              <button type="button" class="qc-swatch" data-color="#f43f5e" style="background:#f43f5e" title="Đỏ hồng"></button>
-              <button type="button" class="qc-swatch" data-color="#22d3ee" style="background:#22d3ee" title="Xanh ngọc"></button>
-              <button type="button" class="qc-swatch" data-color="#4ade80" style="background:#4ade80" title="Xanh lá"></button>
-              <button type="button" class="qc-swatch" data-color="#fb923c" style="background:#fb923c" title="Cam"></button>
-              <button type="button" class="qc-swatch" data-color="#e879f9" style="background:#e879f9" title="Tím sáng"></button>
-            </div>
-          </div>
 
-          <div class="qc-card">
-            <div class="qc-sec-title">3. Màu điểm LiDAR (Point Cloud)</div>
-            <div class="qc-row">
-              <label class="qc-field">
-                <input type="checkbox" id="disp-lidar-on"> Tùy chỉnh màu đám mây điểm LiDAR
-              </label>
-            </div>
-            <div class="qc-row qc-disp-controls">
-              <label class="qc-field">Màu điểm:
-                <input type="color" class="qc-color-input" id="disp-lidar-color" value="#38bdf8">
-                <code class="qc-color-hex" id="disp-lidar-hex">#38BDF8</code>
-              </label>
-              <label class="qc-field" style="margin-left:auto">Kích thước:
-                <input type="range" id="disp-lidar-size" min="1" max="8" step="0.5" value="2" style="width:92px">
-                <span class="qc-range-val" id="disp-lidar-size-val">2 px</span>
-              </label>
-            </div>
-            <div class="qc-swatches" data-target="lidar">
-              <button type="button" class="qc-swatch" data-color="#38bdf8" style="background:#38bdf8" title="Xanh dương sáng"></button>
-              <button type="button" class="qc-swatch" data-color="#fde047" style="background:#fde047" title="Vàng sáng"></button>
-              <button type="button" class="qc-swatch" data-color="#4ade80" style="background:#4ade80" title="Xanh lá"></button>
-              <button type="button" class="qc-swatch" data-color="#fb923c" style="background:#fb923c" title="Cam"></button>
-              <button type="button" class="qc-swatch" data-color="#f8fafc" style="background:#f8fafc" title="Trắng"></button>
-              <button type="button" class="qc-swatch" data-color="#94a3b8" style="background:#94a3b8" title="Xám dịu"></button>
-            </div>
-          </div>
-
-          <div class="qc-card">
-            <div class="qc-row">
-              <span class="qc-disp-status" id="disp-status">Đang dùng hiển thị mặc định của CVAT.</span>
-              <div style="margin-left:auto;display:flex;gap:5px">
-                <button type="button" class="qc-btn sm" id="disp-reapply">Áp dụng lại</button>
-                <button type="button" class="qc-btn sm" id="disp-reset">Mặc định</button>
+            <div class="qc-card">
+              <div class="qc-sec-title">2. Chế độ Sáng / Tối (tách riêng CVAT &amp; Tool)</div>
+              <div class="qc-row">
+                <label class="qc-field">
+                  <input type="checkbox" id="disp-cvat-dark-on"> Nền tối cho trang CVAT (CVAT Dark Mode)
+                </label>
+              </div>
+              <div class="qc-row" id="disp-tool-dark-row">
+                <label class="qc-field">
+                  <input type="checkbox" id="disp-tool-dark-on"> Nền tối cho bảng QC 3D (áp dụng cho giao diện Tối giản)
+                </label>
+              </div>
+              <div class="qc-disp-note">
+                Hai nút hoạt động độc lập. Giao diện <b>8-Bit Retro 3D</b> luôn dùng bảng màu than nhám dịu mắt theo chuẩn thiết kế.
               </div>
             </div>
           </div>
-        </div>
 
-        <!-- TAB 4: HELP -->
-        <div class="qc-tab-pane" data-pane="help">
-          <div class="qc-card">
-            <div class="qc-sec-title">Cách sử dụng nhanh</div>
-            <ul class="qc-help-list">
-              <li>Từ danh sách <b>Jobs</b>, mở menu ⋯ và chọn <b>QC job</b> để kiểm tra các box đã lưu. Bấm lại cùng job để xem báo cáo đã chạy trong tab.</li>
-              <li>Bấm <b>Soi 3D</b> để xem frame có lỗi. Từ danh sách Jobs, frame mở trong tab mới. Trong trang annotation, bạn cũng có thể <b>ấn đúp</b> vào thẻ lỗi để soi cuboid.</li>
-              <li><b>Lọc theo frame:</b> chuyển giữa <i>Tất cả frame</i>, <i>Frame hiện tại</i>, hoặc chọn riêng từng frame có lỗi.</li>
-              <li><b>Box lơ lửng</b> cần bật <i>Dùng dữ liệu LiDAR</i>. Bật hoặc chỉnh ngưỡng của phép kiểm tra trong <i>Quản lý Profile → Ngưỡng các bộ kiểm tra</i>.</li>
-              <li><b>Quản lý Profile:</b> tạo/chỉnh sửa quy tắc trực tiếp bằng biểu mẫu, lưu vào trình duyệt, hoặc <b>Xuất file JSON</b> để dùng chung cho công cụ benchmark Python (<code>--rules file.json</code>).</li>
-              <li><b>Lưu ý an toàn:</b> extension chỉ gọi <code>GET</code> tới API của chính trang CVAT, không tự sửa dữ liệu và không gửi dữ liệu ra ngoài.</li>
-            </ul>
+          <!-- Sub-pane 2: Hiển thị CVAT (màu chấm cuboid & LiDAR) -->
+          <div class="qc-subpane" data-subpane="display">
+            <div class="qc-card">
+              <div class="qc-sec-title">1. Màu chấm neo của Cuboid (3D &amp; Top / Side / Front)</div>
+              <div class="qc-row">
+                <label class="qc-field">
+                  <input type="checkbox" id="disp-cuboid-on"> Tùy chỉnh màu chấm neo cuboid
+                </label>
+              </div>
+              <div class="qc-row qc-disp-controls">
+                <label class="qc-field">Màu chấm:
+                  <input type="color" class="qc-color-input" id="disp-cuboid-color" value="#facc15">
+                  <code class="qc-color-hex" id="disp-cuboid-hex">#FACC15</code>
+                </label>
+                <label class="qc-field" style="margin-left:auto">Kích thước:
+                  <input type="range" id="disp-cuboid-size" min="3" max="16" step="1" value="8" style="width:92px">
+                  <span class="qc-range-val" id="disp-cuboid-size-val">8 px</span>
+                </label>
+              </div>
+              <div class="qc-swatches" data-target="cuboid">
+                <button type="button" class="qc-swatch" data-color="#facc15" style="background:#facc15" title="Vàng nổi bật"></button>
+                <button type="button" class="qc-swatch" data-color="#f43f5e" style="background:#f43f5e" title="Đỏ hồng"></button>
+                <button type="button" class="qc-swatch" data-color="#22d3ee" style="background:#22d3ee" title="Xanh ngọc"></button>
+                <button type="button" class="qc-swatch" data-color="#4ade80" style="background:#4ade80" title="Xanh lá"></button>
+                <button type="button" class="qc-swatch" data-color="#fb923c" style="background:#fb923c" title="Cam"></button>
+                <button type="button" class="qc-swatch" data-color="#e879f9" style="background:#e879f9" title="Tím sáng"></button>
+              </div>
+            </div>
+
+            <div class="qc-card">
+              <div class="qc-sec-title">2. Màu điểm LiDAR (Point Cloud)</div>
+              <div class="qc-row">
+                <label class="qc-field">
+                  <input type="checkbox" id="disp-lidar-on"> Tùy chỉnh màu đám mây điểm LiDAR
+                </label>
+              </div>
+              <div class="qc-row qc-disp-controls">
+                <label class="qc-field">Màu điểm:
+                  <input type="color" class="qc-color-input" id="disp-lidar-color" value="#38bdf8">
+                  <code class="qc-color-hex" id="disp-lidar-hex">#38BDF8</code>
+                </label>
+                <label class="qc-field" style="margin-left:auto">Kích thước:
+                  <input type="range" id="disp-lidar-size" min="1" max="8" step="0.5" value="2" style="width:92px">
+                  <span class="qc-range-val" id="disp-lidar-size-val">2 px</span>
+                </label>
+              </div>
+              <div class="qc-swatches" data-target="lidar">
+                <button type="button" class="qc-swatch" data-color="#38bdf8" style="background:#38bdf8" title="Xanh dương sáng"></button>
+                <button type="button" class="qc-swatch" data-color="#fde047" style="background:#fde047" title="Vàng sáng"></button>
+                <button type="button" class="qc-swatch" data-color="#4ade80" style="background:#4ade80" title="Xanh lá"></button>
+                <button type="button" class="qc-swatch" data-color="#fb923c" style="background:#fb923c" title="Cam"></button>
+                <button type="button" class="qc-swatch" data-color="#f8fafc" style="background:#f8fafc" title="Trắng"></button>
+                <button type="button" class="qc-swatch" data-color="#94a3b8" style="background:#94a3b8" title="Xám dịu"></button>
+              </div>
+            </div>
+
+            <div class="qc-card">
+              <div class="qc-row">
+                <span class="qc-disp-status" id="disp-status">Đang dùng hiển thị mặc định (sáng).</span>
+                <div style="margin-left:auto;display:flex;gap:6px">
+                  <button type="button" class="qc-btn sm" id="disp-reapply">Áp dụng lại</button>
+                  <button type="button" class="qc-btn sm" id="disp-reset">Mặc định</button>
+                </div>
+              </div>
+            </div>
           </div>
-          <div class="qc-card" id="qc-assumptions-card">
-            <div class="qc-sec-title">Ghi chú & Giả định của profile hiện tại</div>
-            <ul class="qc-help-list" id="qc-assumptions-list"></ul>
+
+          <!-- Sub-pane 3: Hướng dẫn -->
+          <div class="qc-subpane" data-subpane="help">
+            <div class="qc-card">
+              <div class="qc-sec-title">Cách sử dụng nhanh</div>
+              <ul class="qc-help-list">
+                <li>Từ danh sách <b>Jobs</b>, mở menu ⋯ và chọn <b>QC job</b> để kiểm tra các box đã lưu. Bấm lại cùng job để xem báo cáo đã chạy trong tab.</li>
+                <li>Bấm <b>Soi 3D</b> để xem frame có lỗi. Từ danh sách Jobs, frame mở trong tab mới. Trong trang annotation, bạn cũng có thể <b>ấn đúp</b> vào thẻ lỗi để soi cuboid.</li>
+                <li><b>Lọc theo frame:</b> chuyển giữa <i>Tất cả frame</i>, <i>Frame hiện tại</i>, hoặc chọn riêng từng frame có lỗi.</li>
+                <li><b>Box lơ lửng</b> cần bật <i>Dùng dữ liệu LiDAR</i>. Bật hoặc chỉnh ngưỡng của phép kiểm tra trong <i>Quản lý Profile → Bật/tắt bộ kiểm tra &amp; Ngưỡng</i>.</li>
+                <li><b>Quản lý Profile:</b> tạo/chỉnh sửa quy tắc trực tiếp bằng biểu mẫu, lưu vào trình duyệt, hoặc <b>Xuất file JSON</b> để dùng chung cho công cụ benchmark Python (<code>--rules file.json</code>).</li>
+                <li><b>Di chuyển cửa sổ:</b> kéo thanh tiêu đề <b>QC Cuboid 3D</b> để đặt ở mọi nơi trên màn hình (nháy đúp để đưa về góc phải).</li>
+                <li><b>Lưu ý an toàn:</b> extension chỉ gọi <code>GET</code> tới API của chính trang CVAT, không tự sửa dữ liệu và không gửi dữ liệu ra ngoài.</li>
+              </ul>
+            </div>
+            <div class="qc-card" id="qc-assumptions-card">
+              <div class="qc-sec-title">Ghi chú &amp; Giả định của profile hiện tại</div>
+              <ul class="qc-help-list" id="qc-assumptions-list"></ul>
+            </div>
           </div>
         </div>
       </div>
@@ -649,7 +686,15 @@
       $$('.qc-tab').forEach((b) => b.classList.toggle('active', b === btn));
       $$('.qc-tab-pane').forEach((p) => p.classList.toggle('active', p.dataset.pane === btn.dataset.tab));
       if (btn.dataset.tab === 'profile') loadDraftIntoEditor(state.activeName);
-      if (btn.dataset.tab === 'help') renderAssumptions();
+      if (btn.dataset.tab === 'settings') renderAssumptions();
+    };
+  });
+
+  $$('.qc-subtab').forEach((btn) => {
+    btn.onclick = () => {
+      $$('.qc-subtab').forEach((b) => b.classList.toggle('active', b === btn));
+      $$('.qc-subpane').forEach((p) => p.classList.toggle('active', p.dataset.subpane === btn.dataset.subtab));
+      if (btn.dataset.subtab === 'help') renderAssumptions();
     };
   });
 
@@ -1585,6 +1630,7 @@
       const prefs = {
         ...DEFAULT_DISPLAY_PREFS,
         ...obj,
+        uiTheme: obj.uiTheme === 'retro8bit' ? 'retro8bit' : 'minimal',
         cvatDarkMode: typeof obj.cvatDarkMode === 'boolean' ? obj.cvatDarkMode : legacyDark,
         toolDarkMode: typeof obj.toolDarkMode === 'boolean' ? obj.toolDarkMode : legacyDark,
       };
@@ -1596,8 +1642,14 @@
   }
 
   function renderDisplayForm() {
+    const is8Bit = displayPrefs.uiTheme === 'retro8bit';
+    $$('.qc-theme-option').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.theme === displayPrefs.uiTheme);
+    });
     $('#disp-cvat-dark-on').checked = !!displayPrefs.cvatDarkMode;
     $('#disp-tool-dark-on').checked = !!displayPrefs.toolDarkMode;
+    $('#disp-tool-dark-on').disabled = is8Bit;
+    $('#disp-tool-dark-row').classList.toggle('qc-muted-row', is8Bit);
     $('#disp-cuboid-on').checked = !!displayPrefs.cuboidDotEnabled;
     $('#disp-cuboid-color').value = displayPrefs.cuboidDotColor;
     $('#disp-cuboid-hex').textContent = String(displayPrefs.cuboidDotColor).toUpperCase();
@@ -1620,6 +1672,7 @@
     if (save) localStorage.setItem(DISPLAY_PREFS_KEY, JSON.stringify(displayPrefs));
     document.documentElement.classList.toggle('qc-cvat-dark', !!displayPrefs.cvatDarkMode);
     root.classList.toggle('qc-tool-dark', !!displayPrefs.toolDarkMode);
+    root.classList.toggle('qc-theme-8bit', displayPrefs.uiTheme === 'retro8bit');
     renderDisplayForm();
 
     const any3d = displayPrefs.cuboidDotEnabled || displayPrefs.lidarDotEnabled;
@@ -1639,8 +1692,8 @@
     } else if (!any3d && anyDark) {
       const parts = [];
       if (displayPrefs.cvatDarkMode) parts.push('CVAT');
-      if (displayPrefs.toolDarkMode) parts.push('bảng QC 3D');
-      statusEl.textContent = `Đã bật nền tối cho ${parts.join(' & ')}.`;
+      if (displayPrefs.toolDarkMode && displayPrefs.uiTheme !== 'retro8bit') parts.push('bảng QC 3D');
+      statusEl.textContent = parts.length ? `Đã bật nền tối cho ${parts.join(' & ')}.` : 'Đang dùng giao diện 8-Bit Retro 3D.';
     } else if (res?.ok && res.scenes > 0) {
       statusEl.textContent = `Đã áp dụng trên ${res.scenes} khung nhìn 3D (${res.cuboidDots} nhóm chấm cuboid, ${res.lidarClouds} đám mây LiDAR).`;
     } else {
@@ -1653,6 +1706,13 @@
     void applyDisplayPrefs({ save: true });
   }
 
+  $$('.qc-theme-option').forEach((btn) => {
+    btn.onclick = () => {
+      const theme = btn.dataset.theme === 'retro8bit' ? 'retro8bit' : 'minimal';
+      updateDisplayPref({ uiTheme: theme });
+      setStatus(`Đã chuyển sang giao diện ${theme === 'retro8bit' ? '8-Bit Retro 3D' : 'Tối giản Hiện đại'}.`, 'ok');
+    };
+  });
   $('#disp-cvat-dark-on').onchange = (e) => updateDisplayPref({ cvatDarkMode: e.target.checked });
   $('#disp-tool-dark-on').onchange = (e) => updateDisplayPref({ toolDarkMode: e.target.checked });
   $('#disp-cuboid-on').onchange = (e) => updateDisplayPref({ cuboidDotEnabled: e.target.checked });

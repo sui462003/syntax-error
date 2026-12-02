@@ -35,19 +35,22 @@
    python -m qccuboid profiles
    ```
 
-### Bước 2: Chạy Benchmark trên cảnh Demo và Job nuScenes thật
+### Bước 2: Bộ dữ liệu cần import & Chạy Benchmark với Profile `default`
+- **Bộ dữ liệu đã lọc sẵn (10 class chuẩn `default`):** Xem hướng dẫn import tại `data/cvat_ready/README_IMPORT_CVAT.md`. Bạn dùng 3 scene sau trên CVAT local:
+  - **`scene-0796`** (`data/cvat_ready/scene-0796/` — 40 frame, 513 cuboid)
+  - **`scene-1077`** (`data/cvat_ready/scene-1077/` — 41 frame, 609 cuboid)
+  - **`scene-0553`** (`data/cvat_ready/scene-0553/` — 41 frame, 1288 cuboid, mật độ dày để stress test)
 1. Chạy thử trên cảnh tổng hợp trước để làm quen với output:
    ```powershell
    python -m qccuboid benchmark --demo
    ```
-2. Chạy kiểm tra sơ bộ 1 job nuScenes sạch (ví dụ `--job <ID>`) để xem có lỗi sẵn trong GT không:
+2. Chạy kiểm tra sơ bộ từng job nuScenes sạch với profile **`default`** để xem có lỗi sẵn trong GT (`gt_preexisting_issues`) không:
    ```powershell
-   python -m qccuboid check --job <ID> --pcd --rules guideline_3d_cuboid_v1
+   python -m qccuboid check --job <ID> --pcd --rules default
    ```
-   *(Nếu dữ liệu nuScenes giữ nguyên 10 class gốc, thử thay `--rules default` để so sánh).*
 3. Chạy Benchmark chính thức với 10 seed ngẫu nhiên:
    ```powershell
-   python -m qccuboid benchmark --job <ID> --pcd --seeds 10
+   python -m qccuboid benchmark --job <ID> --pcd --rules default --seeds 10
    ```
 4. Mở file kết quả `reports/benchmark.json` (và `reports/job*.json` / `.csv`) để đọc chi tiết Precision, Recall, IoU 3D trước/sau, `heading_accuracy` và `gt_preexisting_issues`.
 
@@ -56,9 +59,11 @@
 2. Tham khảo ý nghĩa từng tham số trong `docs/PARAMETERS_GLOSSARY.md`.
 3. Đề xuất chỉnh sửa thông số trong `rules/guideline_3d_cuboid_v1.json` (hoặc tạo bản thử nghiệm rồi kiểm tra hợp lệ bằng `python -m qccuboid profiles --validate rules/<file>.json`), sau đó gửi đề xuất cho **Nguyễn Viết Tiến** và **Nguyễn Minh Đức** cập nhật vào repo chính.
 
-### Bước 4: Cập nhật tiến độ & số liệu lên Google Sheet nhóm
-Sau khi hoàn thành mỗi task (`T1.4`, `T2.3`, `T3.4`, `T3.5`, `T4.1`), cập nhật trạng thái trong sheet **`Checklist_Cong_Viec`** và bổ sung cột `IoU 3D trung bình` / `Heading Accuracy (%)` ở sheet **`Bang_Do_Pilot_Baseline`**:
-- **Link Google Sheet tiến độ:** https://docs.google.com/spreadsheets/d/1Mp_TNziM-KJ4o4cMDUO43f1TWLbSzXGSPhUHkxDJXVw/edit?usp=sharing
+### Bước 4: Điền báo cáo & Cập nhật tiến độ lên Google Sheet nhóm
+1. Điền đầy đủ kết quả Precision/Recall, IoU 3D trước–sau, `heading_accuracy` và đề xuất tinh chỉnh ngưỡng vào file báo cáo: **`docs/report/03_trung_hieu_benchmark_tuning_report.md`**.
+2. Phối hợp với Phạm Lâm Anh và Phạm Thanh Tùng điền bảng chốt số liệu cuối cùng vào **`docs/report/04_final_summary_for_mentor.md`**.
+3. Cập nhật trạng thái các task (`T1.4`, `T2.3`, `T3.4`, `T3.5`, `T4.1`) trong sheet **`Checklist_Cong_Viec`** và bổ sung cột `IoU 3D trung bình` / `Heading Accuracy (%)` ở sheet **`Bang_Do_Pilot_Baseline`**:
+   - **Link Google Sheet tiến độ:** https://docs.google.com/spreadsheets/d/1Mp_TNziM-KJ4o4cMDUO43f1TWLbSzXGSPhUHkxDJXVw/edit?usp=sharing
 
 ---
 
