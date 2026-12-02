@@ -44,8 +44,10 @@ Sau khi có đủ dữ liệu của ít nhất 2–4 job mỗi luồng, tính:
 - **Mức giảm Rework rounds:** So sánh trung bình số vòng trả lại giữa Baseline và Pilot.
 - **Tỷ lệ phát hiện lỗi khó (`heading`, `floating_box`, `size_consistency`):** So sánh giữa kiểm bằng mắt vs dùng Extension.
 
-### Bước 4: Phối hợp với Lâm Trung Hiếu để hoàn thiện báo cáo
-Gửi kết quả đo thời gian & rework rounds cho **Lâm Trung Hiếu** ghép cùng chỉ số **IoU 3D & Heading Accuracy** từ Python benchmark.
+### Bước 4: Phối hợp với Lâm Trung Hiếu & Cập nhật Google Sheet nhóm
+1. Gửi kết quả đo thời gian & rework rounds cho **Lâm Trung Hiếu** ghép cùng chỉ số **IoU 3D & Heading Accuracy** từ Python benchmark.
+2. Điền trực tiếp số liệu Baseline vs Pilot vào sheet **`Bang_Do_Pilot_Baseline`** và cập nhật trạng thái các task (`T1.5`, `T3.2`, `T3.3`) sang **`Hoàn thành`** trong bảng tiến độ chung:
+   - **Link Google Sheet tiến độ:** https://docs.google.com/spreadsheets/d/1Mp_TNziM-KJ4o4cMDUO43f1TWLbSzXGSPhUHkxDJXVw/edit?usp=sharing
 
 ---
 

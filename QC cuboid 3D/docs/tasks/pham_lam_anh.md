@@ -51,6 +51,10 @@ Tạo một bản sao job (hoặc ghi chép kỹ để sửa lại sau khi test)
 3. Xuất file **JSON** từ nút xuất báo cáo của Extension và đối chiếu với danh sách lỗi bạn đã tiêm ở Bước 2.
 4. Gửi lại bảng đối chiếu (lỗi bắt được / lỗi sót / lỗi báo nhầm / lỗi UI) cho **Nguyễn Viết Tiến** và **Nguyễn Minh Đức** để fix nếu có.
 
+### Bước 4: Cập nhật tiến độ lên Google Sheet nhóm
+Sau khi hoàn thành mỗi task (`T1.3`, `T2.1`, `T2.2`, `T3.1`), mở ngay bảng tiến độ chung để đổi trạng thái sang **`Hoàn thành`** (100%) và ghi rõ các Job ID nuScenes đã tạo để Tiến, Đức, Thanh Tùng và Trung Hiếu tiếp nhận ngay:
+- **Link Google Sheet tiến độ:** https://docs.google.com/spreadsheets/d/1Mp_TNziM-KJ4o4cMDUO43f1TWLbSzXGSPhUHkxDJXVw/edit?usp=sharing
+
 ---
 
 ## 4. Hướng dẫn dùng AI Agent cho file này

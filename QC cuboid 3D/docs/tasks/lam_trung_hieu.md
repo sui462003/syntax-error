@@ -56,6 +56,10 @@
 2. Tham khảo ý nghĩa từng tham số trong `docs/PARAMETERS_GLOSSARY.md`.
 3. Đề xuất chỉnh sửa thông số trong `rules/guideline_3d_cuboid_v1.json` (hoặc tạo bản thử nghiệm rồi kiểm tra hợp lệ bằng `python -m qccuboid profiles --validate rules/<file>.json`), sau đó gửi đề xuất cho **Nguyễn Viết Tiến** và **Nguyễn Minh Đức** cập nhật vào repo chính.
 
+### Bước 4: Cập nhật tiến độ & số liệu lên Google Sheet nhóm
+Sau khi hoàn thành mỗi task (`T1.4`, `T2.3`, `T3.4`, `T3.5`, `T4.1`), cập nhật trạng thái trong sheet **`Checklist_Cong_Viec`** và bổ sung cột `IoU 3D trung bình` / `Heading Accuracy (%)` ở sheet **`Bang_Do_Pilot_Baseline`**:
+- **Link Google Sheet tiến độ:** https://docs.google.com/spreadsheets/d/1Mp_TNziM-KJ4o4cMDUO43f1TWLbSzXGSPhUHkxDJXVw/edit?usp=sharing
+
 ---
 
 ## 4. Hướng dẫn dùng AI Agent cho file này
