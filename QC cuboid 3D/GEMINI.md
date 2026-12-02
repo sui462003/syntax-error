@@ -12,4 +12,5 @@
   - `node --check` trên tất cả file `extension/*.js` (`qc_core.js`, `qc_job.js`, `qc_lidar_workers.js`, `qc_lidar_worker.js`, `qc_lidar_host.js`, `cvat_bridge.js`, `content.js`, `jobs_menu.js`)
   - `node extension/test_parity.js` (khớp 100% Python)
   - `node --test extension/test_job.js` (7 test tải dữ liệu & worker pool)
-- **An toàn:** Extension tuyệt đối **CHỈ ĐỌC (`GET`)**, không sửa annotation CVAT, không gửi dữ liệu ra ngoài. Không đọc/in/commit `.env`.
+- **An toàn:** Extension tuyệt đối **CHỈ ĐỌC (`GET`)**, không sửa annotation CVAT, không gửi dữ liệu ra ngoài. Không đọc/in/commit `.env`, không commit `data/`, `reports/`, `.agents/`, `design-system/`.
+- **UI/UX & Tài liệu nhóm:** Phong cách thiết kế chuẩn (8-bit nhám tối giản cho Slide & Extension) nằm tại `docs/DESIGN_SYSTEM_8BIT.md`. Hướng dẫn nhiệm vụ từng thành viên ở `docs/tasks/`, mẫu báo cáo thử nghiệm nuScenes (profile `default`) ở `docs/report/`, quy trình 4 giai đoạn ở `docs/WORKFLOW_TIMELINE.md`.

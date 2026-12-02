@@ -109,14 +109,31 @@ Nguyên tắc cốt lõi: **Python là bản tham chiếu chuẩn + benchmark; J
 │   ├── icons/                        # Biểu tượng extension (16/32/48/128 px)
 │   ├── rules/                        # Bản sao tự đồng bộ từ rules/ (KHÔNG sửa tay ở đây)
 │   ├── test_parity.js                # Test Node so khớp JS 100% Python + floating_box + live canvas + PCD ASCII/binary
-│   └── test_job.js                   # Test Node (`node --test`) cho `qc_job.js` (7 test: chunk/frame fallback, worker pool, preview, lỗi mạng)
+│   ├── test_job.js                   # Test Node (`node --test`) cho `qc_job.js` (7 test: chunk/frame fallback, worker pool, preview, lỗi mạng)
+│   └── test_heading.js               # Test Node riêng cho kiểm hướng track / pose
+├── docs/                             # Tài liệu kỹ thuật, thiết kế, kế hoạch & báo cáo nhóm (ĐƯỢC track trên Git)
+│   ├── ALGORITHMS.md                 # Nguyên lý toán học chi tiết của 10 bộ kiểm tra
+│   ├── PARAMETERS_GLOSSARY.md        # Giải thích toàn bộ tham số trong rules/*.json
+│   ├── PROBLEM_OVERVIEW.md           # Tổng quan bài toán N2-04C
+│   ├── GUIDELINE_TO_PROFILE_ARCHITECTURE.md # Kiến trúc dự kiến sinh profile từ Guideline .docx/.pdf
+│   ├── DESIGN_SYSTEM_8BIT.md         # Nguồn chân lý phong cách 8-bit nhám tối giản cho Slide & thiết kế lại Extension
+│   ├── DEMO_SCRIPT.md                # Kịch bản demo trực tiếp (5–7 phút)
+│   ├── MENTOR_PLAN.md                # Bản kế hoạch trình bày cho Mentor
+│   ├── MENTOR_SPEECH_SCRIPT.md       # Kịch bản lời đọc thuyết trình khớp 10 slide
+│   ├── mentor_presentation.html      # Slide trình chiếu HTML 16:9 phong cách 8-bit nhám (10 slide)
+│   ├── WORKFLOW_TIMELINE.md          # Quy trình 4 giai đoạn (ai làm trước → sau) + link Google Sheet tiến độ
+│   ├── tasks/                        # Hướng dẫn nhiệm vụ chi tiết (AI-Agent-Ready) cho từng thành viên (5 file)
+│   └── report/                       # Mẫu báo cáo thử nghiệm nuScenes (01..04) & README.md để ghép số liệu Mentor
+├── data/                             # Dữ liệu nuScenes cục bộ (ĐÃ .gitignore, KHÔNG commit lên Git)
+│   ├── v1.0-mini.tgz / nuscenes_mini/# Dataset nuScenes v1.0-mini gốc
+│   └── cvat_ready/                   # 4 scene đã lọc cho profile `default` 10 class (scene-0757, 0796, 1077, 0553) + README_IMPORT_CVAT.md
 ├── scripts/
 │   ├── sync_rules.py                 # Chép rules/*.json -> extension/rules/
 │   └── make_fixture.py               # Sinh tests/parity_fixture.json từ kết quả Python
 ├── tests/
 │   ├── test_core.py                  # 13 unit test Python (geometry, loader, pcd, checkers, floating_box, benchmark)
 │   └── parity_fixture.json           # Fixture so khớp Python <-> JS (102 lỗi)
-├── reports/                          # Thư mục xuất báo cáo CLI (`benchmark.json`, `job*.json`, `job*.csv`)
+├── reports/                          # Output JSON/CSV tạm của Python CLI (ĐÃ .gitignore)
 ├── AGENTS.md                         # Tài liệu ngữ cảnh chính này (Codex & universal)
 ├── CLAUDE.md                         # Con trỏ gọn cho Claude Code
 ├── GEMINI.md                         # Con trỏ gọn cho Gemini CLI / Gemini
@@ -178,7 +195,11 @@ Nguyên tắc cốt lõi: **Python là bản tham chiếu chuẩn + benchmark; J
    node --test extension/test_job.js
    ```
    Tất cả phải thoát với mã `0`, `test_parity.js` phải báo khớp 100%, và toàn bộ unit test Python + Node phải pass.
-4. **Không làm vỡ quy ước an toàn:** Không đọc/ghi/in `.env`, không thêm lệnh ghi API CVAT vào extension.
+4. **Không làm vỡ quy ước an toàn:** Không đọc/ghi/in `.env`, không thêm lệnh ghi API CVAT vào extension. Không commit các thư mục nặng đã nằm trong `.gitignore` (`data/`, `reports/`, `.agents/`, `design-system/`).
+5. **Quy ước thiết kế UI/UX & Slide:** Mọi chỉnh sửa giao diện lớn cho Extension (`extension/panel.css`) hoặc Slide trình chiếu HTML mới đều tuân thủ phong cách **8-bit nhám tối giản** tại `docs/DESIGN_SYSTEM_8BIT.md` (ít tông màu, không neon, dùng `IBM Plex Mono` cho tiếng Việt và `Silkscreen` cho nhãn HUD).
+6. **Tổ chức đội ngũ (5 thành viên) & Profile thử nghiệm nuScenes:**
+   - **Core Dev (Logic & UI/UX):** Nguyễn Viết Tiến, Nguyễn Minh Đức (`docs/tasks/nguyen_viet_tien.md`, `nguyen_minh_duc.md`).
+   - **QA & Evaluation trên `nuScenes` (dùng profile `default` 10 class với 4 scene trong `data/cvat_ready/`):** Phạm Lâm Anh (tiêm lỗi & UX → `docs/report/01_*`), Phạm Thanh Tùng (Baseline vs Pilot → `docs/report/02_*`), Lâm Trung Hiếu (Benchmark & tuning → `docs/report/03_*`). Tổng hợp cuối ở `docs/report/04_final_summary_for_mentor.md`, tiến độ theo dõi theo `docs/WORKFLOW_TIMELINE.md`.
 
 ---
 
