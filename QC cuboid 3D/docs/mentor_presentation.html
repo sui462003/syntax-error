@@ -1,0 +1,902 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>QC Cuboid 3D (N2-04C) — Báo cáo Kế hoạch với Mentor</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg: #0F172A;
+      --surface: #1B2336;
+      --surface-muted: #272F42;
+      --fg: #F8FAFC;
+      --fg-muted: #94A3B8;
+      --border: #334155;
+      --border-strong: #475569;
+      --accent: #22C55E;
+      --info: #38BDF8;
+      --warn: #F59E0B;
+      --danger: #EF4444;
+      --font-sans: 'IBM Plex Sans', system-ui, -apple-system, sans-serif;
+      --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      background: #070B14;
+      color: var(--fg);
+      font-family: var(--font-sans);
+      overflow: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .slide-deck {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      background: var(--bg);
+      overflow: hidden;
+    }
+
+    @media (min-width: 769px) {
+      .slide-deck {
+        max-width: calc(100vh * 16 / 9);
+        max-height: calc(100vw * 9 / 16);
+        margin: auto;
+        position: absolute;
+        inset: 0;
+        border: 1px solid #1E293B;
+      }
+    }
+
+    .slide {
+      position: absolute;
+      inset: 0;
+      padding: 44px 56px 68px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      opacity: 0;
+      visibility: hidden;
+      transition: opacity 0.22s ease;
+      background: var(--bg);
+    }
+
+    .slide.active { opacity: 1; visibility: visible; }
+
+    /* Top Bar */
+    .slide-top {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .section-code {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--accent);
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+
+    .slide-title {
+      font-size: clamp(22px, 2.5vw, 30px);
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: var(--fg);
+      margin-top: 4px;
+    }
+
+    .meta-badge {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--fg-muted);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 4px 10px;
+      border-radius: 4px;
+      white-space: nowrap;
+    }
+
+    .slide-body {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 20px;
+      overflow: hidden;
+      padding: 18px 0 8px;
+    }
+
+    /* Typography helpers */
+    .mono { font-family: var(--font-mono); }
+    .muted { color: var(--fg-muted); }
+    .small { font-size: 13.5px; line-height: 1.5; }
+
+    code {
+      font-family: var(--font-mono);
+      font-size: 0.88em;
+      background: var(--surface-muted);
+      color: #E2E8F0;
+      padding: 1px 5px;
+      border-radius: 3px;
+      border: 1px solid var(--border);
+    }
+
+    /* Cover Slide */
+    .cover-grid {
+      display: grid;
+      grid-template-columns: 1.35fr 0.9fr;
+      gap: 40px;
+      align-items: center;
+      height: 100%;
+    }
+
+    .cover-h1 {
+      font-size: clamp(34px, 4.4vw, 52px);
+      font-weight: 700;
+      letter-spacing: -0.03em;
+      line-height: 1.1;
+      color: var(--fg);
+      margin: 12px 0 16px;
+    }
+
+    .cover-sub {
+      font-size: 17px;
+      line-height: 1.55;
+      color: var(--fg-muted);
+      max-width: 560px;
+    }
+
+    .spec-panel {
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+      border-radius: 6px;
+      overflow: hidden;
+    }
+
+    .spec-head {
+      background: var(--surface-muted);
+      padding: 10px 16px;
+      border-bottom: 1px solid var(--border);
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--fg-muted);
+      display: flex;
+      justify-content: space-between;
+    }
+
+    .spec-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 13px 16px;
+      border-bottom: 1px solid var(--border);
+      font-size: 14px;
+    }
+
+    .spec-row:last-child { border-bottom: none; }
+    .spec-val {
+      font-family: var(--font-mono);
+      font-weight: 700;
+      font-size: 15px;
+      color: var(--accent);
+    }
+
+    /* Two Column Split */
+    .split-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 24px;
+      align-items: stretch;
+    }
+
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 20px 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .panel-title {
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--fg);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 2px;
+      display: inline-block;
+      flex-shrink: 0;
+    }
+
+    .list-clean {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .list-clean li {
+      font-size: 14px;
+      line-height: 1.5;
+      color: #CBD5E1;
+      padding-left: 14px;
+      border-left: 2px solid var(--border-strong);
+    }
+
+    .list-clean li strong { color: var(--fg); }
+
+    /* Engineering Table */
+    table.spec-table {
+      width: 100%;
+      border-collapse: collapse;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      overflow: hidden;
+      font-size: 13.5px;
+    }
+
+    table.spec-table th {
+      text-align: left;
+      background: var(--surface-muted);
+      color: var(--fg-muted);
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--border-strong);
+    }
+
+    table.spec-table td {
+      padding: 9px 14px;
+      border-bottom: 1px solid var(--border);
+      color: #CBD5E1;
+      vertical-align: top;
+    }
+
+    table.spec-table tr:last-child td { border-bottom: none; }
+
+    .group-pill {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      padding: 2px 7px;
+      border-radius: 3px;
+      font-weight: 600;
+      display: inline-block;
+    }
+
+    .g-core { background: rgba(239, 68, 68, 0.14); color: #FCA5A5; border: 1px solid rgba(239, 68, 68, 0.35); }
+    .g-lidar { background: rgba(56, 189, 248, 0.14); color: #7DD3FC; border: 1px solid rgba(56, 189, 248, 0.35); }
+    .g-guide { background: rgba(34, 197, 94, 0.14); color: #86EFAC; border: 1px solid rgba(34, 197, 94, 0.35); }
+
+    /* Architecture Flow */
+    .flow-row {
+      display: grid;
+      grid-template-columns: 1fr 32px 1fr 32px 1fr;
+      align-items: stretch;
+      gap: 8px;
+    }
+
+    .flow-arrow {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--fg-muted);
+      font-family: var(--font-mono);
+      font-size: 18px;
+    }
+
+    .gate-bar {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+      background: var(--surface-muted);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 12px 16px;
+    }
+
+    .gate-item {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .gate-num {
+      font-family: var(--font-mono);
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--accent);
+    }
+
+    /* Timeline */
+    .timeline-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 18px;
+    }
+
+    .phase-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 18px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .phase-status {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 3px;
+      width: fit-content;
+    }
+
+    .st-done { background: rgba(34, 197, 94, 0.15); color: #4ADE80; border: 1px solid rgba(34, 197, 94, 0.4); }
+    .st-now { background: rgba(56, 189, 248, 0.15); color: #38BDF8; border: 1px solid rgba(56, 189, 248, 0.4); }
+    .st-next { background: rgba(245, 158, 11, 0.15); color: #FBBF24; border: 1px solid rgba(245, 158, 11, 0.4); }
+
+    /* Numbered Columns (Future) */
+    .num-col {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 20px;
+    }
+
+    .big-idx {
+      font-family: var(--font-mono);
+      font-size: 28px;
+      font-weight: 700;
+      color: var(--border-strong);
+      line-height: 1;
+    }
+
+    /* Chart */
+    .chart-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 16px;
+      height: 250px;
+    }
+
+    /* Navigation */
+    .progress-bar {
+      position: fixed;
+      top: 0; left: 0;
+      height: 2px;
+      background: var(--accent);
+      transition: width 0.25s ease;
+      z-index: 1000;
+    }
+
+    .nav-controls {
+      position: fixed;
+      bottom: 14px;
+      right: 24px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+      padding: 4px 10px;
+      border-radius: 6px;
+      z-index: 1000;
+    }
+
+    .nav-btn {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--fg);
+      width: 28px;
+      height: 28px;
+      border-radius: 4px;
+      cursor: pointer;
+      font-family: var(--font-mono);
+      font-size: 14px;
+      display: grid;
+      place-items: center;
+      transition: background 0.15s;
+    }
+
+    .nav-btn:hover { background: var(--surface-muted); }
+
+    .slide-counter {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--fg-muted);
+      min-width: 44px;
+      text-align: center;
+    }
+
+    @media (max-width: 768px) {
+      .slide { padding: 20px 18px 60px; }
+      .cover-grid, .split-2, .flow-row, .gate-bar, .timeline-3, .num-col {
+        grid-template-columns: 1fr;
+      }
+      .flow-arrow { display: none; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .slide, .progress-bar { transition: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="progress-bar" id="progressBar"></div>
+
+  <div class="slide-deck">
+    <!-- Slide 1: Cover -->
+    <section class="slide active">
+      <div class="slide-top">
+        <span class="section-code">N2-04C · QUALITY CONTROL CHECK</span>
+        <span class="meta-badge">CVAT 2.81.0 + cvat.edufun.ai</span>
+      </div>
+      <div class="slide-body">
+        <div class="cover-grid">
+          <div>
+            <span class="mono small" style="color: var(--accent);">3D LiDAR CUBOID ANNOTATION QA</span>
+            <h1 class="cover-h1">QC Cuboid 3D cho CVAT</h1>
+            <p class="cover-sub">
+              Hệ thống kiểm tra chất lượng gán nhãn cuboid 3D tự động theo chuẩn <strong>3D Cuboid Annotation Guideline V1</strong>, kết hợp Python CLI benchmark và Chrome Extension chạy trực tiếp trên trình duyệt.
+            </p>
+          </div>
+          <div class="spec-panel">
+            <div class="spec-head">
+              <span>SYSTEM_SPEC</span>
+              <span>v0.2.8</span>
+            </div>
+            <div class="spec-row">
+              <span>Bộ kiểm tra tự động</span>
+              <span class="spec-val">10 checkers</span>
+            </div>
+            <div class="spec-row">
+              <span>Độ khớp Python ↔ JS</span>
+              <span class="spec-val">102 / 102</span>
+            </div>
+            <div class="spec-row">
+              <span>Xử lý LiDAR trên Chrome</span>
+              <span class="spec-val">4 Web Workers</span>
+            </div>
+            <div class="spec-row">
+              <span>Quyền truy cập CVAT online</span>
+              <span class="spec-val" style="color: var(--warn);">GET (Read-only)</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Slide 2: Why This Topic -->
+    <section class="slide">
+      <div class="slide-top">
+        <div>
+          <div class="section-code">01 · BỐI CẢNH &amp; BÀI TOÁN</div>
+          <h2 class="slide-title">Tại sao cần tự động hóa QC Cuboid 3D?</h2>
+        </div>
+        <span class="meta-badge">nuScenes: LiDAR 32 tia · 0.5 s/frame</span>
+      </div>
+      <div class="slide-body">
+        <div class="split-2">
+          <div class="panel">
+            <div class="panel-title">
+              <span class="dot" style="background: var(--danger);"></span>
+              Lỗi hình học 3D mắt thường dễ bỏ sót
+            </div>
+            <ul class="list-clean">
+              <li><strong>Box lơ lửng (<code>floating_box</code>):</strong> Nhìn từ góc Bird's-Eye View khớp xe nhưng xoay ngang lại hở khỏi mặt đường vài chục cm.</li>
+              <li><strong>Ngược hướng 180° (<code>heading</code>):</strong> Mũi tên đỏ chỉ ngược đuôi xe. IoU 3D vẫn cao nhưng sai hoàn toàn hướng di chuyển.</li>
+              <li><strong>Hộp rỗng ở khoảng xa (<code>few_points</code>):</strong> Track bị nội suy trôi hoặc đặt lệch khỏi cụm điểm LiDAR.</li>
+            </ul>
+          </div>
+          <div class="panel">
+            <div class="panel-title">
+              <span class="dot" style="background: var(--warn);"></span>
+              Áp lực quy chuẩn &amp; giới hạn hạ tầng
+            </div>
+            <ul class="list-clean">
+              <li><strong>Guideline V1 nhiều ràng buộc:</strong> 8 class, 3 ngưỡng tầm xa, sai số ±5% / ±10%, khóa kích thước track ±5%, luật <code>occluded</code> &amp; <code>track_id</code>.</li>
+              <li><strong>Chi phí Rework cao:</strong> Review thủ công từng frame dễ sót, trả đi trả lại nhiều vòng giữa QC và Annotator.</li>
+              <li><strong>CVAT online (<code>cvat.edufun.ai</code>):</strong> Không cho export/import file để chạy script ngoài → buộc phải chạy ngay trên trình duyệt ở chế độ chỉ đọc.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Slide 3: 10 Checkers Spec Table -->
+    <section class="slide">
+      <div class="slide-top">
+        <div>
+          <div class="section-code">02 · PHẠM VI KỸ THUẬT</div>
+          <h2 class="slide-title">10 Bộ kiểm tra đồng bộ Python &amp; Extension</h2>
+        </div>
+        <span class="meta-badge">rules/guideline_3d_cuboid_v1.json</span>
+      </div>
+      <div class="slide-body">
+        <table class="spec-table">
+          <thead>
+            <tr>
+              <th style="width: 18%;">Mã lỗi</th>
+              <th style="width: 17%;">Nhóm</th>
+              <th>Cơ chế kiểm tra chính</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="mono">few_points</td>
+              <td><span class="group-pill g-core">Lõi N2-04C</span></td>
+              <td>Đếm điểm LiDAR trong hộp xoay 3D; ngưỡng giảm theo bình phương khoảng cách (có <code>skip_occluded</code>).</td>
+            </tr>
+            <tr>
+              <td class="mono">bad_size</td>
+              <td><span class="group-pill g-core">Lõi N2-04C</span></td>
+              <td>So L×W×H với bảng 4.3 ± dung sai (Vehicle ±5%, VRU/Static ±10%); hỗ trợ <code>axis_free</code> cho Barrier.</td>
+            </tr>
+            <tr>
+              <td class="mono">overlap</td>
+              <td><span class="group-pill g-core">Lõi N2-04C</span></td>
+              <td>Tính IoU 3D xoay chính xác (Sutherland–Hodgman trên BEV × giao trục Z), vượt ngưỡng là báo lỗi.</td>
+            </tr>
+            <tr>
+              <td class="mono">heading</td>
+              <td><span class="group-pill g-core">Lõi N2-04C</span></td>
+              <td>Bù ego-motion (median) để bắt ngược chiều vận tốc 180°, đảo hướng hoặc nhảy yaw bất thường.</td>
+            </tr>
+            <tr>
+              <td class="mono">floating_box</td>
+              <td><span class="group-pill g-lidar">Hình học 3D</span></td>
+              <td>Chia lưới mặt đất 0.5 m + RANSAC khớp mặt đường; báo khi cả 4 góc đáy hở &gt; <code>0.35 m</code> (hỗ trợ box chưa lưu).</td>
+            </tr>
+            <tr>
+              <td class="mono">taxonomy · out_of_range</td>
+              <td><span class="group-pill g-guide">Guideline V1</span></td>
+              <td>Kiểm tra đúng 8 class chuẩn và giới hạn tầm xa (Vehicle ≤ 50 m, VRU ≤ 40 m, Static ≤ 30 m).</td>
+            </tr>
+            <tr>
+              <td class="mono">size_consistency · trajectory · attributes</td>
+              <td><span class="group-pill g-guide">Guideline V1</span></td>
+              <td>Khóa kích thước track ±5% so với trung vị; giới hạn vận tốc; cấm <code>occluded+outside</code>, occluded &gt; 6 frame, tái sử dụng ID.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Slide 4: Architecture -->
+    <section class="slide">
+      <div class="slide-top">
+        <div>
+          <div class="section-code">03 · KIẾN TRÚC HỆ THỐNG</div>
+          <h2 class="slide-title">Single Source of Truth &amp; An toàn dữ liệu</h2>
+        </div>
+        <span class="meta-badge">100% Parity Python ↔ JS</span>
+      </div>
+      <div class="slide-body">
+        <div class="flow-row">
+          <div class="panel">
+            <div class="panel-title">1. Profile Luật JSON</div>
+            <p class="small muted"><code>rules/*.json</code> là nguồn chân lý duy nhất. Có giao diện tạo/sửa/nhập/xuất ngay trên Extension và đồng bộ bằng <code>sync_rules.py</code>.</p>
+          </div>
+          <div class="flow-arrow">→</div>
+          <div class="panel">
+            <div class="panel-title">2. Engine Đồng bộ 1-1</div>
+            <p class="small muted"><strong>Python (<code>qccuboid/</code>):</strong> CLI kiểm tra &amp; chạy benchmark.<br/><strong>JS (<code>qc_core.js</code>):</strong> Port 1-1 chạy trực tiếp trên Chrome.</p>
+          </div>
+          <div class="flow-arrow">→</div>
+          <div class="panel">
+            <div class="panel-title">3. Cầu nối CVAT An toàn</div>
+            <p class="small muted">Chỉ gọi <code>GET</code> (<code>same-origin</code>). <code>cvat_bridge.js</code> (MAIN world) giúp <strong>Soi 3D</strong> và đọc box chưa lưu không reload trang.</p>
+          </div>
+        </div>
+
+        <div class="gate-bar">
+          <div class="gate-item">
+            <span class="gate-num">13 / 13</span>
+            <span class="small muted">Python <code>unittest</code> pass</span>
+          </div>
+          <div class="gate-item">
+            <span class="gate-num">102 / 102</span>
+            <span class="small muted">Parity Python ↔ JS khớp 100%</span>
+          </div>
+          <div class="gate-item">
+            <span class="gate-num">7 / 7</span>
+            <span class="small muted">Node <code>test_job.js</code> pass</span>
+          </div>
+          <div class="gate-item">
+            <span class="gate-num">8 / 8</span>
+            <span class="small muted"><code>node --check</code> sạch lỗi cú pháp</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Slide 5: Team Structure -->
+    <section class="slide">
+      <div class="slide-top">
+        <div>
+          <div class="section-code">04 · TỔ CHỨC ĐỘI NGŨ (5 THÀNH VIÊN)</div>
+          <h2 class="slide-title">Tách biệt đội Phát triển (Dev) &amp; đội Kiểm chứng (QA/Eval)</h2>
+        </div>
+        <span class="meta-badge">Dataset kiểm thử: nuScenes</span>
+      </div>
+      <div class="slide-body">
+        <div class="split-2">
+          <div class="panel">
+            <div class="panel-title">
+              <span class="dot" style="background: var(--info);"></span>
+              Đội Phát triển — Core Logic &amp; UI/UX (2 thành viên)
+            </div>
+            <ul class="list-clean">
+              <li><strong>Nguyễn Viết Tiến:</strong> Xử lý logic 10 bộ kiểm tra (<code>qccuboid/</code>, <code>qc_core.js</code>), đồng bộ Python ↔ JS, tối ưu LiDAR/bridge và cải thiện UI/UX Extension.</li>
+              <li><strong>Nguyễn Minh Đức:</strong> Xử lý logic 10 bộ kiểm tra (<code>qccuboid/</code>, <code>qc_core.js</code>), đồng bộ Python ↔ JS, tối ưu LiDAR/bridge và cải thiện UI/UX Extension.</li>
+            </ul>
+          </div>
+          <div class="panel">
+            <div class="panel-title">
+              <span class="dot" style="background: var(--accent);"></span>
+              Đội Thử nghiệm &amp; Đo chỉ số trên nuScenes (3 thành viên)
+            </div>
+            <ul class="list-clean">
+              <li><strong>Phạm Lâm Anh (Data &amp; Edge-case QA):</strong> Chuẩn bị scene nuScenes trên CVAT, tiêm lỗi thủ công có chủ đích cho cả 10 bộ kiểm tra &amp; test UX Extension.</li>
+              <li><strong>Phạm Thanh Tùng (Pilot &amp; Rework):</strong> Thực nghiệm A/B <strong>Baseline vs Pilot</strong> đo thời gian QC, số lỗi sót và <strong>số vòng trả lại (rework rounds)</strong>.</li>
+              <li><strong>Lâm Trung Hiếu (Benchmark &amp; Tuning):</strong> Chạy <code>qccuboid benchmark</code> đo Precision/Recall, IoU 3D, Heading Accuracy &amp; đề xuất tinh chỉnh ngưỡng.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Slide 6: Runtime & UX -->
+    <section class="slide">
+      <div class="slide-top">
+        <div>
+          <div class="section-code">05 · VẬN HÀNH THỰC TẾ</div>
+          <h2 class="slide-title">Tối ưu hiệu năng LiDAR &amp; thao tác tại chỗ trên CVAT</h2>
+        </div>
+        <span class="meta-badge">Extension v0.2.8</span>
+      </div>
+      <div class="slide-body">
+        <div class="split-2">
+          <div class="panel">
+            <div class="panel-title">01 · Luồng xử lý LiDAR đa luồng</div>
+            <ul class="list-clean">
+              <li>Tải chunk zip từ CVAT, hỗ trợ retry <code>HTTP 202</code> và tự fallback tải từng frame nếu frame không liền nhau.</li>
+              <li>Chuyển <code>Float32Array</code> qua <code>MessagePort</code> tới <strong>4 Web Worker</strong>, trả tiến độ live từng frame mà không đơ UI.</li>
+              <li>Tự động fallback về main thread nếu worker lỗi hoặc timeout (60 s/frame).</li>
+            </ul>
+          </div>
+          <div class="panel">
+            <div class="panel-title">02 · Trải nghiệm QC &amp; Annotator</div>
+            <ul class="list-clean">
+              <li>Chèn nút <strong>QC job</strong> ngay trong menu <code>⋯</code> ở trang danh sách <code>/jobs</code>.</li>
+              <li><strong>Ấn đúp / Soi 3D:</strong> nhảy đúng frame, kích hoạt cuboid, nháy đỏ ở sidebar Objects <strong>không reload trang</strong>.</li>
+              <li>Kiểm tra <code>floating_box</code> trực tiếp trên vị trí box <strong>chưa bấm Save</strong>; lọc lỗi, bỏ qua ngoại lệ, xuất JSON/CSV.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Slide 7: Roadmap -->
+    <section class="slide">
+      <div class="slide-top">
+        <div>
+          <div class="section-code">06 · KẾ HOẠCH TRIỂN KHAI</div>
+          <h2 class="slide-title">Lộ trình 3 giai đoạn từ Core đến Pilot thực tế</h2>
+        </div>
+        <span class="meta-badge">Ưu tiên CVAT local → Pilot</span>
+      </div>
+      <div class="slide-body">
+        <div class="timeline-3">
+          <div class="phase-box">
+            <span class="phase-status st-done">GIAI ĐOẠN 1 · ĐÃ XONG</span>
+            <h3 style="font-size: 17px;">Nền tảng &amp; 10 Bộ kiểm tra</h3>
+            <ul class="list-clean">
+              <li>Hoàn thiện engine Python + Extension v0.2.8.</li>
+              <li>Đóng gói profile <code>guideline_3d_cuboid_v1</code>.</li>
+              <li>Pass toàn bộ 13 unit test, 102 parity test, 7 job test.</li>
+            </ul>
+          </div>
+          <div class="phase-box">
+            <span class="phase-status st-now">GIAI ĐOẠN 2 · HIỆN TẠI</span>
+            <h3 style="font-size: 17px;">Xác minh &amp; Tiêm lỗi nuScenes</h3>
+            <ul class="list-clean">
+              <li>Kiểm chứng <code>cvat_bridge</code> &amp; menu <code>/jobs</code> trên CVAT thật.</li>
+              <li>Tiêm lỗi thủ công 10/10 loại lỗi trên scene nuScenes.</li>
+              <li>Kiểm tra dấu <code>yaw</code> / <code>front_axis</code> &amp; tinh chỉnh ngưỡng.</li>
+            </ul>
+          </div>
+          <div class="phase-box">
+            <span class="phase-status st-next">GIAI ĐOẠN 3 · KẾ TIẾP</span>
+            <h3 style="font-size: 17px;">Benchmark &amp; Đo Pilot</h3>
+            <ul class="list-clean">
+              <li>Chạy benchmark trên job thật đã review kỹ (≥ 50 cuboid).</li>
+              <li>Đo A/B <strong>Baseline → Pilot</strong>: Rework rounds &amp; thời gian QC.</li>
+              <li>Chốt báo cáo IoU 3D &amp; Heading Accuracy chuẩn N2-04C.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Slide 8: Measurement & Chart -->
+    <section class="slide">
+      <div class="slide-top">
+        <div>
+          <div class="section-code">07 · ĐO LƯỜNG ĐẦU RA N2-04C</div>
+          <h2 class="slide-title">Khung đánh giá chất lượng &amp; độ phủ kiểm thử hiện tại</h2>
+        </div>
+        <span class="meta-badge">Baseline → Pilot</span>
+      </div>
+      <div class="slide-body">
+        <div class="split-2" style="align-items: center;">
+          <div class="chart-box">
+            <canvas id="coverageChart"></canvas>
+          </div>
+          <div class="panel">
+            <div class="panel-title">Bộ chỉ số chứng minh đầu ra cho Mentor</div>
+            <ul class="list-clean">
+              <li><strong>Rework Rounds (Thanh Tùng):</strong> So sánh số vòng trả bài trung bình và thời gian QC giữa luồng thủ công (Baseline) và luồng có Extension (Pilot).</li>
+              <li><strong>IoU 3D &amp; Heading Accuracy (Trung Hiếu):</strong> Chạy <code>qccuboid benchmark</code> đo IoU 3D trước/sau khi sửa và tách riêng độ chính xác hướng (tránh điểm mù 180° của IoU).</li>
+              <li><strong>Detection Rate (Lâm Anh):</strong> Tỷ lệ bắt trúng lỗi trên bộ test tiêm lỗi thủ công nuScenes (False Positive / False Negative).</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Slide 9: Future Plans -->
+    <section class="slide">
+      <div class="slide-top">
+        <div>
+          <div class="section-code">08 · DỰ ĐỊNH TƯƠNG LAI</div>
+          <h2 class="slide-title">Hướng mở rộng sau khi hoàn thành bài toán N2-04C</h2>
+        </div>
+        <span class="meta-badge">Next Iterations</span>
+      </div>
+      <div class="slide-body">
+        <div class="num-col">
+          <div class="panel">
+            <span class="big-idx">01</span>
+            <h3 style="font-size: 16px;">Auto-Profile từ Guideline</h3>
+            <p class="small muted">Cho phép upload tài liệu <code>.docx</code> / <code>.pdf</code> mới → tự động trích xuất class, bảng kích thước, sai số và luật track → xuất file JSON nạp thẳng vào Extension &amp; Python CLI.</p>
+          </div>
+          <div class="panel">
+            <span class="big-idx">02</span>
+            <h3 style="font-size: 16px;">Hình học 3D nâng cao</h3>
+            <p class="small muted">Bổ sung phát hiện <strong>box bị chìm xuống mặt đường</strong> (sinking box) và <strong>box bao dư quá rộng</strong> so với cụm điểm LiDAR thực tế bên trong.</p>
+          </div>
+          <div class="panel">
+            <span class="big-idx">03</span>
+            <h3 style="font-size: 16px;">Ghi Issue CVAT Local</h3>
+            <p class="small muted">Tùy chọn cho bản Python CLI nội bộ tự động đẩy issue về CVAT local (vẫn giữ nguyên nguyên tắc chỉ đọc <code>GET</code> tuyệt đối cho Extension / <code>cvat.edufun.ai</code>).</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Slide 10: Closing -->
+    <section class="slide">
+      <div class="slide-top">
+        <span class="section-code">09 · CHUYỂN TIẾP</span>
+        <span class="meta-badge">Q&amp;A + Live Demo</span>
+      </div>
+      <div class="slide-body" style="align-items: flex-start; gap: 18px;">
+        <h2 style="font-size: clamp(30px, 4vw, 46px); font-weight: 700; letter-spacing: -0.02em;">
+          Sẵn sàng Demo trực tiếp &amp; nhận góp ý từ Mentor
+        </h2>
+        <p class="cover-sub">
+          Tiếp theo, team sẽ trình bày phần <strong>Demo trực tiếp trên CVAT</strong>: chạy 10 bộ kiểm tra với 4 Web Worker LiDAR, Soi 3D không reload trang và bắt lỗi <code>floating_box</code> ngay trên box chưa lưu.
+        </p>
+        <div style="display: flex; flex-wrap: wrap; gap: 10px; margin-top: 8px;">
+          <code>docs/DEMO_SCRIPT.md</code>
+          <code>docs/MENTOR_PLAN.md</code>
+          <code>docs/tasks/*.md</code>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <div class="nav-controls">
+    <button class="nav-btn" onclick="prevSlide()" aria-label="Slide trước">&lt;</button>
+    <span class="slide-counter"><span id="current">1</span> / <span id="total">10</span></span>
+    <button class="nav-btn" onclick="nextSlide()" aria-label="Slide sau">&gt;</button>
+  </div>
+
+  <script>
+    let current = 1;
+    const slides = document.querySelectorAll('.slide');
+    const total = slides.length;
+    document.getElementById('total').textContent = total;
+
+    function showSlide(n) {
+      if (n < 1) n = 1;
+      if (n > total) n = total;
+      current = n;
+      slides.forEach((s, i) => s.classList.toggle('active', i === n - 1));
+      document.getElementById('current').textContent = n;
+      document.getElementById('progressBar').style.width = (n / total * 100) + '%';
+    }
+
+    function nextSlide() { showSlide(current + 1); }
+    function prevSlide() { showSlide(current - 1); }
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowRight' || e.key === ' ') { e.preventDefault(); nextSlide(); }
+      if (e.key === 'ArrowLeft') { e.preventDefault(); prevSlide(); }
+    });
+
+    document.addEventListener('click', (e) => {
+      if (!e.target.closest('.nav-controls')) nextSlide();
+    });
+
+    showSlide(1);
+
+    if (typeof Chart !== 'undefined') {
+      new Chart(document.getElementById('coverageChart'), {
+        type: 'bar',
+        data: {
+          labels: ['Lõi N2-04C', 'LiDAR 3D', 'Guideline V1', 'Python Tests', 'Job Tests'],
+          datasets: [{
+            label: 'Số lượng hạng mục',
+            data: [4, 1, 5, 13, 7],
+            backgroundColor: ['#EF4444', '#38BDF8', '#22C55E', '#94A3B8', '#F59E0B'],
+            borderRadius: 3,
+            barThickness: 28
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false },
+            title: {
+              display: true,
+              text: 'Độ phủ bộ kiểm tra & kiểm thử tự động hiện tại',
+              color: '#F8FAFC',
+              font: { family: 'IBM Plex Sans', size: 13, weight: '600' },
+              align: 'start'
+            }
+          },
+          scales: {
+            x: {
+              grid: { display: false },
+              ticks: { color: '#94A3B8', font: { family: 'JetBrains Mono', size: 11 } }
+            },
+            y: {
+              beginAtZero: true,
+              grid: { color: '#334155' },
+              ticks: { color: '#94A3B8', font: { family: 'JetBrains Mono', size: 11 }, stepSize: 2 }
+            }
+          }
+        }
+      });
+    }
+  </script>
+</body>
+</html>
