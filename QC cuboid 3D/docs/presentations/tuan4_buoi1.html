@@ -1,0 +1,800 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TUẦN 4 · BUỔI 1 — QC CUBOID 3D (N2-04C)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      /* Matte 8-Bit Retro Palette (from docs/DESIGN_SYSTEM_8BIT.md) */
+      --bg-deep: #101216;
+      --bg: #17191E;
+      --panel: #21242C;
+      --panel-2: #2A2E38;
+      --ink: #EAE6D8;
+      --ink-dim: #A09D91;
+      --border: #484D5B;
+      --border-light: #6C7284;
+      --shadow: #0B0C0F;
+
+      --amber: #D9A05B;
+      --sage: #6EA87A;
+      --brick: #C46555;
+
+      --font-pixel: 'Silkscreen', monospace;
+      --font-body: 'IBM Plex Mono', ui-monospace, monospace;
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; border-radius: 0 !important; }
+
+    body {
+      background: var(--bg-deep);
+      color: var(--ink);
+      font-family: var(--font-body);
+      overflow: hidden;
+      image-rendering: pixelated;
+    }
+
+    .slide-deck {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      background: var(--bg);
+      overflow: hidden;
+    }
+
+    .slide-deck::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background: repeating-linear-gradient(
+        0deg,
+        rgba(0, 0, 0, 0.085) 0px,
+        rgba(0, 0, 0, 0.085) 1px,
+        transparent 1px,
+        transparent 3px
+      );
+      z-index: 80;
+    }
+
+    @media (min-width: 769px) {
+      .slide-deck {
+        max-width: calc(100vh * 16 / 9);
+        max-height: calc(100vw * 9 / 16);
+        margin: auto;
+        position: absolute;
+        inset: 0;
+        border: 3px solid var(--border);
+        box-shadow: 0 0 0 3px var(--shadow), 10px 10px 0 var(--shadow);
+      }
+    }
+
+    /* Top HUD */
+    .hud-bar {
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 42px;
+      background: var(--bg-deep);
+      border-bottom: 2px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 28px;
+      z-index: 60;
+      font-family: var(--font-pixel);
+      font-size: 12px;
+      letter-spacing: 0.04em;
+      color: var(--ink-dim);
+    }
+
+    .hud-left, .hud-right { display: flex; align-items: center; gap: 14px; }
+    .hud-tag { color: var(--amber); }
+
+    .pixel-progress { display: flex; gap: 4px; }
+    .px-pip {
+      width: 13px; height: 9px;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+    }
+    .px-pip.filled { background: var(--sage); border-color: var(--ink); }
+    .px-pip.active { background: var(--amber); border-color: var(--ink); }
+
+    /* Slides */
+    .slide {
+      position: absolute;
+      inset: 42px 0 46px 0;
+      padding: 20px 34px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      opacity: 0;
+      visibility: hidden;
+      transition: opacity 0.12s steps(3);
+      background: var(--bg);
+      overflow: hidden;
+    }
+    .slide.active { opacity: 1; visibility: visible; }
+
+    /* Pixel Boxes & Interactive 8-bit Hover */
+    .px-box {
+      background: var(--panel);
+      border: 2px solid var(--border);
+      box-shadow: 4px 4px 0 var(--shadow);
+      padding: 15px 18px;
+      font-size: 15px;
+      transition: transform 0.14s steps(3), border-color 0.14s ease, background-color 0.14s ease, box-shadow 0.14s steps(3);
+      will-change: transform;
+    }
+
+    .px-box:hover {
+      transform: translate(-2px, -2px) scale(1.014);
+      background: var(--panel-2);
+      border-color: var(--amber);
+      box-shadow: 7px 7px 0 var(--shadow);
+      z-index: 5;
+    }
+    .px-box.ok { border-color: var(--sage); }
+    .px-box.ok:hover { border-color: var(--sage); }
+    .px-box.danger { border-color: var(--brick); }
+    .px-box.danger:hover { border-color: var(--brick); }
+    .px-box.highlight {
+      border-color: var(--amber);
+      animation: borderPulseAmber 2.8s steps(4) infinite;
+    }
+
+    .px-box h3 { font-size: clamp(17px, 1.7vw, 20px); line-height: 1.3; }
+
+    .px-label {
+      font-family: var(--font-pixel);
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--amber);
+      margin-bottom: 6px;
+      display: inline-block;
+    }
+    .px-label.sage { color: var(--sage); }
+    .px-label.brick { color: var(--brick); }
+
+    .h-title {
+      font-size: clamp(23px, 2.5vw, 31px);
+      font-weight: 700;
+      color: var(--ink);
+      line-height: 1.25;
+    }
+
+    .sub-text {
+      font-size: 14.5px;
+      color: var(--ink-dim);
+      line-height: 1.5;
+    }
+
+    .list-8bit {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+    .list-8bit li {
+      font-size: 14.5px;
+      line-height: 1.5;
+      color: var(--ink);
+      padding-left: 18px;
+      position: relative;
+    }
+    .list-8bit li::before {
+      content: "▸";
+      position: absolute;
+      left: 0;
+      color: var(--amber);
+    }
+
+    code {
+      background: var(--bg-deep);
+      color: var(--amber);
+      padding: 1px 6px;
+      border: 1px solid var(--border);
+      font-size: 0.9em;
+    }
+
+    /* HP Bars */
+    .hp-track {
+      height: 13px;
+      background: var(--bg-deep);
+      border: 2px solid var(--border);
+      padding: 1px;
+      margin-top: 6px;
+    }
+    .hp-fill { height: 100%; background: var(--sage); }
+    .hp-fill.amber { background: var(--amber); }
+
+    /* Keyframes */
+    @keyframes borderPulseAmber {
+      0%, 100% { border-color: var(--amber); box-shadow: 4px 4px 0 var(--shadow); }
+      50% { border-color: #9A7542; box-shadow: 4px 4px 0 var(--shadow), inset 0 0 0 1px rgba(217, 160, 91, 0.25); }
+    }
+    @keyframes pixelPopIn {
+      0% { opacity: 0; transform: translateY(10px); }
+      100% { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes hpCharge {
+      0% { transform: scaleX(0); transform-origin: left; }
+      100% { transform: scaleX(1); transform-origin: left; }
+    }
+    @keyframes arrowNudge {
+      0%, 100% { transform: translateX(0); opacity: 0.7; }
+      50% { transform: translateX(4px); opacity: 1; }
+    }
+    @keyframes blinkStep {
+      0% { opacity: 1; }
+      100% { opacity: 0.2; }
+    }
+    @keyframes avatarHop {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-3px); }
+    }
+    @keyframes lidarBlink {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.35; }
+    }
+
+    .blink { animation: blinkStep 1s steps(2) infinite; }
+    .slide.active .px-box { animation: pixelPopIn 0.26s steps(4) both; }
+    .slide.active .px-box.highlight { animation: pixelPopIn 0.26s steps(4) both, borderPulseAmber 2.8s steps(4) 0.3s infinite; }
+    .slide.active .px-box:nth-child(2) { animation-delay: 0.05s; }
+    .slide.active .px-box:nth-child(3) { animation-delay: 0.1s; }
+    .slide.active .px-box:nth-child(4) { animation-delay: 0.15s; }
+    .slide.active .hp-fill { animation: hpCharge 0.7s steps(8) forwards; }
+    .slide.active svg rect[fill="#6EA87A"],
+    .slide.active svg rect[fill="#EAE6D8"] { animation: lidarBlink 1.8s steps(2) infinite; }
+    .slide.active svg rect[fill="#EAE6D8"]:nth-of-type(even) { animation-delay: 0.9s; }
+
+    /* Layouts */
+    .title-screen { display: grid; grid-template-columns: 1.18fr 0.82fr; gap: 30px; align-items: center; height: 100%; }
+    .split-asym { display: grid; grid-template-columns: 0.95fr 1.25fr; gap: 20px; height: 100%; align-items: stretch; }
+    .split-eq { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; height: 100%; align-items: stretch; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+    .grid-4-flow { display: grid; grid-template-columns: 1fr 18px 1fr 18px 1fr 18px 1fr; gap: 6px; align-items: stretch; }
+    .flow-arrow { display: flex; align-items: center; justify-content: center; font-family: var(--font-pixel); color: var(--amber); font-size: 14px; animation: arrowNudge 1.4s steps(2) infinite; }
+
+    .member-card {
+      display: grid; grid-template-columns: 44px 1fr; gap: 12px; align-items: start;
+      padding: 10px 12px; background: var(--bg-deep); border: 2px solid var(--border);
+      transition: transform 0.14s steps(3), border-color 0.14s ease;
+    }
+    .member-card:hover { transform: translate(-2px, -2px) scale(1.018); border-color: var(--amber); }
+    .member-card:hover .avatar-px svg { animation: avatarHop 0.45s steps(2) infinite; }
+    .avatar-px { width: 44px; height: 44px; background: var(--panel-2); border: 2px solid var(--border-light); display: grid; place-items: center; }
+
+    .chart-wrap { background: var(--bg-deep); border: 2px solid var(--border); padding: 14px; height: 100%; min-height: 220px; }
+
+    /* Bottom Footer */
+    .hud-footer {
+      position: absolute;
+      bottom: 0; left: 0; right: 0;
+      height: 46px;
+      background: var(--bg-deep);
+      border-top: 2px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 0 28px; z-index: 60;
+    }
+    .footer-hint { font-family: var(--font-pixel); font-size: 10.5px; color: var(--ink-dim); }
+    .nav-controls { display: flex; align-items: center; gap: 8px; }
+    .nav-btn {
+      background: var(--panel); border: 2px solid var(--border); color: var(--ink);
+      padding: 4px 10px; cursor: pointer; font-family: var(--font-pixel); font-size: 11px;
+      box-shadow: 2px 2px 0 var(--shadow);
+    }
+    .nav-btn:hover { border-color: var(--amber); color: var(--amber); }
+    .nav-btn:active { transform: translate(2px, 2px); box-shadow: none; }
+    .slide-counter { font-family: var(--font-pixel); font-size: 11px; color: var(--ink); min-width: 64px; text-align: center; }
+
+    @media (max-width: 768px) {
+      .slide { padding: 14px 16px; overflow-y: auto; }
+      .title-screen, .split-asym, .split-eq, .grid-3, .grid-4-flow { grid-template-columns: 1fr; }
+      .flow-arrow { display: none; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation: none !important; transition: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="slide-deck">
+    <!-- Top HUD -->
+    <header class="hud-bar">
+      <div class="hud-left">
+        <span class="hud-tag">TUẦN 4 · BUỔI 1</span>
+        <span id="hudStageName">START SCREEN</span>
+      </div>
+      <div class="hud-right">
+        <div class="pixel-progress" id="pixelProgress"></div>
+        <span>N2-04C</span>
+      </div>
+    </header>
+
+    <!-- SLIDE 1: TITLE SCREEN -->
+    <section class="slide active" data-stage="01 · START SCREEN">
+      <div class="title-screen">
+        <div style="display: flex; flex-direction: column; gap: 15px;">
+          <span class="px-label sage">BÁO CÁO MENTOR · TUẦN 4 BUỔI 1</span>
+          <h1 style="font-size: clamp(32px, 4vw, 48px); line-height: 1.12; letter-spacing: -0.02em;">
+            QC CUBOID 3D<br/><span style="color: var(--amber); font-size: 0.72em;">Lý do chọn đề tài, Kế hoạch &amp; Tiến độ</span>
+          </h1>
+          <p class="sub-text" style="font-size: 15px; max-width: 540px;">
+            Đề tài <strong style="color: var(--ink);">N2-04C — Quality Control Check</strong> cho dữ liệu gán nhãn 3D LiDAR trên CVAT. Báo cáo bối cảnh bài toán, lộ trình 4 giai đoạn của nhóm 5 thành viên và kết quả hoàn thành <strong style="color: var(--sage);">Giai đoạn 1</strong>.
+          </p>
+          <div style="display: flex; flex-wrap: wrap; gap: 10px; margin-top: 2px;">
+            <span class="px-box ok" style="padding: 8px 12px; font-size: 13px;">STAGE 1: CLEARED ✓</span>
+            <span class="px-box highlight" style="padding: 8px 12px; font-size: 13px;">5 MEMBERS</span>
+            <span class="px-box" style="padding: 8px 12px; font-size: 13px;">NUSCENES + CVAT</span>
+          </div>
+          <div class="blink" style="font-family: var(--font-pixel); font-size: 12px; color: var(--amber); margin-top: 4px;">
+            ► PRESS [SPACE] OR [→] TO BEGIN BRIEFING
+          </div>
+        </div>
+
+        <div class="px-box" style="background: var(--bg-deep); display: flex; flex-direction: column; gap: 12px;">
+          <div style="display: flex; justify-content: space-between; font-family: var(--font-pixel); font-size: 10.5px; color: var(--ink-dim);">
+            <span>LIDAR_3D_SCAN</span>
+            <span style="color: var(--sage);">READY</span>
+          </div>
+          <svg viewBox="0 0 280 180" width="100%" height="180" shape-rendering="crispEdges">
+            <rect x="0" y="0" width="280" height="180" fill="#121419"/>
+            <line x1="20" y1="148" x2="260" y2="148" stroke="#343844" stroke-width="2" stroke-dasharray="6 4"/>
+            <line x1="40" y1="164" x2="240" y2="164" stroke="#282B34" stroke-width="2" stroke-dasharray="4 4"/>
+            <rect x="52" y="142" width="4" height="4" fill="#6EA87A"/>
+            <rect x="74" y="144" width="4" height="4" fill="#6EA87A"/>
+            <rect x="102" y="140" width="4" height="4" fill="#6EA87A"/>
+            <rect x="134" y="142" width="4" height="4" fill="#6EA87A"/>
+            <rect x="168" y="144" width="4" height="4" fill="#6EA87A"/>
+            <rect x="200" y="140" width="4" height="4" fill="#6EA87A"/>
+            <rect x="224" y="143" width="4" height="4" fill="#6EA87A"/>
+            <polygon points="76,126 176,126 208,100 108,100" fill="none" stroke="#D9A05B" stroke-width="2"/>
+            <polygon points="76,74 176,74 208,48 108,48" fill="none" stroke="#D9A05B" stroke-width="2"/>
+            <line x1="76" y1="74" x2="76" y2="126" stroke="#D9A05B" stroke-width="2"/>
+            <line x1="176" y1="74" x2="176" y2="126" stroke="#D9A05B" stroke-width="2"/>
+            <line x1="208" y1="48" x2="208" y2="100" stroke="#D9A05B" stroke-width="2"/>
+            <line x1="108" y1="48" x2="108" y2="100" stroke="#D9A05B" stroke-width="2"/>
+            <rect x="104" y="88" width="4" height="4" fill="#EAE6D8"/>
+            <rect x="122" y="96" width="4" height="4" fill="#EAE6D8"/>
+            <rect x="140" y="82" width="4" height="4" fill="#EAE6D8"/>
+            <rect x="156" y="94" width="4" height="4" fill="#EAE6D8"/>
+            <rect x="168" y="86" width="4" height="4" fill="#EAE6D8"/>
+            <line x1="142" y1="88" x2="232" y2="88" stroke="#C46555" stroke-width="3"/>
+            <polygon points="232,82 246,88 232,94" fill="#C46555"/>
+            <line x1="70" y1="126" x2="70" y2="146" stroke="#C46555" stroke-width="2" stroke-dasharray="2 2"/>
+            <text x="16" y="138" fill="#C46555" font-family="Silkscreen, monospace" font-size="9">GAP</text>
+            <text x="192" y="75" fill="#C46555" font-family="Silkscreen, monospace" font-size="9">+X YAW</text>
+          </svg>
+          <div style="display: flex; justify-content: space-between; font-size: 12.5px; color: var(--ink-dim);">
+            <span>Extension v0.2.8</span>
+            <span>Python CLI + Benchmark</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 2: REAL-WORLD PROBLEM -->
+    <section class="slide" data-stage="02 · REAL-WORLD PROBLEM">
+      <div class="split-asym">
+        <div class="px-box danger" style="display: flex; flex-direction: column; justify-content: space-between;">
+          <div>
+            <span class="px-label brick">PAIN POINT 01 · ĐIỂM MÙ 3D</span>
+            <h2 class="h-title" style="margin-bottom: 8px;">Mắt thường rất dễ bỏ sót lỗi</h2>
+            <p class="sub-text">Mỗi job 3D LiDAR có hàng chục frame và hàng trăm cuboid; nhiều lỗi nhìn góc trên (BEV) rất đẹp nhưng sai nặng:</p>
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 10px; margin-top: 10px;">
+            <div style="background: var(--bg-deep); border: 1px solid var(--border); padding: 10px 12px;">
+              <strong style="color: var(--brick); font-size: 14px;">1. Box lơ lửng trên không</strong>
+              <p class="sub-text" style="font-size: 13.5px; margin-top: 2px;">Hở khỏi mặt đường &gt; 0.35 m, chỉ lộ ra khi xoay ngang camera.</p>
+            </div>
+            <div style="background: var(--bg-deep); border: 1px solid var(--border); padding: 10px 12px;">
+              <strong style="color: var(--brick); font-size: 14px;">2. Ngược hướng đầu xe 180°</strong>
+              <p class="sub-text" style="font-size: 13.5px; margin-top: 2px;">Mũi tên đỏ chỉ ngược đuôi xe — IoU 3D vẫn cao nhưng AI học ngược chiều.</p>
+            </div>
+            <div style="background: var(--bg-deep); border: 1px solid var(--border); padding: 10px 12px;">
+              <strong style="color: var(--brick); font-size: 14px;">3. Hộp rỗng / trôi track ở xa</strong>
+              <p class="sub-text" style="font-size: 13.5px; margin-top: 2px;">Cuboid lệch khỏi cụm điểm LiDAR hoặc chồng chéo nhau vô lý.</p>
+            </div>
+          </div>
+        </div>
+
+        <div style="display: flex; flex-direction: column; gap: 16px;">
+          <div class="px-box" style="flex: 1;">
+            <span class="px-label">PAIN POINT 02 · QUÁ TẢI QUY CHUẨN &amp; REWORK</span>
+            <h3 style="margin-bottom: 10px;">Guideline dày đặc → Trả bài nhiều vòng</h3>
+            <ul class="list-8bit">
+              <li>Người QC phải nhớ đồng thời bảng kích thước <code>L×W×H</code> theo từng class, dung sai ±5%/±10%, tầm xa tối đa, khóa kích thước track ±5%, luật <code>occluded</code> &amp; <code>track_id</code>.</li>
+              <li>Kiểm thủ công từng frame vừa chậm vừa không đồng đều giữa các reviewer → phát sinh <strong>nhiều vòng trả lại (Rework rounds)</strong>.</li>
+            </ul>
+          </div>
+          <div class="px-box highlight">
+            <span class="px-label">PAIN POINT 03 · RÀO CẢN HẠ TẦNG CVAT ONLINE</span>
+            <h3 style="margin-bottom: 6px;">Không export được dữ liệu trên <code>cvat.edufun.ai</code></h3>
+            <p class="sub-text">
+              Trên môi trường làm nhãn thực tế, tài khoản bị giới hạn không thể export XML/JSON để chạy script ngoài → cần một công cụ <strong>chạy trực tiếp ngay trong trình duyệt</strong> và <strong>chỉ đọc (<code>GET</code>)</strong>.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 3: SOLUTION & WHY WE CHOSE THIS TOPIC -->
+    <section class="slide" data-stage="03 · SOLUTION & RATIONALE">
+      <div style="display: flex; flex-direction: column; gap: 18px; height: 100%; justify-content: center;">
+        <div style="display: flex; justify-content: space-between; align-items: baseline;">
+          <h2 class="h-title">Giải pháp đề xuất &amp; Lý do nhóm chọn đề tài N2-04C</h2>
+          <span class="px-label sage">PROBLEM → SOLUTION</span>
+        </div>
+
+        <div class="split-eq" style="height: auto; flex: 1;">
+          <div class="px-box ok" style="display: flex; flex-direction: column; gap: 12px;">
+            <span class="px-label sage">GIẢI PHÁP CỦA NHÓM</span>
+            <h3>Hệ thống QC Cuboid 3D (Extension + Python CLI)</h3>
+            <ul class="list-8bit">
+              <li><strong>Chạy 1-click ngay trên CVAT:</strong> Chrome Extension chế độ <strong>chỉ đọc (<code>GET</code>)</strong>, dùng 4 Web Worker xử lý LiDAR song song không đơ tab.</li>
+              <li><strong>Bắt tự động 10 loại lỗi:</strong> 4 lỗi lõi N2-04C (<code>few_points</code>, <code>bad_size</code>, <code>overlap</code>, <code>heading</code>) + <code>floating_box</code> (RANSAC mặt đường) + 5 lỗi Guideline V1.</li>
+              <li><strong>Sửa lỗi tức thì:</strong> Ấn đúp <strong>Soi 3D</strong> nhảy tới đúng cuboid <em>không reload trang</em>; kiểm tra box lơ lửng ngay trước khi bấm Save.</li>
+              <li><strong>Không hard-code luật:</strong> Dùng chung file profile <code>rules/*.json</code> cho cả Extension và Python Benchmark.</li>
+            </ul>
+          </div>
+
+          <div class="px-box highlight" style="display: flex; flex-direction: column; gap: 12px;">
+            <span class="px-label">TẠI SAO NHÓM CHỌN ĐỀ TÀI NÀY?</span>
+            <h3>3 giá trị thực tiễn quyết định</h3>
+            <ul class="list-8bit">
+              <li><strong>1. Đánh trúng nỗi đau có thật:</strong> Tự động hóa khâu lặp lại dễ sót nhất trong quy trình gán nhãn 3D LiDAR (đặc biệt trên <code>cvat.edufun.ai</code> bị khóa export).</li>
+              <li><strong>2. Chứng minh được bằng số liệu rõ ràng:</strong> Đo trực tiếp được hiệu quả <strong>Baseline → Pilot</strong> qua số vòng Rework, thời gian QC, IoU 3D và Heading Accuracy.</li>
+              <li><strong>3. Khả năng mở rộng cao:</strong> Đổi dự án/guideline chỉ cần đổi file JSON profile — có thể áp dụng cho cả <code>default</code> (nuScenes 10 class) lẫn <code>guideline_3d_cuboid_v1</code> (8 class).</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 4: KPIS & EVALUATION TARGETS -->
+    <section class="slide" data-stage="04 · SUCCESS METRICS">
+      <div style="display: flex; flex-direction: column; gap: 18px; height: 100%; justify-content: center;">
+        <div style="display: flex; justify-content: space-between; align-items: baseline;">
+          <h2 class="h-title">Mục tiêu đầu ra &amp; Cách nhóm chứng minh hiệu quả</h2>
+          <span class="px-label">BASELINE → PILOT (NUSCENES)</span>
+        </div>
+
+        <div class="grid-3">
+          <div class="px-box">
+            <span class="px-label">KPI 01 · REWORK &amp; SPEED</span>
+            <h3 style="margin: 4px 0 8px;">Số vòng trả lại &amp; Thời gian QC</h3>
+            <p class="sub-text">Thực nghiệm A/B test mù trên cùng tập job nuScenes (≥ 50 cuboid/job): so sánh QC thủ công (Baseline) và QC có Extension (Pilot).</p>
+          </div>
+          <div class="px-box ok">
+            <span class="px-label sage">KPI 02 · GEOMETRY QUALITY</span>
+            <h3 style="margin: 4px 0 8px;">IoU 3D &amp; Heading Accuracy</h3>
+            <p class="sub-text">Chạy <code>qccuboid benchmark --seeds 10</code> đo IoU 3D trước/sau sửa và tách riêng độ chính xác hướng (vì IoU 3D không nhạy xoay 180°).</p>
+          </div>
+          <div class="px-box danger">
+            <span class="px-label brick">KPI 03 · DETECTION RATE</span>
+            <h3 style="margin: 4px 0 8px;">Tỷ lệ bắt trúng lỗi tiêm thủ công</h3>
+            <p class="sub-text">Cố tình tiêm lỗi thủ công có chủ đích cho từng bộ kiểm tra trên CVAT local để đo độ nhạy, False Positive &amp; False Negative.</p>
+          </div>
+        </div>
+
+        <div class="px-box" style="background: var(--bg-deep); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;">
+          <span style="font-size: 14.5px;"><strong>Bộ dữ liệu kiểm chứng thống nhất:</strong> <code>nuScenes v1.0-mini</code> (profile <code>default</code> 10 class, đủ 6 camera + Track 3D)</span>
+          <span class="px-label sage" style="margin: 0;">4 SCENES · 2,941 CUBOIDS</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 5: TEAM STRUCTURE (5 MEMBERS) -->
+    <section class="slide" data-stage="05 · TEAM ALLOCATION">
+      <div class="split-asym">
+        <div class="px-box" style="display: flex; flex-direction: column; gap: 12px;">
+          <div>
+            <span class="px-label">PARTY A · CORE DEV (2)</span>
+            <h3>Xử lý Logic &amp; UI/UX Extension</h3>
+          </div>
+          <div class="member-card">
+            <div class="avatar-px">
+              <svg viewBox="0 0 16 16" width="28" height="28" shape-rendering="crispEdges">
+                <rect x="4" y="2" width="8" height="4" fill="#D9A05B"/><rect x="4" y="6" width="8" height="4" fill="#EAE6D8"/>
+                <rect x="5" y="7" width="2" height="1" fill="#17191E"/><rect x="9" y="7" width="2" height="1" fill="#17191E"/>
+                <rect x="3" y="10" width="10" height="5" fill="#6EA87A"/>
+              </svg>
+            </div>
+            <div>
+              <strong>Nguyễn Viết Tiến</strong>
+              <p class="sub-text" style="font-size: 13.5px; margin-top: 2px;">Logic 10 bộ kiểm tra (Python ↔ JS), tối ưu LiDAR/bridge, sửa bug &amp; cải thiện UI/UX.</p>
+            </div>
+          </div>
+          <div class="member-card">
+            <div class="avatar-px">
+              <svg viewBox="0 0 16 16" width="28" height="28" shape-rendering="crispEdges">
+                <rect x="4" y="2" width="8" height="4" fill="#A09D91"/><rect x="4" y="6" width="8" height="4" fill="#EAE6D8"/>
+                <rect x="5" y="7" width="2" height="1" fill="#17191E"/><rect x="9" y="7" width="2" height="1" fill="#17191E"/>
+                <rect x="3" y="10" width="10" height="5" fill="#6EA87A"/>
+              </svg>
+            </div>
+            <div>
+              <strong>Nguyễn Minh Đức</strong>
+              <p class="sub-text" style="font-size: 13.5px; margin-top: 2px;">Logic 10 bộ kiểm tra (Python ↔ JS), tối ưu LiDAR/bridge, sửa bug &amp; cải thiện UI/UX.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="px-box ok" style="display: flex; flex-direction: column; gap: 10px;">
+          <div>
+            <span class="px-label sage">PARTY B · QA &amp; EVALUATION ĐỘC LẬP (3)</span>
+            <h3>Thử nghiệm, Tiêm lỗi &amp; Đo chỉ số trên nuScenes</h3>
+          </div>
+          <div class="member-card">
+            <div class="avatar-px">
+              <svg viewBox="0 0 16 16" width="28" height="28" shape-rendering="crispEdges">
+                <rect x="4" y="2" width="8" height="4" fill="#C46555"/><rect x="4" y="6" width="8" height="4" fill="#EAE6D8"/>
+                <rect x="5" y="7" width="2" height="1" fill="#17191E"/><rect x="9" y="7" width="2" height="1" fill="#17191E"/>
+                <rect x="3" y="10" width="10" height="5" fill="#D9A05B"/>
+              </svg>
+            </div>
+            <div>
+              <strong>Phạm Lâm Anh</strong> <span class="sub-text" style="font-size: 13px;">· Edge-case QA</span>
+              <p class="sub-text" style="font-size: 13.5px; margin-top: 2px;">Tiêm lỗi thủ công trên <code>scene-0757</code>, test UX (Soi 3D, live canvas) &amp; tạo bộ test mù.</p>
+            </div>
+          </div>
+          <div class="member-card">
+            <div class="avatar-px">
+              <svg viewBox="0 0 16 16" width="28" height="28" shape-rendering="crispEdges">
+                <rect x="4" y="2" width="8" height="4" fill="#6EA87A"/><rect x="4" y="6" width="8" height="4" fill="#EAE6D8"/>
+                <rect x="5" y="7" width="2" height="1" fill="#17191E"/><rect x="9" y="7" width="2" height="1" fill="#17191E"/>
+                <rect x="3" y="10" width="10" height="5" fill="#D9A05B"/>
+              </svg>
+            </div>
+            <div>
+              <strong>Phạm Thanh Tùng</strong> <span class="sub-text" style="font-size: 13px;">· Pilot &amp; Rework</span>
+              <p class="sub-text" style="font-size: 13.5px; margin-top: 2px;">Đo A/B <strong>Baseline vs Pilot</strong> trên <code>scene-0796</code> &amp; <code>scene-1077</code> (thời gian &amp; Rework).</p>
+            </div>
+          </div>
+          <div class="member-card">
+            <div class="avatar-px">
+              <svg viewBox="0 0 16 16" width="28" height="28" shape-rendering="crispEdges">
+                <rect x="4" y="2" width="8" height="4" fill="#D9A05B"/><rect x="4" y="6" width="8" height="4" fill="#EAE6D8"/>
+                <rect x="5" y="7" width="2" height="1" fill="#17191E"/><rect x="9" y="7" width="2" height="1" fill="#17191E"/>
+                <rect x="3" y="10" width="10" height="5" fill="#C46555"/>
+              </svg>
+            </div>
+            <div>
+              <strong>Lâm Trung Hiếu</strong> <span class="sub-text" style="font-size: 13px;">· Benchmark &amp; Tuning</span>
+              <p class="sub-text" style="font-size: 13.5px; margin-top: 2px;">Chạy <code>qccuboid benchmark</code> đo Precision/Recall, IoU 3D, Heading &amp; đề xuất tinh chỉnh ngưỡng.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 6: 4-STAGE EXECUTION PLAN -->
+    <section class="slide" data-stage="06 · 4-STAGE WORKFLOW">
+      <div style="display: flex; flex-direction: column; gap: 16px; height: 100%; justify-content: center;">
+        <div style="display: flex; justify-content: space-between; align-items: baseline;">
+          <h2 class="h-title">Kế hoạch 4 Giai đoạn (Thứ tự bàn giao công việc)</h2>
+          <span class="px-label">TRACKED ON GOOGLE SHEETS</span>
+        </div>
+
+        <div class="grid-4-flow">
+          <div class="px-box ok" style="display: flex; flex-direction: column; gap: 8px;">
+            <span class="px-label sage">GĐ 1 · DONE ✓</span>
+            <h3>Chuẩn bị nền</h3>
+            <p class="sub-text" style="font-size: 13.5px;">Chốt Extension v0.2.8 + lọc 4 scene nuScenes (6 cam, Track 3D) + cài môi trường cho 5 thành viên.</p>
+          </div>
+          <div class="flow-arrow">►</div>
+
+          <div class="px-box highlight" style="display: flex; flex-direction: column; gap: 8px;">
+            <span class="px-label">GĐ 2 · NEXT ▼</span>
+            <h3>Xác minh &amp; Fix</h3>
+            <p class="sub-text" style="font-size: 13.5px;">Lâm Anh tiêm lỗi thủ công + Trung Hiếu kiểm báo nhầm trên GT → Tiến &amp; Đức sửa bug/ngưỡng.</p>
+          </div>
+          <div class="flow-arrow">►</div>
+
+          <div class="px-box" style="display: flex; flex-direction: column; gap: 8px;">
+            <span class="px-label">GĐ 3 · PILOT</span>
+            <h3>Đo chỉ số thật</h3>
+            <p class="sub-text" style="font-size: 13.5px;">Lâm Anh tạo test mù → Thanh Tùng đo Baseline vs Pilot; Trung Hiếu chạy Benchmark 10 seeds.</p>
+          </div>
+          <div class="flow-arrow">►</div>
+
+          <div class="px-box" style="display: flex; flex-direction: column; gap: 8px;">
+            <span class="px-label brick">GĐ 4 · FINAL</span>
+            <h3>Báo cáo &amp; Demo</h3>
+            <p class="sub-text" style="font-size: 13.5px;">Ghép số liệu từ <code>docs/report/</code> vào Slide cuối kỳ &amp; tổng duyệt Demo trực tiếp cho Mentor.</p>
+          </div>
+        </div>
+
+        <div class="px-box" style="background: var(--bg-deep); padding: 12px 16px;">
+          <p class="sub-text" style="font-size: 14px;">
+            <strong style="color: var(--ink);">Cơ chế kiểm soát tiến độ:</strong> Mỗi thành viên có file hướng dẫn riêng (<code>docs/tasks/*.md</code>), file mẫu báo cáo riêng (<code>docs/report/01..04</code>) và cập nhật trạng thái trực tiếp trên <strong>Google Sheet chung</strong> sau mỗi mã task (<code>T1.1 → T4.3</code>).
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 7: CURRENT PROGRESS (STAGE 1 COMPLETED) -->
+    <section class="slide" data-stage="07 · PROGRESS REPORT">
+      <div class="split-asym">
+        <div style="display: flex; flex-direction: column; gap: 12px; justify-content: space-between;">
+          <div class="px-box ok">
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+              <span class="px-label sage" style="margin: 0;">GIAI ĐOẠN 1 · CHUẨN BỊ</span>
+              <strong style="color: var(--sage);">100% DONE ✓</strong>
+            </div>
+            <div class="hp-track"><div class="hp-fill" style="width: 100%;"></div></div>
+            <ul class="list-8bit" style="margin-top: 10px;">
+              <li style="font-size: 13.5px;"><strong>Core &amp; Extension v0.2.8:</strong> Xanh 100% (13 unittest, 102/102 parity, 7 job test, 8/8 syntax).</li>
+              <li style="font-size: 13.5px;"><strong>Dữ liệu nuScenes:</strong> Đã lọc &amp; đóng gói 4 scene (<code>0757</code>, <code>0796</code>, <code>1077</code>, <code>0553</code>) đủ <strong>6 camera + Track 3D</strong>, import thành công lên CVAT local.</li>
+              <li style="font-size: 13.5px;"><strong>Quản lý nhóm:</strong> Hoàn tất 5 file task, 4 mẫu báo cáo &amp; Google Sheet theo dõi tiến độ.</li>
+            </ul>
+          </div>
+
+          <div class="px-box highlight" style="padding: 12px 16px;">
+            <div style="display: flex; justify-content: space-between; font-size: 13.5px;">
+              <span>GĐ 2: Xác minh &amp; Sửa lỗi</span><strong style="color: var(--amber);">SẴN SÀNG BẮT ĐẦU</strong>
+            </div>
+            <div class="hp-track"><div class="hp-fill amber" style="width: 10%;"></div></div>
+          </div>
+        </div>
+
+        <div class="chart-wrap">
+          <canvas id="progressChart"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 8: NEXT ACTIONS (STAGE 2) & RISKS -->
+    <section class="slide" data-stage="08 · NEXT ACTIONS & RISKS">
+      <div class="split-eq">
+        <div class="px-box highlight" style="display: flex; flex-direction: column; gap: 10px;">
+          <span class="px-label">HÀNH ĐỘNG NGAY SAU BUỔI NÀY (GIAI ĐOẠN 2)</span>
+          <h3>Triển khai kiểm chứng thực tế trên CVAT</h3>
+          <ul class="list-8bit">
+            <li><strong>Phạm Lâm Anh (<code>T2.1–T2.2</code>):</strong> Tiêm lỗi thủ công trên <code>scene-0757</code>, test <code>Soi 3D</code> không reload &amp; <code>floating_box</code> chưa Save → điền <code>01_lam_anh_edge_case_report.md</code>.</li>
+            <li><strong>Lâm Trung Hiếu (<code>T2.3</code>):</strong> Chạy <code>qccuboid check --rules default --pcd</code> trên các scene sạch để kiểm tra báo nhầm (<code>gt_preexisting_issues</code>).</li>
+            <li><strong>Tiến &amp; Đức (<code>T2.4–T2.5</code>):</strong> Nhận báo cáo lỗi/ngưỡng từ QA, sửa đồng bộ Python ↔ JS và bàn giao bản ổn định cho Giai đoạn 3 (Pilot).</li>
+          </ul>
+        </div>
+
+        <div class="px-box danger" style="display: flex; flex-direction: column; gap: 10px;">
+          <span class="px-label brick">RỦI RO KỸ THUẬT CẦN KIỂM SOÁT</span>
+          <h3>3 điểm nhóm chủ động theo dõi ở GĐ 2</h3>
+          <ul class="list-8bit">
+            <li><strong>Dấu <code>yaw</code> &amp; <code>front_axis</code>:</strong> Cần xác minh trên dữ liệu nuScenes vừa import để tránh cờ ngược chiều báo nhầm hàng loạt xe.</li>
+            <li><strong>Khác biệt 2 Profile:</strong> Dùng <code>default</code> (10 class) cho thực nghiệm nuScenes, đồng thời vẫn giữ <code>guideline_3d_cuboid_v1</code> (8 class) cho môi trường <code>cvat.edufun.ai</code>.</li>
+            <li><strong>Track 3D khi import Datumaro:</strong> Đã bổ sung <code>track_id + keyframe + outside</code>; cần xác nhận CVAT local đọc đúng dạng Track để chạy <code>heading</code>.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 9: Q&A WITH MENTOR -->
+    <section class="slide" data-stage="09 · MENTOR FEEDBACK">
+      <div class="px-box highlight" style="max-width: 820px; margin: auto; padding: 26px 32px; display: flex; flex-direction: column; gap: 16px;">
+        <span class="px-label sage">TUẦN 4 · BUỔI 1 — XIN GÓP Ý TỪ MENTOR</span>
+        <h2 style="font-size: clamp(25px, 3vw, 35px); line-height: 1.22;">
+          3 điểm nhóm mong nhận góp ý trước khi vào Giai đoạn 2 &amp; 3
+        </h2>
+        <ul class="list-8bit">
+          <li><strong>1. Quy trình đo A/B (Baseline vs Pilot):</strong> Dùng 2 cặp job nuScenes test mù (<code>scene-0796</code> &amp; <code>scene-1077</code>) để đo Rework rounds và thời gian QC đã đủ thuyết phục chưa?</li>
+          <li><strong>2. Tiêu chí báo cáo Benchmark:</strong> Ngoài Precision/Recall, IoU 3D và Heading Accuracy, Mentor có muốn bổ sung thêm chỉ số nào khác không?</li>
+          <li><strong>3. Định hướng Demo cuối kỳ:</strong> Nên ưu tiên Demo trực tiếp trên CVAT local (có đủ 6 camera + LiDAR PCD) hay trên <code>cvat.edufun.ai</code>?</li>
+        </ul>
+        <div style="display: flex; justify-content: space-between; align-items: center; padding-top: 10px; border-top: 1px dashed var(--border); font-size: 13.5px; color: var(--ink-dim);">
+          <span>Cảm ơn Mentor đã lắng nghe!</span>
+          <span class="blink" style="font-family: var(--font-pixel); font-size: 11px; color: var(--sage);">READY FOR Q&amp;A</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Footer Controls -->
+    <footer class="hud-footer">
+      <span class="footer-hint">[←/→] MOVE · [SPACE] NEXT · TUAN4_BUOI1</span>
+      <div class="nav-controls">
+        <button class="nav-btn" onclick="prevSlide()" aria-label="Slide trước">◄</button>
+        <span class="slide-counter"><span id="current">01</span>/<span id="total">09</span></span>
+        <button class="nav-btn" onclick="nextSlide()" aria-label="Slide sau">►</button>
+      </div>
+    </footer>
+  </div>
+
+  <script>
+    let current = 1;
+    const slides = document.querySelectorAll('.slide');
+    const total = slides.length;
+    const hudStage = document.getElementById('hudStageName');
+    const pipWrap = document.getElementById('pixelProgress');
+
+    for (let i = 0; i < total; i++) {
+      const pip = document.createElement('div');
+      pip.className = 'px-pip';
+      pipWrap.appendChild(pip);
+    }
+    const pips = pipWrap.querySelectorAll('.px-pip');
+
+    function pad(n) { return String(n).padStart(2, '0'); }
+    document.getElementById('total').textContent = pad(total);
+
+    function showSlide(n) {
+      if (n < 1) n = 1;
+      if (n > total) n = total;
+      current = n;
+      slides.forEach((s, i) => {
+        const isActive = i === n - 1;
+        s.classList.toggle('active', isActive);
+        if (isActive) hudStage.textContent = s.dataset.stage || '';
+      });
+      pips.forEach((p, i) => {
+        p.classList.toggle('filled', i < n - 1);
+        p.classList.toggle('active', i === n - 1);
+      });
+      document.getElementById('current').textContent = pad(n);
+    }
+
+    function nextSlide() { showSlide(current + 1); }
+    function prevSlide() { showSlide(current - 1); }
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowRight' || e.key === ' ') { e.preventDefault(); nextSlide(); }
+      if (e.key === 'ArrowLeft') { e.preventDefault(); prevSlide(); }
+    });
+
+    document.addEventListener('click', (e) => {
+      if (!e.target.closest('.nav-controls')) nextSlide();
+    });
+
+    showSlide(1);
+
+    if (typeof Chart !== 'undefined') {
+      new Chart(document.getElementById('progressChart'), {
+        type: 'bar',
+        data: {
+          labels: ['SCENE 0757', 'SCENE 0796', 'SCENE 1077', 'SCENE 0553'],
+          datasets: [{
+            label: 'Cuboid 3D đã lọc (10 class default)',
+            data: [531, 513, 609, 1288],
+            backgroundColor: ['#6EA87A', '#D9A05B', '#D9A05B', '#C46555'],
+            borderColor: '#EAE6D8',
+            borderWidth: 2,
+            borderRadius: 0,
+            barThickness: 32
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false },
+            title: {
+              display: true,
+              text: '4 NUSCENES SCENES READY FOR CVAT (TOTAL: 2,941 CUBOIDS)',
+              color: '#D9A05B',
+              font: { family: 'Silkscreen', size: 11 },
+              align: 'start'
+            }
+          },
+          scales: {
+            x: {
+              grid: { display: false },
+              ticks: { color: '#EAE6D8', font: { family: 'Silkscreen', size: 10 } }
+            },
+            y: {
+              beginAtZero: true,
+              grid: { color: '#2E323D' },
+              ticks: { color: '#A09D91', font: { family: 'IBM Plex Mono', size: 11 } }
+            }
+          }
+        }
+      });
+    }
+  </script>
+</body>
+</html>

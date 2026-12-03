@@ -1,3 +1,26 @@
+# Secrets & Environment
 .env
+
+# Python
 __pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Generated reports & raw datasets
 reports/
+data/
+
+# Local AI skills, agent toolkits & generated design-system assets
+.agents/
+.claude/
+.cursor/
+.gemini/
+design-system/
+
+# Node / Build artifacts (if any)
+node_modules/
+
+# OS files
+.DS_Store
+Thumbs.db
