@@ -32,6 +32,7 @@
   "size": {"enabled": true, "min_dim": 0.05, "high_if_off_by": 0.5},
   "size_consistency": {"enabled": true, "max_deviation": 0.05},
   "points": {"enabled": true, "ref_distance": 20.0, "min_floor": 1, "skip_occluded": true},
+  "floating": {"enabled": true, "max_gap_m": 0.35},
   "overlap": {"enabled": true, "max_iou": 0.05, "high_iou": 0.5, "allowed_pairs": []},
   "heading": {
     "enabled": true,
@@ -52,6 +53,7 @@
     "size dùng khoảng hợp (union) của các loại con trong bảng 4.3, mở rộng theo sai số ±5% (Vehicle) / ±10% (VRU, Static).",
     "Barrier: hướng lấy theo bề ngang nên không phân biệt trục dài/ngắn (axis_free) và không kiểm hướng.",
     "heading.max_yaw_rate_deg_s = 120 (60° mỗi frame 0,5 s) là ước lượng cho 'yaw đổi mượt'.",
-    "Chưa kiểm: đáy chạm đất, bao trọn điểm, Top/Side/Front, đủ object trong phạm vi (cần so với điểm LiDAR/ảnh)."
+    "QC ước lượng mặt phẳng đường từ các điểm LiDAR phân bố rộng quanh box và loại các điểm lệch khỏi mặt phẳng. Box bị báo lơ lửng khi cả bốn góc đáy đều cao hơn đường tại vị trí tương ứng quá ngưỡng mặc định 0,35 m.",
+    "Chưa kiểm: bao trọn điểm, Top/Side/Front, đủ object trong phạm vi (cần so với điểm LiDAR/ảnh)."
   ]
 }

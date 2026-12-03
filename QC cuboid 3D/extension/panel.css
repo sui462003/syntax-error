@@ -1,241 +1,459 @@
-/* Giao diện QC cuboid 3D - cô lập hoàn toàn trong #qc-root để không xung đột với Ant Design của CVAT */
-#qc-root, #qc-root * {
-  box-sizing: border-box;
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-}
+/* ==========================================================================
+   QC Cuboid 3D — Modern Minimalist Swiss Inspector UI
+   Design System: design-system/qc-cuboid-3d/MASTER.md
+   Cô lập hoàn toàn trong #qc-root để không xung đột với Ant Design của CVAT.
+   ========================================================================== */
 
 #qc-root {
+  --qc-bg: #ffffff;
+  --qc-surface: #fafafa;
+  --qc-surface-2: #f4f4f5;
+  --qc-surface-hover: #f4f4f5;
+  --qc-border: #e4e4e7;
+  --qc-border-strong: #d4d4d8;
+  --qc-text: #09090b;
+  --qc-text-muted: #52525b;
+  --qc-text-subtle: #71717a;
+  --qc-accent: #18181b;
+  --qc-accent-hover: #27272a;
+  --qc-accent-fg: #ffffff;
+  --qc-focus: #2563eb;
+  --qc-shadow: 0 12px 32px rgba(9, 9, 11, 0.12), 0 2px 6px rgba(9, 9, 11, 0.06);
+  --qc-fab-bg: #18181b;
+  --qc-fab-fg: #ffffff;
+  --qc-fab-border: rgba(255, 255, 255, 0.14);
+
+  --qc-high: #dc2626;
+  --qc-high-bg: #fef2f2;
+  --qc-high-border: #fecaca;
+  --qc-med: #b45309;
+  --qc-med-bg: #fffbeb;
+  --qc-med-border: #fde68a;
+  --qc-low: #0369a1;
+  --qc-low-bg: #f0f9ff;
+  --qc-ok: #15803d;
+  --qc-ok-bg: #f0fdf4;
+  --qc-ok-dot: #22c55e;
+
+  --qc-radius-sm: 5px;
+  --qc-radius: 6px;
+  --qc-radius-lg: 8px;
+  --qc-radius-xl: 10px;
+  --qc-mono: ui-monospace, "JetBrains Mono", "Cascadia Mono", Consolas, monospace;
+  --qc-sans: -apple-system, BlinkMacSystemFont, "IBM Plex Sans", "Segoe UI", Roboto, sans-serif;
+
   position: fixed;
   right: 18px;
   bottom: 18px;
   z-index: 99999;
-  color: #1e293b;
-  font-size: 13px;
+  color: var(--qc-text);
+  font-size: 12.5px;
   line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
 }
 
-/* Nút mở nổi */
+/* Giao diện tối tối giản riêng cho bảng QC 3D (độc lập với CVAT Dark Mode) */
+#qc-root.qc-tool-dark {
+  --qc-bg: #111214;
+  --qc-surface: #17181c;
+  --qc-surface-2: #1f2127;
+  --qc-surface-hover: #22252c;
+  --qc-border: #272930;
+  --qc-border-strong: #363944;
+  --qc-text: #f4f4f5;
+  --qc-text-muted: #a1a1aa;
+  --qc-text-subtle: #71717a;
+  --qc-accent: #f4f4f5;
+  --qc-accent-hover: #e4e4e7;
+  --qc-accent-fg: #09090b;
+  --qc-focus: #38bdf8;
+  --qc-shadow: 0 18px 44px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.04);
+  --qc-fab-bg: #1b1d22;
+  --qc-fab-fg: #f4f4f5;
+  --qc-fab-border: #323640;
+
+  --qc-high: #f87171;
+  --qc-high-bg: rgba(239, 68, 68, 0.14);
+  --qc-high-border: rgba(239, 68, 68, 0.32);
+  --qc-med: #fbbf24;
+  --qc-med-bg: rgba(245, 158, 11, 0.14);
+  --qc-med-border: rgba(245, 158, 11, 0.32);
+  --qc-low: #38bdf8;
+  --qc-low-bg: rgba(56, 189, 248, 0.14);
+  --qc-ok: #4ade80;
+  --qc-ok-bg: rgba(34, 197, 94, 0.14);
+  --qc-ok-dot: #4ade80;
+}
+
+#qc-root,
+#qc-root * {
+  box-sizing: border-box;
+  font-family: var(--qc-sans);
+}
+
+/* Nút mở nổi tối giản — to rõ, nổi bật */
 #qc-fab {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  background: linear-gradient(135deg, #0f172a, #1e293b);
-  color: #fff;
-  border: 1px solid rgba(255, 255, 255, 0.16);
+  height: 42px;
+  padding: 0 18px;
+  background: var(--qc-fab-bg);
+  color: var(--qc-fab-fg);
+  border: 1px solid var(--qc-fab-border);
   border-radius: 999px;
-  padding: 9px 16px;
   cursor: pointer;
   font-weight: 600;
-  font-size: 13px;
-  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.35);
-  transition: transform 0.15s ease, box-shadow 0.15s ease;
+  font-size: 13.5px;
+  letter-spacing: -0.01em;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+  transition: transform 0.16s ease, box-shadow 0.16s ease, opacity 0.16s ease;
 }
 #qc-fab:hover {
   transform: translateY(-1px);
-  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.45);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.35);
+}
+#qc-fab:focus-visible {
+  outline: 2px solid var(--qc-focus);
+  outline-offset: 2px;
 }
 #qc-fab .qc-fab-dot {
-  width: 9px;
-  height: 9px;
+  width: 8px;
+  height: 8px;
   border-radius: 50%;
-  background: #22c55e;
+  background: var(--qc-ok-dot);
 }
 #qc-fab.has-err .qc-fab-dot { background: #ef4444; }
 #qc-fab .qc-fab-badge {
   background: #ef4444;
-  color: #fff;
-  font-size: 11px;
-  padding: 1px 7px;
+  color: #ffffff;
+  font-family: var(--qc-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 11.5px;
+  padding: 2px 7px;
   border-radius: 999px;
   font-weight: 700;
 }
 
-/* Khung chính */
+/* Khung popup chính — có thể kéo di chuyển tự do mọi nơi trên màn hình */
 #qc-panel {
+  --qc-max-width: calc(100vw - 24px);
+  --qc-max-height: calc(100vh - 24px);
+  container: qc-popup / inline-size;
   display: none;
-  position: absolute;
-  right: 0;
-  bottom: 50px;
+  position: fixed;
+  right: 18px;
+  bottom: 68px;
   width: 560px;
-  max-width: calc(100vw - 36px);
-  height: 78vh;
-  max-height: 760px;
-  background: #f8fafc;
-  border: 1px solid #cbd5e1;
-  border-radius: 12px;
-  box-shadow: 0 20px 50px rgba(15, 23, 42, 0.32);
+  min-width: min(360px, var(--qc-max-width));
+  max-width: var(--qc-max-width);
+  height: min(78vh, 760px);
+  min-height: min(260px, var(--qc-max-height));
+  max-height: var(--qc-max-height);
+  background: var(--qc-bg);
+  color: var(--qc-text);
+  border: 1px solid var(--qc-border-strong);
+  border-radius: var(--qc-radius-xl);
+  box-shadow: var(--qc-shadow);
   overflow: hidden;
   flex-direction: column;
 }
 #qc-panel.open { display: flex; }
+#qc-panel.dragging {
+  user-select: none;
+  box-shadow: 0 22px 54px rgba(0, 0, 0, 0.34);
+}
 
-/* Header */
+/* Tay kéo resize góc trên-trái */
+#qc-resize {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 24px;
+  height: 24px;
+  color: var(--qc-text-subtle);
+  cursor: nwse-resize;
+  touch-action: none;
+  user-select: none;
+  z-index: 2;
+}
+#qc-resize::before {
+  content: "";
+  position: absolute;
+  top: 7px;
+  left: 7px;
+  width: 9px;
+  height: 9px;
+  border-top: 1.5px solid currentColor;
+  border-left: 1.5px solid currentColor;
+  border-top-left-radius: 2px;
+  opacity: 0.65;
+  transition: opacity 0.15s ease;
+}
+#qc-resize:hover { color: var(--qc-text); }
+#qc-resize:hover::before { opacity: 1; }
+
+/* Header phẳng, tối giản — có thể kéo di chuyển cửa sổ */
 .qc-header {
-  background: #0f172a;
-  color: #f8fafc;
-  padding: 10px 14px;
+  background: var(--qc-bg);
+  color: var(--qc-text);
+  padding: 10px 12px 10px 28px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+  border-bottom: 1px solid var(--qc-border);
+  cursor: grab;
+  user-select: none;
+  touch-action: none;
 }
+#qc-panel.dragging .qc-header { cursor: grabbing; }
 .qc-title {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-weight: 700;
-  font-size: 14px;
-}
-.qc-pill {
-  font-size: 11px;
+  min-width: 0;
   font-weight: 600;
-  padding: 2px 8px;
-  border-radius: 999px;
-  background: rgba(56, 189, 248, 0.18);
-  color: #7dd3fc;
+  font-size: 13.5px;
+  letter-spacing: -0.015em;
+}
+.qc-drag-icon {
+  color: var(--qc-text-subtle);
+  flex: 0 0 auto;
+  opacity: 0.7;
+}
+.qc-header:hover .qc-drag-icon { opacity: 1; }
+.qc-pill {
+  font-family: var(--qc-mono);
+  font-size: 11px;
+  font-weight: 500;
+  padding: 2px 7px;
+  border-radius: var(--qc-radius-sm);
+  background: var(--qc-surface-2);
+  color: var(--qc-text-muted);
+  border: 1px solid var(--qc-border);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 .qc-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
   background: transparent;
   border: 0;
-  color: #94a3b8;
-  font-size: 18px;
-  line-height: 1;
+  color: var(--qc-text-muted);
   cursor: pointer;
-  padding: 2px 6px;
-  border-radius: 6px;
+  padding: 0;
+  border-radius: var(--qc-radius);
+  transition: background 0.15s ease, color 0.15s ease;
 }
-.qc-close:hover { background: rgba(255, 255, 255, 0.1); color: #fff; }
+.qc-close:hover { background: var(--qc-surface-hover); color: var(--qc-text); }
+.qc-close:focus-visible { outline: 2px solid var(--qc-focus); outline-offset: -1px; }
 
-/* Tabs */
+/* Tabs — đường gạch mảnh 2px tối giản */
 .qc-tabs {
   display: flex;
-  background: #1e293b;
-  padding: 0 10px;
+  background: var(--qc-bg);
+  padding: 0 12px;
   gap: 4px;
+  border-bottom: 1px solid var(--qc-border);
+  overflow-x: auto;
 }
 .qc-tab {
   background: transparent;
   border: 0;
-  color: #94a3b8;
-  padding: 8px 12px;
+  color: var(--qc-text-muted);
+  padding: 9px 12px;
   font-size: 12.5px;
-  font-weight: 600;
+  font-weight: 500;
+  white-space: nowrap;
   cursor: pointer;
   border-bottom: 2px solid transparent;
-  transition: color 0.15s;
+  margin-bottom: -1px;
+  transition: color 0.15s ease, border-color 0.15s ease;
 }
-.qc-tab:hover { color: #e2e8f0; }
+.qc-tab:hover { color: var(--qc-text); }
 .qc-tab.active {
-  color: #fff;
-  border-bottom-color: #38bdf8;
+  color: var(--qc-text);
+  font-weight: 600;
+  border-bottom-color: var(--qc-text);
 }
+.qc-tab:focus-visible { outline: 2px solid var(--qc-focus); outline-offset: -2px; }
 
-/* Status bar */
+/* Thanh trạng thái mảnh */
 .qc-statusbar {
-  background: #e2e8f0;
-  color: #334155;
-  font-size: 12px;
+  background: var(--qc-surface);
+  color: var(--qc-text-muted);
+  font-size: 11.5px;
   padding: 5px 14px;
   display: flex;
   justify-content: space-between;
   align-items: center;
   gap: 8px;
-  border-bottom: 1px solid #cbd5e1;
+  border-bottom: 1px solid var(--qc-border);
 }
-.qc-statusbar.err { background: #fee2e2; color: #991b1b; }
-.qc-statusbar.ok { background: #dcfce7; color: #166534; }
+#qc-frame-now {
+  font-family: var(--qc-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 11px;
+  color: var(--qc-text-subtle);
+  white-space: nowrap;
+}
+.qc-statusbar.err { background: var(--qc-high-bg); color: var(--qc-high); }
+.qc-statusbar.ok { background: var(--qc-ok-bg); color: var(--qc-ok); }
+#qc-floating-selection {
+  margin-top: 8px;
+  padding-top: 7px;
+  border-top: 1px solid var(--qc-border);
+  color: var(--qc-text-muted);
+  font-size: 11.5px;
+  line-height: 1.4;
+}
+#qc-lidar-preview {
+  margin-bottom: 8px;
+  padding: 6px 10px;
+  border-radius: var(--qc-radius);
+  background: var(--qc-low-bg);
+  color: var(--qc-low);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+}
 
-/* Body */
+/* Thân popup */
 .qc-body {
   flex: 1;
+  min-height: 0;
   overflow-y: auto;
   padding: 12px 14px;
+  background: var(--qc-surface);
 }
 .qc-tab-pane { display: none; }
 .qc-tab-pane.active { display: block; }
 
-/* Controls & cards */
+/* Khối nội dung phẳng viền mảnh */
 .qc-card {
-  background: #fff;
-  border: 1px solid #e2e8f0;
-  border-radius: 10px;
+  background: var(--qc-bg);
+  border: 1px solid var(--qc-border);
+  border-radius: var(--qc-radius-lg);
   padding: 10px 12px;
   margin-bottom: 10px;
 }
+.qc-card:last-child { margin-bottom: 0; }
 .qc-row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  margin-bottom: 6px;
+  margin-bottom: 7px;
 }
 .qc-row:last-child { margin-bottom: 0; }
+.qc-frame-filter-row { margin-bottom: 8px; }
 .qc-field {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 6px;
   font-size: 12px;
-  color: #475569;
+  color: var(--qc-text-muted);
 }
-.qc-input, .qc-select {
-  border: 1px solid #cbd5e1;
-  border-radius: 6px;
+.qc-field input[type="checkbox"] {
+  accent-color: var(--qc-accent);
+  cursor: pointer;
+}
+
+/* Inputs & Selects */
+.qc-input,
+.qc-select {
+  border: 1px solid var(--qc-border-strong);
+  border-radius: var(--qc-radius);
   padding: 4px 8px;
-  font-size: 12.5px;
-  background: #fff;
-  color: #0f172a;
+  font-size: 12px;
+  background: var(--qc-bg);
+  color: var(--qc-text);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
-.qc-input:focus, .qc-select:focus {
-  outline: 2px solid #38bdf8;
-  border-color: #0284c7;
+.qc-input:focus,
+.qc-select:focus {
+  outline: none;
+  border-color: var(--qc-focus);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--qc-focus) 20%, transparent);
 }
+
+/* Buttons — to rõ, nổi bật và dễ bấm */
 .qc-btn {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  border: 1px solid #cbd5e1;
-  background: #fff;
-  color: #1e293b;
-  border-radius: 7px;
-  padding: 5px 11px;
-  font-size: 12.5px;
+  justify-content: center;
+  gap: 6px;
+  min-height: 33px;
+  border: 1px solid var(--qc-border-strong);
+  background: var(--qc-bg);
+  color: var(--qc-text);
+  border-radius: var(--qc-radius);
+  padding: 6px 14px;
+  font-size: 13px;
   font-weight: 600;
   cursor: pointer;
-  transition: background 0.12s;
+  transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease, box-shadow 0.14s ease;
 }
-.qc-btn:hover { background: #f1f5f9; }
+.qc-btn svg { flex: 0 0 auto; }
+.qc-btn:hover { background: var(--qc-surface-hover); border-color: var(--qc-text-subtle); }
+.qc-btn:focus-visible { outline: 2px solid var(--qc-focus); outline-offset: 1px; }
+.qc-btn:disabled { opacity: 0.45; cursor: not-allowed; }
 .qc-btn.primary {
-  background: #2563eb;
-  border-color: #2563eb;
-  color: #fff;
+  background: var(--qc-accent);
+  border-color: var(--qc-accent);
+  color: var(--qc-accent-fg);
+  font-weight: 600;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.14);
 }
-.qc-btn.primary:hover { background: #1d4ed8; }
+.qc-btn.primary:hover {
+  background: var(--qc-accent-hover);
+  border-color: var(--qc-accent-hover);
+}
 .qc-btn.danger {
-  color: #dc2626;
-  border-color: #fecaca;
+  color: var(--qc-high);
+  border-color: var(--qc-high-border);
 }
-.qc-btn.danger:hover { background: #fef2f2; }
-.qc-btn.sm { padding: 3px 8px; font-size: 11.5px; }
+.qc-btn.danger:hover { background: var(--qc-high-bg); }
+.qc-btn.sm { min-height: 28px; padding: 4px 11px; font-size: 12px; font-weight: 600; }
 
-/* Summary metrics */
+/* Metrics Strip — kiểu Swiss grid gọn nhẹ */
 .qc-metrics {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
-  gap: 8px;
+  gap: 0;
   margin-bottom: 10px;
+  background: var(--qc-bg);
+  border: 1px solid var(--qc-border);
+  border-radius: var(--qc-radius-lg);
+  overflow: hidden;
 }
 .qc-metric {
-  background: #fff;
-  border: 1px solid #e2e8f0;
-  border-radius: 8px;
-  padding: 7px 9px;
-  text-align: center;
+  padding: 8px 10px;
+  text-align: left;
+  border-right: 1px solid var(--qc-border);
 }
-.qc-metric .val { font-size: 18px; font-weight: 700; color: #0f172a; line-height: 1.1; }
-.qc-metric .lbl { font-size: 11px; color: #64748b; margin-top: 2px; }
-.qc-metric.high .val { color: #dc2626; }
-.qc-metric.med .val { color: #d97706; }
-.qc-metric.ok .val { color: #16a34a; }
+.qc-metric:last-child { border-right: 0; }
+.qc-metric .val {
+  font-family: var(--qc-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--qc-text);
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+}
+.qc-metric .lbl {
+  font-size: 11px;
+  color: var(--qc-text-subtle);
+  margin-top: 2px;
+}
+.qc-metric.high .val { color: var(--qc-high); }
+.qc-metric.med .val { color: var(--qc-med); }
+.qc-metric.ok .val { color: var(--qc-ok); }
 
 /* Filter chips */
 .qc-chips {
@@ -248,120 +466,198 @@
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  padding: 3px 9px;
-  border-radius: 999px;
-  border: 1px solid #cbd5e1;
-  background: #fff;
+  padding: 3px 8px;
+  border-radius: var(--qc-radius);
+  border: 1px solid var(--qc-border);
+  background: var(--qc-bg);
   font-size: 11.5px;
-  font-weight: 600;
-  color: #334155;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: var(--qc-text-muted);
   cursor: pointer;
+  transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
 }
-.qc-chip .dot { width: 7px; height: 7px; border-radius: 50%; }
+.qc-chip:hover {
+  background: var(--qc-surface-hover);
+  color: var(--qc-text);
+}
+.qc-chip .dot { width: 6px; height: 6px; border-radius: 50%; flex: 0 0 auto; }
 .qc-chip.active {
-  background: #0f172a;
-  color: #fff;
-  border-color: #0f172a;
+  background: var(--qc-accent);
+  color: var(--qc-accent-fg);
+  border-color: var(--qc-accent);
 }
 
 /* Segmented toggle */
 .qc-seg {
   display: inline-flex;
-  background: #e2e8f0;
-  border-radius: 7px;
+  background: var(--qc-surface-2);
+  border: 1px solid var(--qc-border);
+  border-radius: var(--qc-radius);
   padding: 2px;
 }
 .qc-seg button {
   border: 0;
   background: transparent;
-  padding: 4px 10px;
+  padding: 5px 11px;
   font-size: 12px;
-  font-weight: 600;
-  color: #475569;
-  border-radius: 5px;
+  font-weight: 500;
+  color: var(--qc-text-muted);
+  border-radius: 4px;
   cursor: pointer;
+  transition: background 0.14s ease, color 0.14s ease;
 }
+.qc-seg button:hover { color: var(--qc-text); }
 .qc-seg button.active {
-  background: #fff;
-  color: #0f172a;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
+  background: var(--qc-bg);
+  color: var(--qc-text);
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
 }
 
-/* Frame group */
+/* Phân trang & nhóm frame */
+.qc-page-nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 6px 10px;
+  margin-bottom: 8px;
+  border: 1px solid var(--qc-border);
+  border-radius: var(--qc-radius-lg);
+  background: var(--qc-bg);
+  color: var(--qc-text-muted);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+}
+#qc-results > .qc-page-nav { position: sticky; top: 0; z-index: 1; }
+.qc-page-buttons { display: flex; gap: 5px; }
+
 .qc-frame-group {
-  border: 1px solid #cbd5e1;
-  border-radius: 9px;
-  background: #fff;
+  border: 1px solid var(--qc-border);
+  border-radius: var(--qc-radius-lg);
+  background: var(--qc-bg);
   margin-bottom: 8px;
   overflow: hidden;
 }
 .qc-frame-head {
   display: flex;
+  width: 100%;
   justify-content: space-between;
   align-items: center;
-  padding: 7px 11px;
-  background: #f1f5f9;
+  gap: 8px;
+  border: 0;
+  padding: 7px 10px;
+  background: var(--qc-bg);
   cursor: pointer;
-  font-weight: 700;
-  font-size: 12.5px;
-  color: #0f172a;
+  font-weight: 600;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--qc-text);
+  text-align: left;
   user-select: none;
+  transition: background 0.14s ease;
 }
-.qc-frame-head:hover { background: #e2e8f0; }
-.qc-frame-body { padding: 6px 8px; }
-.qc-frame-group.collapsed .qc-frame-body { display: none; }
+.qc-frame-head:hover { background: var(--qc-surface-hover); }
+.qc-frame-head:focus-visible { outline: 2px solid var(--qc-focus); outline-offset: -2px; }
+.qc-frame-head[aria-expanded="true"] { border-bottom: 1px solid var(--qc-border); }
+.qc-frame-arrow {
+  display: inline-block;
+  color: var(--qc-text-subtle);
+  transition: transform 0.14s ease;
+}
+.qc-frame-head[aria-expanded="true"] .qc-frame-arrow { transform: rotate(90deg); }
+.qc-frame-count {
+  color: var(--qc-text-muted);
+  text-align: right;
+  font-family: var(--qc-mono);
+  font-size: 11.5px;
+  font-weight: 500;
+}
+.qc-frame-count.high { color: var(--qc-high); font-weight: 600; }
+.qc-frame-body {
+  padding: 6px 8px;
+  background: var(--qc-surface);
+}
+#qc-results .qc-frame-body[hidden] { display: none; }
 
 /* Issue item */
 .qc-issue {
-  border: 1px solid #e2e8f0;
-  border-left: 4px solid #94a3b8;
-  border-radius: 7px;
-  padding: 7px 10px;
+  border: 1px solid var(--qc-border);
+  border-left: 3px solid var(--qc-border-strong);
+  border-radius: var(--qc-radius);
+  padding: 8px 10px;
   margin-bottom: 6px;
-  background: #fff;
+  background: var(--qc-bg);
   cursor: pointer;
-  transition: background 0.12s, border-color 0.12s, transform 0.1s;
+  transition: background 0.12s ease, border-color 0.12s ease;
 }
 .qc-issue:last-child { margin-bottom: 0; }
 .qc-issue:hover {
-  background: #f8fafc;
-  border-color: #94a3b8;
+  background: var(--qc-surface-hover);
+  border-color: var(--qc-border-strong);
 }
-.qc-issue.sev-high { border-left-color: #dc2626; }
-.qc-issue.sev-medium { border-left-color: #f59e0b; }
-.qc-issue.sev-low { border-left-color: #0284c7; }
+.qc-issue.sev-high { border-left-color: var(--qc-high); }
+.qc-issue.sev-medium { border-left-color: var(--qc-med); }
+.qc-issue.sev-low { border-left-color: var(--qc-low); }
 .qc-issue-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
+  display: grid;
   gap: 6px;
-  flex-wrap: wrap;
-  margin-bottom: 3px;
+  margin-bottom: 4px;
 }
-.qc-badges { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+.qc-badges { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.qc-issue-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.qc-issue-actions { display: flex; flex: 0 0 auto; align-items: center; gap: 5px; white-space: nowrap; }
 .qc-badge {
-  font-size: 11px;
-  font-weight: 700;
-  padding: 1px 7px;
-  border-radius: 5px;
-  color: #fff;
+  font-size: 10.5px;
+  font-weight: 600;
+  padding: 1px 6px;
+  border-radius: 4px;
+  color: #ffffff;
+  letter-spacing: 0.01em;
 }
-.qc-badge.cls { background: #334155; }
-.qc-badge.id { background: #e2e8f0; color: #0f172a; font-family: ui-monospace, Consolas, monospace; }
-.qc-badge.sev-high { background: #fee2e2; color: #b91c1c; }
-.qc-badge.sev-medium { background: #fef3c7; color: #b45309; }
-.qc-badge.sev-low { background: #e0f2fe; color: #0369a1; }
-.qc-issue-msg { font-size: 12.5px; color: #0f172a; font-weight: 500; }
-.qc-issue-hint { font-size: 11.5px; color: #64748b; margin-top: 2px; }
+.qc-badge.cls {
+  background: var(--qc-surface-2);
+  color: var(--qc-text);
+  border: 1px solid var(--qc-border);
+}
+.qc-badge.id {
+  background: transparent;
+  color: var(--qc-text-muted);
+  border: 1px solid var(--qc-border);
+  font-family: var(--qc-mono);
+  font-variant-numeric: tabular-nums;
+}
+.qc-badge.sev-high { background: var(--qc-high-bg); color: var(--qc-high); }
+.qc-badge.sev-medium { background: var(--qc-med-bg); color: var(--qc-med); }
+.qc-badge.sev-low { background: var(--qc-low-bg); color: var(--qc-low); }
+.qc-issue-msg {
+  font-size: 12px;
+  color: var(--qc-text);
+  font-weight: 500;
+  line-height: 1.45;
+}
+.qc-issue-hint {
+  font-size: 11px;
+  color: var(--qc-text-subtle);
+  margin-top: 3px;
+}
 
 /* Profile editor */
+.qc-tab-pane[data-pane="profile"] { --qc-profile-control-height: 24px; }
+.qc-tab-pane[data-pane="profile"] :is(.qc-input, .qc-select, .qc-btn) {
+  height: var(--qc-profile-control-height);
+  padding-block: 0;
+}
 .qc-sec-title {
-  font-weight: 700;
-  font-size: 12.5px;
-  color: #0f172a;
+  font-weight: 600;
+  font-size: 12px;
+  color: var(--qc-text);
+  letter-spacing: -0.01em;
   margin: 0 0 8px 0;
-  padding-bottom: 4px;
-  border-bottom: 1px solid #e2e8f0;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--qc-border);
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -371,25 +667,1159 @@
   grid-template-columns: 1fr 1fr;
   gap: 8px;
 }
+.qc-overlap-pairs { grid-column: 1 / -1; }
+.qc-overlap-pairs .qc-input { flex: 1; min-width: 0; }
+@container qc-popup (max-width: 410px) {
+  .qc-grid2 { grid-template-columns: minmax(0, 1fr); }
+  .qc-overlap-pairs { display: block; }
+  .qc-overlap-pairs .qc-input { display: block; width: 100%; margin-top: 4px; }
+  .qc-metrics { grid-template-columns: repeat(2, 1fr); }
+  .qc-metric:nth-child(2) { border-right: 0; }
+  .qc-metric:nth-child(1),
+  .qc-metric:nth-child(2) { border-bottom: 1px solid var(--qc-border); }
+}
 .qc-table {
   width: 100%;
   border-collapse: collapse;
   font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
 }
-.qc-table th, .qc-table td {
-  border-bottom: 1px solid #e2e8f0;
-  padding: 4px 3px;
+.qc-table th,
+.qc-table td {
+  border-bottom: 1px solid var(--qc-border);
+  padding: 5px 4px;
   text-align: left;
   vertical-align: middle;
 }
-.qc-table th { color: #64748b; font-weight: 700; font-size: 11px; }
-.qc-table input[type="number"] { width: 46px; padding: 2px 4px; font-size: 11.5px; }
-.qc-table input[type="text"] { width: 92px; padding: 2px 4px; font-size: 11.5px; }
+.qc-table th {
+  color: var(--qc-text-subtle);
+  font-weight: 600;
+  font-size: 10.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+.qc-table th:first-child { width: 28%; min-width: 150px; }
+.qc-table input[type="number"] {
+  width: 46px;
+  padding: 2px 4px;
+  font-size: 11.5px;
+  font-family: var(--qc-mono);
+}
 .qc-table select { padding: 2px 3px; font-size: 11.5px; }
+.qc-table .c-name {
+  display: block;
+  width: 100%;
+  min-height: var(--qc-profile-control-height);
+  field-sizing: content;
+  resize: none;
+  overflow-wrap: anywhere;
+  padding: 5px 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-size: inherit;
+  line-height: 14px;
+}
+.qc-table .c-name:focus-visible { outline: 2px solid var(--qc-focus); outline-offset: 1px; }
 .qc-empty {
   text-align: center;
-  padding: 24px 12px;
-  color: #64748b;
+  padding: 28px 12px;
+  color: var(--qc-text-subtle);
 }
-.qc-help-list { padding-left: 18px; margin: 4px 0; color: #334155; }
-.qc-help-list li { margin-bottom: 4px; }
+.qc-help-list { padding-left: 16px; margin: 4px 0; color: var(--qc-text-muted); }
+.qc-help-list li { margin-bottom: 5px; }
+.qc-help-list code {
+  font-family: var(--qc-mono);
+  font-size: 11px;
+  background: var(--qc-surface-2);
+  padding: 1px 5px;
+  border-radius: 4px;
+}
+
+/* Tab Hiển thị CVAT */
+.qc-disp-note {
+  margin-top: 6px;
+  font-size: 11.5px;
+  color: var(--qc-text-subtle);
+  line-height: 1.45;
+}
+.qc-disp-controls { margin-top: 8px; }
+.qc-color-input {
+  width: 26px;
+  height: 24px;
+  padding: 1px;
+  border: 1px solid var(--qc-border-strong);
+  border-radius: var(--qc-radius-sm);
+  background: var(--qc-bg);
+  cursor: pointer;
+}
+.qc-color-hex {
+  font-size: 11px;
+  font-family: var(--qc-mono);
+  background: var(--qc-surface-2);
+  color: var(--qc-text);
+  padding: 2px 6px;
+  border-radius: 4px;
+  border: 1px solid var(--qc-border);
+}
+.qc-range-val {
+  min-width: 34px;
+  font-size: 11.5px;
+  font-family: var(--qc-mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--qc-text-muted);
+  text-align: right;
+}
+.qc-swatches {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+}
+.qc-swatch {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 2px solid var(--qc-border);
+  cursor: pointer;
+  padding: 0;
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+.qc-swatch:hover { transform: scale(1.12); }
+.qc-swatch:focus-visible { outline: 2px solid var(--qc-focus); outline-offset: 2px; }
+.qc-swatch.active {
+  border-color: var(--qc-text);
+  box-shadow: 0 0 0 2px var(--qc-focus);
+}
+.qc-disp-status {
+  font-size: 11.5px;
+  color: var(--qc-text-muted);
+  flex: 1;
+  min-width: 0;
+}
+
+/* Mục thu gọn Tùy chọn nâng cao */
+.qc-advanced {
+  margin-top: 8px;
+  padding-top: 7px;
+  border-top: 1px dashed var(--qc-border);
+}
+.qc-advanced > summary {
+  cursor: pointer;
+  user-select: none;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--qc-text-muted);
+  list-style: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 0;
+}
+.qc-advanced > summary::-webkit-details-marker { display: none; }
+.qc-advanced > summary::before {
+  content: "▸";
+  font-size: 11px;
+  color: var(--qc-text-subtle);
+  transition: transform 0.14s ease;
+}
+.qc-advanced[open] > summary::before { transform: rotate(90deg); }
+.qc-advanced > summary:hover { color: var(--qc-text); }
+.qc-advanced-body {
+  margin-top: 8px;
+  padding: 8px 10px;
+  border-radius: var(--qc-radius);
+  background: var(--qc-surface);
+  border: 1px solid var(--qc-border);
+}
+
+/* Sub-tabs & Theme Picker trong tab Cài đặt */
+.qc-subtabs {
+  display: flex;
+  gap: 4px;
+  padding: 3px;
+  margin-bottom: 10px;
+  background: var(--qc-surface-2);
+  border: 1px solid var(--qc-border);
+  border-radius: var(--qc-radius-lg);
+}
+.qc-subtab {
+  flex: 1;
+  border: 0;
+  background: transparent;
+  color: var(--qc-text-muted);
+  padding: 7px 10px;
+  font-size: 12.5px;
+  font-weight: 600;
+  border-radius: var(--qc-radius);
+  cursor: pointer;
+  transition: background 0.14s ease, color 0.14s ease;
+}
+.qc-subtab:hover { color: var(--qc-text); }
+.qc-subtab.active {
+  background: var(--qc-bg);
+  color: var(--qc-text);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+}
+.qc-subpane { display: none; }
+.qc-subpane.active { display: block; }
+
+.qc-theme-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+@container qc-popup (max-width: 410px) {
+  .qc-theme-grid { grid-template-columns: 1fr; }
+}
+.qc-theme-option {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  width: 100%;
+  padding: 11px 12px;
+  text-align: left;
+  background: var(--qc-surface);
+  border: 2px solid var(--qc-border);
+  border-radius: var(--qc-radius-lg);
+  color: var(--qc-text);
+  cursor: pointer;
+  transition: border-color 0.14s ease, background 0.14s ease, transform 0.14s ease;
+}
+.qc-theme-option:hover {
+  border-color: var(--qc-border-strong);
+  background: var(--qc-surface-hover);
+}
+.qc-theme-option.active {
+  border-color: var(--qc-focus);
+  background: var(--qc-bg);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--qc-focus) 20%, transparent);
+}
+.qc-theme-swatch {
+  display: flex;
+  gap: 4px;
+  width: 100%;
+  height: 22px;
+  padding: 3px;
+  border-radius: 4px;
+}
+.qc-theme-swatch span { flex: 1; height: 100%; }
+.qc-theme-swatch-minimal {
+  background: #f4f4f5;
+  border: 1px solid #d4d4d8;
+}
+.qc-theme-swatch-minimal span:nth-child(1) { background: #ffffff; border: 1px solid #e4e4e7; }
+.qc-theme-swatch-minimal span:nth-child(2) { background: #18181b; }
+.qc-theme-swatch-minimal span:nth-child(3) { background: #2563eb; }
+.qc-theme-swatch-8bit {
+  background: #101216;
+  border: 2px solid #484D5B;
+  border-radius: 0;
+}
+.qc-theme-swatch-8bit span:nth-child(1) { background: #D9A05B; }
+.qc-theme-swatch-8bit span:nth-child(2) { background: #6EA87A; }
+.qc-theme-swatch-8bit span:nth-child(3) { background: #C46555; }
+.qc-theme-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.qc-theme-meta strong { font-size: 12.5px; color: var(--qc-text); }
+.qc-theme-meta small { font-size: 11px; color: var(--qc-text-subtle); line-height: 1.35; }
+.qc-muted-row { opacity: 0.48; }
+
+/* ==========================================================================
+   THEME OPTION 2: Matte 8-Bit Retro 3D (tuân thủ docs/DESIGN_SYSTEM_8BIT.md)
+   Vuông tuyệt đối, bảng màu than nhám + 3 màu nhấn trầm, khối 3D cứng & steps()
+   ========================================================================== */
+@keyframes qc-8bit-pop {
+  0% { opacity: 0; transform: translate(0, 14px) scale(0.96); }
+  50% { opacity: 1; transform: translate(0, -2px) scale(1.01); }
+  100% { opacity: 1; transform: translate(0, 0) scale(1); }
+}
+@keyframes qc-8bit-tab-in {
+  0% { opacity: 0; transform: translateY(6px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+@keyframes qc-8bit-blink {
+  0%, 49% { opacity: 1; }
+  50%, 100% { opacity: 0.35; }
+}
+@keyframes qc-8bit-amber-pulse {
+  0%, 100% { border-color: #D9A05B; }
+  50% { border-color: #8F632E; }
+}
+@keyframes qc-8bit-stripe {
+  0% { background-position: 0 0; }
+  100% { background-position: 24px 0; }
+}
+
+#qc-root.qc-theme-8bit {
+  --bg-deep: #101216;
+  --bg: #17191E;
+  --panel: #21242C;
+  --panel-2: #2A2E38;
+  --ink: #EAE6D8;
+  --ink-dim: #A09D91;
+  --border: #484D5B;
+  --border-light: #6C7284;
+  --shadow: #0B0C0F;
+  --amber: #D9A05B;
+  --sage: #6EA87A;
+  --brick: #C46555;
+
+  --qc-bg: var(--panel);
+  --qc-surface: var(--bg);
+  --qc-surface-2: var(--bg-deep);
+  --qc-surface-hover: var(--panel-2);
+  --qc-border: var(--border);
+  --qc-border-strong: var(--border-light);
+  --qc-text: var(--ink);
+  --qc-text-muted: var(--ink-dim);
+  --qc-text-subtle: var(--ink-dim);
+  --qc-accent: var(--amber);
+  --qc-accent-hover: #E5B272;
+  --qc-accent-fg: #101216;
+  --qc-focus: var(--amber);
+  --qc-high: var(--brick);
+  --qc-high-bg: rgba(196, 101, 85, 0.16);
+  --qc-high-border: var(--brick);
+  --qc-med: var(--amber);
+  --qc-med-bg: rgba(217, 160, 91, 0.16);
+  --qc-med-border: var(--amber);
+  --qc-low: #8BA8C4;
+  --qc-low-bg: rgba(139, 168, 196, 0.14);
+  --qc-ok: var(--sage);
+  --qc-ok-bg: rgba(110, 168, 122, 0.16);
+  --qc-ok-dot: var(--sage);
+  --qc-sans: "IBM Plex Mono", Consolas, "Courier New", ui-monospace, monospace;
+  --qc-mono: "IBM Plex Mono", Consolas, "Courier New", ui-monospace, monospace;
+  font-size: 13px;
+}
+
+/* Vuông tuyệt đối trên toàn bộ phần tử trong chế độ 8-Bit */
+#qc-root.qc-theme-8bit,
+#qc-root.qc-theme-8bit * {
+  border-radius: 0 !important;
+  font-family: var(--qc-sans);
+}
+
+/* Nút mở nổi 8-bit 3D to rõ */
+#qc-root.qc-theme-8bit #qc-fab {
+  height: 46px;
+  padding: 0 20px;
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  background: var(--panel);
+  color: var(--ink);
+  border: 2px solid var(--amber);
+  box-shadow: 5px 5px 0 var(--shadow), inset 2px 2px 0 rgba(234, 230, 216, 0.12), inset -2px -2px 0 rgba(0, 0, 0, 0.45);
+  transition: transform 0.12s steps(2), box-shadow 0.12s steps(2), background 0.12s steps(2);
+  animation: qc-8bit-amber-pulse 2.8s steps(4) infinite;
+}
+#qc-root.qc-theme-8bit #qc-fab:hover {
+  background: var(--panel-2);
+  transform: translate(-2px, -2px);
+  box-shadow: 7px 7px 0 var(--shadow), inset 2px 2px 0 rgba(234, 230, 216, 0.16), inset -2px -2px 0 rgba(0, 0, 0, 0.45);
+}
+#qc-root.qc-theme-8bit #qc-fab:active {
+  transform: translate(3px, 3px);
+  box-shadow: 2px 2px 0 var(--shadow);
+}
+#qc-root.qc-theme-8bit #qc-fab .qc-fab-dot {
+  width: 9px;
+  height: 9px;
+  background: var(--sage);
+  box-shadow: 2px 2px 0 var(--shadow);
+  animation: qc-8bit-blink 1.4s steps(2) infinite;
+}
+#qc-root.qc-theme-8bit #qc-fab.has-err .qc-fab-dot { background: var(--brick); }
+#qc-root.qc-theme-8bit #qc-fab .qc-fab-badge {
+  background: var(--brick);
+  color: #101216;
+  border: 2px solid var(--shadow);
+  padding: 1px 7px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+/* Khung popup chính dạng khối 3D console nhám */
+#qc-root.qc-theme-8bit #qc-panel {
+  background: var(--bg);
+  border: 3px solid var(--border-light);
+  box-shadow: 8px 8px 0 var(--shadow), inset 2px 2px 0 rgba(234, 230, 216, 0.08), inset -2px -2px 0 rgba(0, 0, 0, 0.5);
+}
+#qc-root.qc-theme-8bit #qc-panel.open {
+  animation: qc-8bit-pop 0.22s steps(4) both;
+}
+#qc-root.qc-theme-8bit #qc-panel.dragging {
+  animation: none;
+  box-shadow: 12px 12px 0 var(--shadow);
+  border-color: var(--amber);
+}
+#qc-root.qc-theme-8bit .qc-header {
+  background: var(--bg-deep);
+  border-bottom: 2px solid var(--border);
+  padding: 12px 14px 12px 30px;
+}
+#qc-root.qc-theme-8bit .qc-title {
+  font-size: 14.5px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+#qc-root.qc-theme-8bit .qc-pill {
+  background: var(--panel);
+  color: var(--amber);
+  border: 2px solid var(--border);
+  box-shadow: 2px 2px 0 var(--shadow);
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 8px;
+}
+#qc-root.qc-theme-8bit .qc-close {
+  width: 32px;
+  height: 32px;
+  background: var(--panel);
+  border: 2px solid var(--border);
+  box-shadow: 2px 2px 0 var(--shadow);
+  color: var(--ink);
+  transition: transform 0.1s steps(2), box-shadow 0.1s steps(2), border-color 0.1s steps(2);
+}
+#qc-root.qc-theme-8bit .qc-close:hover {
+  border-color: var(--brick);
+  color: var(--brick);
+  transform: translate(-1px, -1px);
+  box-shadow: 3px 3px 0 var(--shadow);
+}
+#qc-root.qc-theme-8bit .qc-close:active {
+  transform: translate(2px, 2px);
+  box-shadow: none;
+}
+
+/* Tabs chính & Sub-tabs kiểu thẻ 8-bit nổi khối */
+#qc-root.qc-theme-8bit .qc-tabs {
+  background: var(--bg-deep);
+  border-bottom: 2px solid var(--border);
+  padding: 6px 12px 0;
+  gap: 6px;
+}
+#qc-root.qc-theme-8bit .qc-tab {
+  padding: 9px 14px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--ink-dim);
+  background: var(--bg);
+  border: 2px solid var(--border);
+  border-bottom: 0;
+  margin-bottom: -2px;
+  transition: transform 0.1s steps(2), color 0.1s steps(2), background 0.1s steps(2);
+}
+#qc-root.qc-theme-8bit .qc-tab:hover {
+  color: var(--ink);
+  background: var(--panel);
+  transform: translateY(-2px);
+}
+#qc-root.qc-theme-8bit .qc-tab.active {
+  color: var(--amber);
+  background: var(--panel);
+  border-color: var(--amber);
+  border-bottom: 2px solid var(--panel);
+}
+#qc-root.qc-theme-8bit .qc-tab-pane.active,
+#qc-root.qc-theme-8bit .qc-subpane.active {
+  animation: qc-8bit-tab-in 0.16s steps(3) both;
+}
+
+#qc-root.qc-theme-8bit .qc-subtabs {
+  background: var(--bg-deep);
+  border: 2px solid var(--border);
+  box-shadow: 4px 4px 0 var(--shadow);
+  padding: 4px;
+  gap: 5px;
+  margin-bottom: 12px;
+}
+#qc-root.qc-theme-8bit .qc-subtab {
+  padding: 8px 10px;
+  font-size: 12.5px;
+  border: 2px solid transparent;
+  transition: transform 0.1s steps(2), background 0.1s steps(2);
+}
+#qc-root.qc-theme-8bit .qc-subtab.active {
+  background: var(--panel-2);
+  color: var(--amber);
+  border-color: var(--amber);
+  box-shadow: 2px 2px 0 var(--shadow);
+}
+
+/* Statusbar & LiDAR loading bar kiểu pixel steps */
+#qc-root.qc-theme-8bit .qc-statusbar {
+  background: var(--panel);
+  border-bottom: 2px solid var(--border);
+  padding: 7px 14px;
+  font-size: 12px;
+}
+#qc-root.qc-theme-8bit #qc-lidar-preview {
+  padding: 8px 12px;
+  border: 2px solid var(--amber);
+  box-shadow: 4px 4px 0 var(--shadow);
+  color: var(--ink);
+  background: repeating-linear-gradient(
+    -45deg,
+    rgba(217, 160, 91, 0.16),
+    rgba(217, 160, 91, 0.16) 6px,
+    rgba(16, 18, 22, 0.65) 6px,
+    rgba(16, 18, 22, 0.65) 12px
+  );
+  background-size: 24px 24px;
+  animation: qc-8bit-stripe 0.8s steps(6) infinite;
+}
+
+/* Thân popup & Card 3D to thoáng */
+#qc-root.qc-theme-8bit .qc-body {
+  background: var(--bg);
+  padding: 14px 16px;
+}
+#qc-root.qc-theme-8bit .qc-card {
+  background: var(--panel);
+  border: 2px solid var(--border);
+  padding: 13px 15px;
+  margin-bottom: 12px;
+  box-shadow: 5px 5px 0 var(--shadow), inset 2px 2px 0 rgba(234, 230, 216, 0.06), inset -2px -2px 0 rgba(0, 0, 0, 0.38);
+}
+#qc-root.qc-theme-8bit .qc-sec-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--amber);
+  border-bottom: 2px solid var(--border);
+  padding-bottom: 7px;
+  margin-bottom: 10px;
+}
+
+/* Input & Select 8-bit chìm 3D (inset shadow) */
+#qc-root.qc-theme-8bit .qc-input,
+#qc-root.qc-theme-8bit .qc-select {
+  background: var(--bg-deep);
+  color: var(--ink);
+  border: 2px solid var(--border);
+  padding: 6px 9px;
+  font-size: 12.5px;
+  box-shadow: inset 2px 2px 0 var(--shadow);
+}
+#qc-root.qc-theme-8bit .qc-input:focus,
+#qc-root.qc-theme-8bit .qc-select:focus {
+  border-color: var(--amber);
+  box-shadow: inset 2px 2px 0 var(--shadow), 0 0 0 2px rgba(217, 160, 91, 0.25);
+}
+
+/* Nút bấm 8-bit 3D to rõ — nhấc khi hover, lún sâu khi bấm */
+#qc-root.qc-theme-8bit .qc-btn {
+  min-height: 38px;
+  padding: 8px 16px;
+  font-size: 13px;
+  font-weight: 700;
+  background: var(--panel-2);
+  color: var(--ink);
+  border: 2px solid var(--border-light);
+  box-shadow: 4px 4px 0 var(--shadow), inset 2px 2px 0 rgba(234, 230, 216, 0.12), inset -2px -2px 0 rgba(0, 0, 0, 0.4);
+  transition: transform 0.1s steps(2), box-shadow 0.1s steps(2), border-color 0.1s steps(2), background 0.1s steps(2);
+}
+#qc-root.qc-theme-8bit .qc-btn:hover:not(:disabled) {
+  background: #333845;
+  border-color: var(--amber);
+  transform: translate(-1px, -1px);
+  box-shadow: 5px 5px 0 var(--shadow), inset 2px 2px 0 rgba(234, 230, 216, 0.15), inset -2px -2px 0 rgba(0, 0, 0, 0.4);
+}
+#qc-root.qc-theme-8bit .qc-btn:active:not(:disabled) {
+  transform: translate(3px, 3px);
+  box-shadow: 1px 1px 0 var(--shadow);
+}
+#qc-root.qc-theme-8bit .qc-btn.primary {
+  background: var(--amber);
+  color: #101216;
+  border: 2px solid #F0C689;
+  border-right-color: #8F632E;
+  border-bottom-color: #8F632E;
+  box-shadow: 4px 4px 0 var(--shadow);
+}
+#qc-root.qc-theme-8bit .qc-btn.primary:hover:not(:disabled) {
+  background: #E5B272;
+  border-color: #F7D8A8;
+  border-right-color: #8F632E;
+  border-bottom-color: #8F632E;
+}
+#qc-root.qc-theme-8bit .qc-btn.danger {
+  background: var(--panel-2);
+  color: var(--brick);
+  border-color: var(--brick);
+}
+#qc-root.qc-theme-8bit .qc-btn.danger:hover:not(:disabled) {
+  background: var(--brick);
+  color: #101216;
+}
+#qc-root.qc-theme-8bit .qc-btn.sm {
+  min-height: 31px;
+  padding: 5px 12px;
+  font-size: 12px;
+  box-shadow: 3px 3px 0 var(--shadow), inset 1px 1px 0 rgba(234, 230, 216, 0.1), inset -1px -1px 0 rgba(0, 0, 0, 0.35);
+}
+#qc-root.qc-theme-8bit .qc-btn.sm:active:not(:disabled) {
+  transform: translate(2px, 2px);
+  box-shadow: 1px 1px 0 var(--shadow);
+}
+
+/* Metrics HUD 4 ô 3D riêng biệt */
+#qc-root.qc-theme-8bit .qc-metrics {
+  background: transparent;
+  border: 0;
+  gap: 8px;
+  overflow: visible;
+  margin-bottom: 12px;
+}
+#qc-root.qc-theme-8bit .qc-metric {
+  background: var(--panel);
+  border: 2px solid var(--border);
+  padding: 10px 12px;
+  box-shadow: 4px 4px 0 var(--shadow), inset 2px 2px 0 rgba(234, 230, 216, 0.06), inset -2px -2px 0 rgba(0, 0, 0, 0.35);
+  transition: transform 0.12s steps(2), box-shadow 0.12s steps(2), border-color 0.12s steps(2);
+}
+#qc-root.qc-theme-8bit .qc-metric:hover {
+  transform: translate(-2px, -2px);
+  border-color: var(--amber);
+  box-shadow: 6px 6px 0 var(--shadow);
+}
+#qc-root.qc-theme-8bit .qc-metric .val {
+  font-size: 20px;
+  font-weight: 700;
+}
+#qc-root.qc-theme-8bit .qc-metric .lbl {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+#qc-root.qc-theme-8bit .qc-metric.high { border-color: var(--brick); }
+#qc-root.qc-theme-8bit .qc-metric.med { border-color: var(--amber); }
+#qc-root.qc-theme-8bit .qc-metric.ok { border-color: var(--sage); }
+
+/* Chips, Segmented Toggle, Frame Group & Issue Card RPG 3D */
+#qc-root.qc-theme-8bit .qc-seg {
+  background: var(--bg-deep);
+  border: 2px solid var(--border);
+  box-shadow: 3px 3px 0 var(--shadow);
+  padding: 3px;
+}
+#qc-root.qc-theme-8bit .qc-seg button {
+  padding: 6px 12px;
+  font-size: 12px;
+  font-weight: 700;
+}
+#qc-root.qc-theme-8bit .qc-seg button.active {
+  background: var(--amber);
+  color: #101216;
+  box-shadow: none;
+}
+#qc-root.qc-theme-8bit .qc-chip {
+  padding: 5px 10px;
+  font-size: 12px;
+  font-weight: 700;
+  background: var(--panel);
+  border: 2px solid var(--border);
+  box-shadow: 3px 3px 0 var(--shadow);
+  transition: transform 0.1s steps(2), box-shadow 0.1s steps(2), border-color 0.1s steps(2);
+}
+#qc-root.qc-theme-8bit .qc-chip:hover {
+  transform: translate(-1px, -1px);
+  border-color: var(--amber);
+  box-shadow: 4px 4px 0 var(--shadow);
+}
+#qc-root.qc-theme-8bit .qc-chip.active {
+  background: var(--amber);
+  color: #101216;
+  border-color: #F0C689;
+}
+
+#qc-root.qc-theme-8bit .qc-page-nav {
+  background: var(--panel);
+  border: 2px solid var(--border);
+  box-shadow: 4px 4px 0 var(--shadow);
+  padding: 8px 11px;
+}
+#qc-root.qc-theme-8bit .qc-frame-group {
+  border: 2px solid var(--border);
+  box-shadow: 5px 5px 0 var(--shadow);
+  margin-bottom: 10px;
+  overflow: visible;
+}
+#qc-root.qc-theme-8bit .qc-frame-head {
+  background: var(--panel-2);
+  padding: 9px 12px;
+  font-size: 13px;
+  transition: background 0.1s steps(2);
+}
+#qc-root.qc-theme-8bit .qc-frame-head:hover { background: #333845; }
+#qc-root.qc-theme-8bit .qc-frame-arrow { transition: transform 0.1s steps(2); }
+#qc-root.qc-theme-8bit .qc-frame-body {
+  background: var(--bg);
+  padding: 8px 10px;
+}
+#qc-root.qc-theme-8bit .qc-issue {
+  background: var(--panel);
+  border: 2px solid var(--border);
+  border-left-width: 5px;
+  padding: 11px 13px;
+  margin-bottom: 8px;
+  box-shadow: 4px 4px 0 var(--shadow), inset 1px 1px 0 rgba(234, 230, 216, 0.05);
+  transition: transform 0.12s steps(2), box-shadow 0.12s steps(2), border-color 0.12s steps(2), background 0.12s steps(2);
+}
+#qc-root.qc-theme-8bit .qc-issue:hover {
+  background: var(--panel-2);
+  border-color: var(--amber);
+  transform: translate(-2px, -2px);
+  box-shadow: 6px 6px 0 var(--shadow);
+}
+#qc-root.qc-theme-8bit .qc-issue.sev-high { border-left-color: var(--brick); }
+#qc-root.qc-theme-8bit .qc-issue.sev-high:hover { border-color: var(--brick); }
+#qc-root.qc-theme-8bit .qc-issue.sev-medium { border-left-color: var(--amber); }
+#qc-root.qc-theme-8bit .qc-issue.sev-low { border-left-color: var(--sage); }
+#qc-root.qc-theme-8bit .qc-badge {
+  padding: 2px 7px;
+  font-size: 11px;
+  border: 1px solid rgba(0, 0, 0, 0.35);
+}
+
+/* Theme option cards trong Cài đặt khi ở chế độ 8-Bit */
+#qc-root.qc-theme-8bit .qc-theme-option {
+  background: var(--bg-deep);
+  border: 2px solid var(--border);
+  padding: 13px 14px;
+  box-shadow: 4px 4px 0 var(--shadow);
+  transition: transform 0.12s steps(2), box-shadow 0.12s steps(2), border-color 0.12s steps(2);
+}
+#qc-root.qc-theme-8bit .qc-theme-option:hover {
+  transform: translate(-2px, -2px);
+  border-color: var(--amber);
+  box-shadow: 6px 6px 0 var(--shadow);
+}
+#qc-root.qc-theme-8bit .qc-theme-option.active {
+  background: var(--panel-2);
+  border-color: var(--amber);
+  box-shadow: 5px 5px 0 var(--shadow);
+  animation: qc-8bit-amber-pulse 2.8s steps(4) infinite;
+}
+#qc-root.qc-theme-8bit .qc-swatch {
+  width: 24px;
+  height: 24px;
+  border: 2px solid var(--border-light);
+  box-shadow: 2px 2px 0 var(--shadow);
+}
+#qc-root.qc-theme-8bit .qc-swatch:hover { transform: translate(-1px, -1px); box-shadow: 3px 3px 0 var(--shadow); }
+#qc-root.qc-theme-8bit .qc-swatch.active { border-color: var(--amber); box-shadow: 0 0 0 2px var(--shadow), 3px 3px 0 var(--amber); }
+
+@media (prefers-reduced-motion: reduce) {
+  #qc-root *,
+  #qc-fab,
+  #qc-panel {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
+/* ==========================================================================
+   CVAT Dark Mode (chỉ áp dụng khi người dùng bật trong tab Hiển thị CVAT)
+   Không chạm tới #qc-root, không đảo màu <img> hoặc <canvas> 3D.
+   ========================================================================== */
+html.qc-cvat-dark,
+html.qc-cvat-dark body {
+  background-color: #0f1115 !important;
+  color: #e4e4e7 !important;
+  color-scheme: dark;
+}
+html.qc-cvat-dark .ant-layout,
+html.qc-cvat-dark .ant-layout-content,
+html.qc-cvat-dark .ant-layout-footer,
+html.qc-cvat-dark .cvat-jobs-page,
+html.qc-cvat-dark .cvat-tasks-page,
+html.qc-cvat-dark .cvat-projects-page,
+html.qc-cvat-dark .cvat-annotation-page {
+  background-color: #111318 !important;
+  color: #e4e4e7 !important;
+}
+html.qc-cvat-dark .ant-layout-header,
+html.qc-cvat-dark .ant-layout-sider,
+html.qc-cvat-dark .cvat-header,
+html.qc-cvat-dark .cvat-annotation-header,
+html.qc-cvat-dark .cvat-annotation-top-bar,
+html.qc-cvat-dark .cvat-objects-sidebar,
+html.qc-cvat-dark .cvat-canvas-controls-sidebar,
+html.qc-cvat-dark .cvat-tools-control,
+html.qc-cvat-dark .cvat-player-controls,
+html.qc-cvat-dark .cvat-canvas3d-header,
+html.qc-cvat-dark .cvat-canvas3d-perspective,
+html.qc-cvat-dark .cvat-canvas3d-orthographic-views {
+  background-color: #16181e !important;
+  border-color: #272a33 !important;
+  color: #e4e4e7 !important;
+}
+html.qc-cvat-dark .ant-card,
+html.qc-cvat-dark .ant-card-head,
+html.qc-cvat-dark .ant-card-body,
+html.qc-cvat-dark .ant-list-item,
+html.qc-cvat-dark .ant-collapse,
+html.qc-cvat-dark .ant-collapse-item,
+html.qc-cvat-dark .ant-collapse-header,
+html.qc-cvat-dark .ant-collapse-content,
+html.qc-cvat-dark .ant-table,
+html.qc-cvat-dark .ant-table-thead > tr > th,
+html.qc-cvat-dark .ant-table-tbody > tr > td,
+html.qc-cvat-dark .ant-modal-content,
+html.qc-cvat-dark .ant-modal-header,
+html.qc-cvat-dark .ant-modal-footer,
+html.qc-cvat-dark .ant-dropdown-menu,
+html.qc-cvat-dark .ant-popover-inner,
+html.qc-cvat-dark .ant-select-dropdown,
+html.qc-cvat-dark .ant-menu,
+html.qc-cvat-dark .cvat-job-item,
+html.qc-cvat-dark .cvat-task-item,
+html.qc-cvat-dark .cvat-objects-sidebar-state-item {
+  background-color: #1b1d24 !important;
+  border-color: #2c303a !important;
+  color: #e4e4e7 !important;
+}
+html.qc-cvat-dark .ant-table-tbody > tr:hover > td,
+html.qc-cvat-dark .ant-dropdown-menu-item:hover,
+html.qc-cvat-dark .ant-select-item-option-active,
+html.qc-cvat-dark .ant-select-item-option-selected {
+  background-color: #242833 !important;
+  color: #f4f4f5 !important;
+}
+html.qc-cvat-dark .ant-input,
+html.qc-cvat-dark .ant-input-affix-wrapper,
+html.qc-cvat-dark .ant-input-number,
+html.qc-cvat-dark .ant-input-number-input,
+html.qc-cvat-dark .ant-select-selector,
+html.qc-cvat-dark .ant-picker,
+html.qc-cvat-dark .ant-btn-default {
+  background-color: #111318 !important;
+  border-color: #343844 !important;
+  color: #f4f4f5 !important;
+}
+html.qc-cvat-dark .ant-btn-text,
+html.qc-cvat-dark .ant-btn-link,
+html.qc-cvat-dark .ant-typography,
+html.qc-cvat-dark .ant-tabs-tab,
+html.qc-cvat-dark .ant-menu-item,
+html.qc-cvat-dark .ant-dropdown-menu-item,
+html.qc-cvat-dark .ant-select-item,
+html.qc-cvat-dark .ant-checkbox-wrapper,
+html.qc-cvat-dark .ant-radio-wrapper,
+html.qc-cvat-dark .ant-form-item-label > label,
+html.qc-cvat-dark .ant-card-head-title,
+html.qc-cvat-dark .ant-modal-title,
+html.qc-cvat-dark .ant-collapse-header,
+html.qc-cvat-dark .ant-empty-description,
+html.qc-cvat-dark .cvat-text-color,
+html.qc-cvat-dark .cvat-black-color {
+  color: #e4e4e7 !important;
+}
+html.qc-cvat-dark .ant-tabs-tab-active .ant-tabs-tab-btn,
+html.qc-cvat-dark .ant-menu-item-selected,
+html.qc-cvat-dark .ant-btn-text:hover,
+html.qc-cvat-dark .ant-btn-default:hover {
+  color: #ffffff !important;
+}
+html.qc-cvat-dark .ant-btn-default:hover {
+  background-color: #242833 !important;
+  border-color: #4b5263 !important;
+}
+html.qc-cvat-dark .ant-divider {
+  border-color: #2c303a !important;
+}
+html.qc-cvat-dark .cvat-canvas-container {
+  background-color: #0b0c10 !important;
+}
+
+/* Nâng độ sáng cho các icon, nút công cụ, mũi tên & phân trang vốn có màu tối trên CVAT */
+html.qc-cvat-dark .anticon,
+html.qc-cvat-dark .ant-select-arrow,
+html.qc-cvat-dark .ant-select-clear,
+html.qc-cvat-dark .ant-modal-close,
+html.qc-cvat-dark .ant-modal-close-x,
+html.qc-cvat-dark .ant-collapse-expand-icon,
+html.qc-cvat-dark .ant-dropdown-trigger,
+html.qc-cvat-dark .ant-pagination-item-link,
+html.qc-cvat-dark .ant-pagination-item a,
+html.qc-cvat-dark .cvat-header .anticon,
+html.qc-cvat-dark .cvat-annotation-header .anticon,
+html.qc-cvat-dark .cvat-annotation-top-bar .anticon,
+html.qc-cvat-dark .cvat-player-controls .anticon,
+html.qc-cvat-dark .cvat-canvas-controls-sidebar .anticon,
+html.qc-cvat-dark .cvat-objects-sidebar .anticon,
+html.qc-cvat-dark .cvat-canvas3d-header .anticon {
+  color: #e4e4e7 !important;
+}
+html.qc-cvat-dark .ant-pagination-item {
+  background-color: #1b1d24 !important;
+  border-color: #343844 !important;
+}
+html.qc-cvat-dark .ant-pagination-item-active {
+  background-color: #272b36 !important;
+  border-color: #60a5fa !important;
+}
+html.qc-cvat-dark .ant-pagination-item-active a {
+  color: #ffffff !important;
+}
+html.qc-cvat-dark .ant-pagination-prev .ant-pagination-item-link,
+html.qc-cvat-dark .ant-pagination-next .ant-pagination-item-link {
+  background-color: #1b1d24 !important;
+  border-color: #343844 !important;
+}
+html.qc-cvat-dark .cvat-canvas-controls-sidebar svg,
+html.qc-cvat-dark .cvat-player-controls svg,
+html.qc-cvat-dark .cvat-annotation-header svg,
+html.qc-cvat-dark .cvat-annotation-top-bar svg,
+html.qc-cvat-dark .cvat-header svg,
+html.qc-cvat-dark .cvat-canvas3d-header svg,
+html.qc-cvat-dark .cvat-objects-sidebar .anticon svg,
+html.qc-cvat-dark .ant-btn:not(.ant-btn-primary) svg,
+html.qc-cvat-dark .ant-dropdown-menu svg {
+  color: #e4e4e7 !important;
+}
+html.qc-cvat-dark .cvat-canvas-controls-sidebar svg path:not([fill="none"]),
+html.qc-cvat-dark .cvat-canvas-controls-sidebar svg rect:not([fill="none"]),
+html.qc-cvat-dark .cvat-canvas-controls-sidebar svg circle:not([fill="none"]),
+html.qc-cvat-dark .cvat-canvas-controls-sidebar svg polygon:not([fill="none"]),
+html.qc-cvat-dark .cvat-player-controls svg path:not([fill="none"]),
+html.qc-cvat-dark .cvat-annotation-top-bar svg path:not([fill="none"]) {
+  fill: #e4e4e7 !important;
+}
+html.qc-cvat-dark .cvat-canvas-controls-sidebar svg [stroke]:not([stroke="none"]),
+html.qc-cvat-dark .cvat-player-controls svg [stroke]:not([stroke="none"]),
+html.qc-cvat-dark .cvat-annotation-top-bar svg [stroke]:not([stroke="none"]) {
+  stroke: #e4e4e7 !important;
+}
+html.qc-cvat-dark :not(#qc-root) svg [fill="#000"],
+html.qc-cvat-dark :not(#qc-root) svg [fill="#000000"],
+html.qc-cvat-dark :not(#qc-root) svg [fill="black"],
+html.qc-cvat-dark :not(#qc-root) svg [fill="#333"],
+html.qc-cvat-dark :not(#qc-root) svg [fill="#333333"],
+html.qc-cvat-dark :not(#qc-root) svg [fill="#262626"],
+html.qc-cvat-dark :not(#qc-root) svg [fill="#3d5467"],
+html.qc-cvat-dark :not(#qc-root) svg [fill="#434343"] {
+  fill: #e4e4e7 !important;
+}
+html.qc-cvat-dark :not(#qc-root) svg [stroke="#000"],
+html.qc-cvat-dark :not(#qc-root) svg [stroke="#000000"],
+html.qc-cvat-dark :not(#qc-root) svg [stroke="black"],
+html.qc-cvat-dark :not(#qc-root) svg [stroke="#333"],
+html.qc-cvat-dark :not(#qc-root) svg [stroke="#333333"],
+html.qc-cvat-dark :not(#qc-root) svg [stroke="#262626"],
+html.qc-cvat-dark :not(#qc-root) svg [stroke="#3d5467"] {
+  stroke: #e4e4e7 !important;
+}
+html.qc-cvat-dark .cvat-canvas-controls-sidebar .cvat-active-canvas-control,
+html.qc-cvat-dark .cvat-canvas-controls-sidebar .anticon:hover,
+html.qc-cvat-dark .cvat-player-controls .anticon:hover,
+html.qc-cvat-dark .cvat-annotation-top-bar .anticon:hover {
+  color: #38bdf8 !important;
+}
+html.qc-cvat-dark .cvat-canvas-controls-sidebar .cvat-active-canvas-control svg path:not([fill="none"]),
+html.qc-cvat-dark .cvat-canvas-controls-sidebar .anticon:hover svg path:not([fill="none"]),
+html.qc-cvat-dark .cvat-player-controls .anticon:hover svg path:not([fill="none"]) {
+  fill: #38bdf8 !important;
+}
+
+/* Sửa các vùng sáng/trắng cố định khiến icon & chữ trắng bị chìm trên CVAT Dark Mode */
+/* 1. Logo CVAT góc trên trái */
+html.qc-cvat-dark .cvat-logo-icon,
+html.qc-cvat-dark .cvat-logo-icon svg,
+html.qc-cvat-dark .cvat-header a[href="/"] svg {
+  filter: brightness(0) invert(0.92) !important;
+}
+
+/* 2. Nút active ở thanh công cụ trái (không bị nền trắng chìm icon) */
+html.qc-cvat-dark .cvat-canvas-controls-sidebar .cvat-active-canvas-control,
+html.qc-cvat-dark .cvat-canvas-controls-sidebar .ant-btn,
+html.qc-cvat-dark .cvat-canvas-controls-sidebar button {
+  background-color: #202430 !important;
+  border-color: #343a4a !important;
+}
+html.qc-cvat-dark .cvat-canvas-controls-sidebar .cvat-active-canvas-control {
+  background-color: #1e293b !important;
+  border: 1px solid #38bdf8 !important;
+  border-radius: 6px !important;
+}
+
+/* 3. Thanh Save / Undo / Redo và các nút điều khiển bị mờ */
+html.qc-cvat-dark .cvat-annotation-header-button,
+html.qc-cvat-dark .cvat-annotation-header-button span {
+  color: #e4e4e7 !important;
+}
+html.qc-cvat-dark .cvat-annotation-header-button[disabled],
+html.qc-cvat-dark .cvat-annotation-header-button-disabled {
+  opacity: 0.5 !important;
+}
+
+/* 4. Thanh zoom / điều hướng màu trắng nằm giữa trên khung 3D & tiêu đề Top/Side/Front */
+html.qc-cvat-dark .cvat-canvas3d-perspective-arrow-directions,
+html.qc-cvat-dark .cvat-canvas3d-perspective-directions,
+html.qc-cvat-dark .cvat-canvas3d-perspective-zoom,
+html.qc-cvat-dark .cvat-canvas3d-perspective-arrow-directions button,
+html.qc-cvat-dark .cvat-canvas3d-perspective-directions button,
+html.qc-cvat-dark .cvat-canvas3d-perspective-zoom button,
+html.qc-cvat-dark .cvat-canvas3d-perspective .ant-btn,
+html.qc-cvat-dark .cvat-canvas3d-fullsize .ant-btn,
+html.qc-cvat-dark [class*="canvas3d-perspective-"] {
+  background-color: #1c202a !important;
+  border-color: #343a4a !important;
+  color: #e4e4e7 !important;
+}
+
+/* 5. Cột ảnh camera (cam04, cam05, cam01...) — thanh tiêu đề nền xám sáng */
+html.qc-cvat-dark .cvat-context-image-wrapper,
+html.qc-cvat-dark .cvat-context-image-header,
+html.qc-cvat-dark .cvat-related-file-header,
+html.qc-cvat-dark .cvat-canvas-context-image-wrapper,
+html.qc-cvat-dark [class*="context-image"] > div:first-child,
+html.qc-cvat-dark [class*="related-file"] > div:first-child {
+  background-color: #1a1d24 !important;
+  border-color: #2c303a !important;
+  color: #f4f4f5 !important;
+}
+
+/* 6. Sidebar phải (Objects / Labels, Items: 15, thanh icon Lock/Occluded/Hide, nút thu gọn) */
+html.qc-cvat-dark .cvat-objects-sidebar,
+html.qc-cvat-dark .cvat-objects-sidebar-sider,
+html.qc-cvat-dark .cvat-objects-sidebar-tabs,
+html.qc-cvat-dark .cvat-objects-sidebar-states-header,
+html.qc-cvat-dark .cvat-objects-sidebar-state-item-header,
+html.qc-cvat-dark .cvat-objects-sidebar .ant-tabs-nav,
+html.qc-cvat-dark .cvat-objects-sidebar .ant-tabs-nav-wrap,
+html.qc-cvat-dark .cvat-objects-sidebar .ant-tabs-content-holder,
+html.qc-cvat-dark .cvat-objects-sidebar .ant-tabs-tab,
+html.qc-cvat-dark .cvat-objects-sidebar-sider-trigger,
+html.qc-cvat-dark .ant-layout-sider-trigger {
+  background-color: #171920 !important;
+  border-color: #2c303a !important;
+  color: #f4f4f5 !important;
+}
+html.qc-cvat-dark .cvat-objects-sidebar .ant-tabs-tab-active {
+  background-color: #222632 !important;
+}
+html.qc-cvat-dark .cvat-objects-sidebar-states-header > div,
+html.qc-cvat-dark .cvat-objects-sidebar-states-header .ant-row,
+html.qc-cvat-dark .cvat-objects-sidebar-states-header .ant-col {
+  background-color: #1d2029 !important;
+  color: #e4e4e7 !important;
+}
+html.qc-cvat-dark .cvat-objects-sidebar-states-header svg path:not([fill="none"]),
+html.qc-cvat-dark .cvat-objects-sidebar-sider-trigger svg path:not([fill="none"]) {
+  fill: #e4e4e7 !important;
+}
+
+/* 7. Mục Appearance (Label | Instance | Group & Checkbox) */
+html.qc-cvat-dark .ant-radio-button-wrapper {
+  background-color: #16181e !important;
+  border-color: #343844 !important;
+  color: #d4d4d8 !important;
+}
+html.qc-cvat-dark .ant-radio-button-wrapper:hover {
+  color: #ffffff !important;
+}
+html.qc-cvat-dark .ant-radio-button-wrapper-checked,
+html.qc-cvat-dark .ant-radio-button-wrapper-checked:not(.ant-radio-button-wrapper-disabled) {
+  background-color: #2563eb !important;
+  border-color: #3b82f6 !important;
+  color: #ffffff !important;
+}
+html.qc-cvat-dark .ant-checkbox-inner {
+  background-color: #16181e !important;
+  border-color: #525866 !important;
+}
+html.qc-cvat-dark .ant-checkbox-checked .ant-checkbox-inner {
+  background-color: #2563eb !important;
+  border-color: #3b82f6 !important;
+}
+
+/* 8. Nút tròn (+ / - / thu phóng / kéo) & icon bánh răng trên header camera (cam01..06) và khung 3D (Top/Side/Front/Perspective) */
+html.qc-cvat-dark .react-grid-item .ant-btn,
+html.qc-cvat-dark .react-grid-item .ant-btn-circle,
+html.qc-cvat-dark .react-grid-item .ant-btn-icon-only,
+html.qc-cvat-dark .cvat-canvas3d-header button,
+html.qc-cvat-dark .cvat-canvas3d-header .ant-btn,
+html.qc-cvat-dark .cvat-context-image-header button,
+html.qc-cvat-dark .cvat-related-file-header button,
+html.qc-cvat-dark [class*="canvas3d"] .ant-btn-circle,
+html.qc-cvat-dark [class*="context-image"] .ant-btn-circle,
+html.qc-cvat-dark [class*="context-image"] button,
+html.qc-cvat-dark [class*="related-file"] button,
+html.qc-cvat-dark .cvat-window-control,
+html.qc-cvat-dark [class*="window-header"] button,
+html.qc-cvat-dark [class*="grid-item"] header button {
+  background-color: #272c38 !important;
+  border: 1px solid #475063 !important;
+  color: #f4f4f5 !important;
+  opacity: 1 !important;
+}
+html.qc-cvat-dark .react-grid-item .ant-btn:hover,
+html.qc-cvat-dark .cvat-canvas3d-header button:hover,
+html.qc-cvat-dark [class*="context-image"] button:hover,
+html.qc-cvat-dark [class*="related-file"] button:hover {
+  background-color: #333b4d !important;
+  border-color: #38bdf8 !important;
+  color: #ffffff !important;
+}
+/* Icon SVG & ký hiệu (+ / - / bánh răng) bên trong header của camera và khung Top/Side/Front/LiDAR */
+html.qc-cvat-dark .react-grid-item .anticon,
+html.qc-cvat-dark .react-grid-item button svg,
+html.qc-cvat-dark .cvat-canvas3d-header .anticon,
+html.qc-cvat-dark .cvat-canvas3d-header svg,
+html.qc-cvat-dark [class*="context-image"] .anticon,
+html.qc-cvat-dark [class*="context-image"] svg,
+html.qc-cvat-dark [class*="related-file"] .anticon,
+html.qc-cvat-dark [class*="related-file"] svg {
+  color: #f4f4f5 !important;
+  opacity: 0.95 !important;
+}
+html.qc-cvat-dark .react-grid-item svg path:not([fill="none"]),
+html.qc-cvat-dark .cvat-canvas3d-header svg path:not([fill="none"]),
+html.qc-cvat-dark [class*="context-image"] svg path:not([fill="none"]),
+html.qc-cvat-dark [class*="related-file"] svg path:not([fill="none"]) {
+  fill: #f4f4f5 !important;
+}
+html.qc-cvat-dark .react-grid-item svg [stroke]:not([stroke="none"]),
+html.qc-cvat-dark .cvat-canvas3d-header svg [stroke]:not([stroke="none"]),
+html.qc-cvat-dark [class*="context-image"] svg [stroke]:not([stroke="none"]),
+html.qc-cvat-dark [class*="related-file"] svg [stroke]:not([stroke="none"]) {
+  stroke: #f4f4f5 !important;
+}
+/* Nút tròn dùng div/span với border-radius tròn trong thanh tiêu đề cửa sổ CVAT 3D */
+html.qc-cvat-dark .react-grid-item [class*="move"],
+html.qc-cvat-dark .react-grid-item [class*="expand"],
+html.qc-cvat-dark .react-grid-item [class*="collapse"],
+html.qc-cvat-dark .react-grid-item [class*="reset"],
+html.qc-cvat-dark .react-grid-item [class*="fullscreen"],
+html.qc-cvat-dark .react-grid-item [class*="close"],
+html.qc-cvat-dark .react-grid-item .cvat-canvas3d-header > div > span,
+html.qc-cvat-dark .react-grid-item .cvat-canvas3d-header > span {
+  background-color: #272c38 !important;
+  color: #f4f4f5 !important;
+}
+
+/* 9. Nhãn ID đối tượng (#14, #15...) & thẻ tag trong sidebar Objects */
+html.qc-cvat-dark .ant-tag,
+html.qc-cvat-dark .cvat-objects-sidebar-state-item .ant-tag,
+html.qc-cvat-dark .cvat-objects-sidebar-state-item-client-id,
+html.qc-cvat-dark .cvat-object-item-id,
+html.qc-cvat-dark .cvat-objects-sidebar-state-item .ant-badge-count,
+html.qc-cvat-dark .cvat-objects-sidebar-state-item > div:first-child b,
+html.qc-cvat-dark .cvat-objects-sidebar-state-item > div:first-child strong {
+  background-color: #272c38 !important;
+  border-color: #475063 !important;
+  color: #f8fafc !important;
+}
+html.qc-cvat-dark .cvat-objects-sidebar-state-item {
+  color: #e4e4e7 !important;
+}

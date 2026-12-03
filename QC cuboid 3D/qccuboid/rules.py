@@ -2,9 +2,11 @@
 from __future__ import annotations
 
 import json
+import math
 from pathlib import Path
 
 RULES_DIR = Path(__file__).resolve().parent.parent / "rules"
+DEFAULT_FLOATING_GAP_M = 0.35
 
 
 def norm(name: str) -> str:
@@ -90,4 +92,14 @@ def validate_profile(d: dict) -> list[str]:
         e.append("heading.ego_motion phải là 'median' hoặc 'none'")
     if not (d.get("dt_seconds", 0.5) > 0):
         e.append("dt_seconds phải > 0")
+    if "floating" in d:
+        cfg = d["floating"]
+        if not isinstance(cfg, dict):
+            e.append("floating phải là object JSON")
+        else:
+            if "enabled" in cfg and not isinstance(cfg["enabled"], bool):
+                e.append("floating.enabled phải là true hoặc false")
+            gap = cfg.get("max_gap_m", DEFAULT_FLOATING_GAP_M)
+            if not isinstance(gap, (int, float)) or isinstance(gap, bool) or not math.isfinite(gap) or gap < 0:
+                e.append("Khoảng hở tối đa phải là số không âm")
     return e
