@@ -250,8 +250,371 @@
     lidarDotEnabled: false,
     lidarDotColor: '#38bdf8',
     lidarDotSize: 2,
+    showDistanceHud: false,
+    showDistance3d: false,
+    showCamera2d: false,
   };
   let displayTimer = null;
+  let overlayRaf = null;
+  let calibrationData = null;
+
+  // ---------------- HUD khoảng cách LiDAR & chiếu box 3D lên 6 ảnh camera 2D (100% cục bộ, chỉ đọc)
+  const BOX_EDGES_FRONT = [[0, 1], [1, 2], [2, 3], [3, 0]];
+  const BOX_EDGES_OTHER = [[4, 5], [5, 6], [6, 7], [7, 4], [0, 4], [1, 5], [2, 6], [3, 7]];
+
+  function readLiveSceneCuboids() {
+    const annotation = findReduxStore()?.getState()?.annotation;
+    const frame = annotation?.player?.frame;
+    const annotations = annotation?.annotations;
+    if (!Number.isInteger(frame?.number) || !Array.isArray(annotations?.states)) return null;
+    const cuboids = [];
+    for (const s of annotations.states) {
+      if (s.frame !== frame.number || s.shapeType !== 'cuboid' || s.outside) continue;
+      const pts = s.points?.slice(0, 9);
+      if (!pts || pts.length !== 9 || !pts.every(Number.isFinite)) continue;
+      cuboids.push({
+        clientId: s.clientID,
+        serverId: s.serverID ?? null,
+        label: s.label?.name || 'cuboid',
+        points: pts,
+      });
+    }
+    return {
+      frame: frame.number,
+      selectedClientId: annotations.activatedStateID ?? null,
+      cuboids,
+    };
+  }
+
+  function cuboidCorners3d(pts) {
+    const [cx, cy, cz, rx, ry, rz, dx, dy, dz] = pts;
+    const hx = dx / 2, hy = dy / 2, hz = dz / 2;
+    const cX = Math.cos(rx), sX = Math.sin(rx);
+    const cY = Math.cos(ry), sY = Math.sin(ry);
+    const cZ = Math.cos(rz), sZ = Math.sin(rz);
+    const local = [
+      [hx, hy, hz], [hx, -hy, hz], [hx, -hy, -hz], [hx, hy, -hz],
+      [-hx, hy, hz], [-hx, -hy, hz], [-hx, -hy, -hz], [-hx, hy, -hz],
+    ];
+    return local.map(([lx, ly, lz]) => {
+      // Three.js Euler('XYZ'): Rx * Ry * Rz
+      const x1 = cZ * lx - sZ * ly;
+      const y1 = sZ * lx + cZ * ly;
+      const z1 = lz;
+      const x2 = cY * x1 + sY * z1;
+      const y2 = y1;
+      const z2 = -sY * x1 + cY * z1;
+      const x3 = x2;
+      const y3 = cX * y2 - sX * z2;
+      const z3 = sX * y2 + cX * z2;
+      return [cx + x3, cy + y3, cz + z3];
+    });
+  }
+
+  function mulMat4Vec4(m, x, y, z, w) {
+    // Column-major 4x4 (Three.js Matrix4.elements)
+    return [
+      m[0] * x + m[4] * y + m[8] * z + m[12] * w,
+      m[1] * x + m[5] * y + m[9] * z + m[13] * w,
+      m[2] * x + m[6] * y + m[10] * z + m[14] * w,
+      m[3] * x + m[7] * y + m[11] * z + m[15] * w,
+    ];
+  }
+
+  function ensureOverlayElements() {
+    let hud = document.getElementById('qc-cvat-dist-hud');
+    if (displayConfig.showDistanceHud) {
+      if (!hud) {
+        hud = document.createElement('div');
+        hud.id = 'qc-cvat-dist-hud';
+        hud.style.cssText = [
+          'position:fixed', 'left:62px', 'bottom:16px', 'z-index:9995', 'pointer-events:none',
+          'background:rgba(16,18,22,0.88)', 'color:#f4f4f5', 'border:1px solid #484d5b',
+          'padding:6px 11px', 'border-radius:6px', 'font:600 12px/1.4 ui-monospace,Consolas,monospace',
+          'box-shadow:0 4px 14px rgba(0,0,0,0.35)', 'white-space:nowrap',
+        ].join(';');
+        document.body.appendChild(hud);
+      }
+    } else if (hud) {
+      hud.remove();
+      hud = null;
+    }
+
+    let canvas = document.getElementById('qc-cvat-overlay-canvas');
+    const needCanvas = displayConfig.showDistance3d || (displayConfig.showCamera2d && calibrationData);
+    if (needCanvas) {
+      if (!canvas) {
+        canvas = document.createElement('canvas');
+        canvas.id = 'qc-cvat-overlay-canvas';
+        canvas.style.cssText = 'position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:9990;';
+        document.body.appendChild(canvas);
+      }
+    } else if (canvas) {
+      canvas.remove();
+      canvas = null;
+    }
+    return { hud, canvas };
+  }
+
+  function findPerspectiveView() {
+    const store = findReduxStore();
+    const canvasInst = store?.getState()?.annotation?.canvas?.instance;
+    const { views } = collectThreeContext(canvasInst);
+    if (!views.length) return null;
+    const persp = views.find((v) => v.camera?.isPerspectiveCamera) ||
+      views.find((v) => v.renderer?.domElement?.closest?.('.cvat-canvas3d-perspective'));
+    if (persp) return persp;
+    return views.slice().sort((a, b) => {
+      const ra = a.renderer?.domElement?.getBoundingClientRect?.() || { width: 0, height: 0 };
+      const rb = b.renderer?.domElement?.getBoundingClientRect?.() || { width: 0, height: 0 };
+      return rb.width * rb.height - ra.width * ra.height;
+    })[0];
+  }
+
+  function normCamKey(name) {
+    return String(name || '').trim().replace(/\.(jpg|jpeg|png|webp)$/i, '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  }
+
+  function lookupCameraCalib(frame, rawName) {
+    if (!calibrationData || !rawName) return null;
+    const key = normCamKey(rawName);
+    if (!key) return null;
+    const frameMap = calibrationData.frames?.[String(frame)];
+    if (frameMap && typeof frameMap === 'object') {
+      for (const [k, v] of Object.entries(frameMap)) {
+        if (normCamKey(k) === key) return v;
+      }
+    }
+    const camMap = calibrationData.cameras;
+    if (camMap && typeof camMap === 'object') {
+      for (const [k, v] of Object.entries(camMap)) {
+        if (normCamKey(k) === key) return v;
+      }
+    }
+    return null;
+  }
+
+  function extractCameraCalibForElement(el, frame) {
+    const container = el.closest('.react-grid-item, [class*="context-image"], [class*="related-file"], .ant-card')
+      || el.parentElement?.parentElement;
+    if (container) {
+      const candidates = container.querySelectorAll('span, div, p, strong, h4, h5, label, header');
+      for (const node of candidates) {
+        if (node.contains(el) || node.children.length > 0) continue;
+        const txt = (node.textContent || '').trim();
+        if (!txt || txt.length > 48) continue;
+        const calib = lookupCameraCalib(frame, txt);
+        if (calib) return { camName: txt, calib };
+      }
+      // Fallback: quét textContent ngắn của container nếu header bọc thêm icon
+      const headerEl = container.querySelector('[class*="header"], [class*="title"]');
+      if (headerEl) {
+        for (const token of (headerEl.textContent || '').split(/\s+/)) {
+          const calib = lookupCameraCalib(frame, token);
+          if (calib) return { camName: token, calib };
+        }
+      }
+    }
+    const fallbackName = el.alt || el.title || el.getAttribute?.('aria-label') || '';
+    const calib = lookupCameraCalib(frame, fallbackName);
+    return calib ? { camName: fallbackName, calib } : null;
+  }
+
+  function findCameraSurfaceElements(frame) {
+    const out = [];
+    const seenContainers = new Set();
+    const nodes = document.querySelectorAll('canvas, img');
+    for (const el of nodes) {
+      if (el.id === 'qc-cvat-overlay-canvas') continue;
+      if (el.closest('#qc-root, .cvat-canvas3d-perspective, .cvat-canvas3d-orthographic-views')) continue;
+      if (el.tagName === 'IMG' && (!el.complete || el.naturalWidth < 64 || el.naturalHeight < 64)) continue;
+      if (el.tagName === 'CANVAS' && (el.width < 64 || el.height < 64)) continue;
+      const rect = el.getBoundingClientRect();
+      if (rect.width < 60 || rect.height < 40) continue;
+      const found = extractCameraCalibForElement(el, frame);
+      if (!found?.calib?.intrinsic || !found?.calib?.extrinsic) continue;
+      const container = el.closest('.react-grid-item') || el;
+      if (seenContainers.has(container)) continue;
+      seenContainers.add(container);
+      out.push({ el, rect, camName: found.camName, calib: found.calib });
+    }
+    return out;
+  }
+
+  function projectPointToCam(extrinsic, intrinsic, pt) {
+    const [x, y, z] = pt;
+    const cx = extrinsic[0][0] * x + extrinsic[0][1] * y + extrinsic[0][2] * z + extrinsic[0][3];
+    const cy = extrinsic[1][0] * x + extrinsic[1][1] * y + extrinsic[1][2] * z + extrinsic[1][3];
+    const cz = extrinsic[2][0] * x + extrinsic[2][1] * y + extrinsic[2][2] * z + extrinsic[2][3];
+    return [cx, cy, cz];
+  }
+
+  function drawProjectedEdge(ctx, p1, p2, intrinsic, sx, sy, ox, oy) {
+    const NEAR = 0.15;
+    let a = p1, b = p2;
+    if (a[2] < NEAR && b[2] < NEAR) return;
+    if (a[2] < NEAR || b[2] < NEAR) {
+      const t = (NEAR - a[2]) / (b[2] - a[2]);
+      const clipped = [a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1]), NEAR];
+      if (a[2] < NEAR) a = clipped;
+      else b = clipped;
+    }
+    const u1 = (intrinsic[0][0] * a[0] + intrinsic[0][2] * a[2]) / a[2];
+    const v1 = (intrinsic[1][1] * a[1] + intrinsic[1][2] * a[2]) / a[2];
+    const u2 = (intrinsic[0][0] * b[0] + intrinsic[0][2] * b[2]) / b[2];
+    const v2 = (intrinsic[1][1] * b[1] + intrinsic[1][2] * b[2]) / b[2];
+    ctx.moveTo(ox + u1 * sx, oy + v1 * sy);
+    ctx.lineTo(ox + u2 * sx, oy + v2 * sy);
+  }
+
+  function renderOverlays() {
+    const { hud, canvas } = ensureOverlayElements();
+    const live = readLiveSceneCuboids();
+
+    if (hud) {
+      if (!live) {
+        hud.style.display = 'none';
+      } else {
+        hud.style.display = 'block';
+        const sel = live.selectedClientId != null
+          ? live.cuboids.find((c) => c.clientId === live.selectedClientId)
+          : null;
+        if (sel) {
+          const [x, y, z, , , , dx, dy, dz] = sel.points;
+          const dist = Math.hypot(x, y);
+          const color = dist > 50 ? '#f87171' : dist > 30 ? '#fbbf24' : '#4ade80';
+          hud.innerHTML = `<span style="color:#a1a1aa">Box #${sel.clientId} (${sel.label})</span> · ` +
+            `Cách xe LiDAR: <strong style="color:${color}">${dist.toFixed(1)} m</strong> ` +
+            `<span style="color:#94a3b8">(x:${x.toFixed(1)}, y:${y.toFixed(1)}, z:${z.toFixed(1)})</span> · ` +
+            `<span style="color:#cbd5e1">${dx.toFixed(2)}×${dy.toFixed(2)}×${dz.toFixed(2)} m</span>`;
+        } else {
+          hud.textContent = `Frame ${live.frame} · ${live.cuboids.length} cuboid (chọn 1 box để xem khoảng cách tới xe LiDAR)`;
+        }
+      }
+    }
+
+    if (!canvas) return;
+    const dpr = window.devicePixelRatio || 1;
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    if (canvas.width !== Math.round(vw * dpr) || canvas.height !== Math.round(vh * dpr)) {
+      canvas.width = Math.round(vw * dpr);
+      canvas.height = Math.round(vh * dpr);
+    }
+    const ctx = canvas.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, vw, vh);
+    if (!live || !live.cuboids.length) return;
+
+    // 1. Nhãn khoảng cách (m) trực tiếp trên khung nhìn 3D Perspective
+    if (displayConfig.showDistance3d) {
+      const view = findPerspectiveView();
+      const cam = view?.camera;
+      const dom = view?.renderer?.domElement;
+      if (cam?.matrixWorldInverse?.elements && cam?.projectionMatrix?.elements && dom) {
+        const rect = dom.getBoundingClientRect();
+        if (rect.width > 40 && rect.height > 40) {
+          const mv = cam.matrixWorldInverse.elements;
+          const mp = cam.projectionMatrix.elements;
+          ctx.save();
+          ctx.beginPath();
+          ctx.rect(rect.left, rect.top, rect.width, rect.height);
+          ctx.clip();
+          ctx.font = '600 11px ui-monospace, Consolas, monospace';
+          ctx.textBaseline = 'middle';
+          for (const c of live.cuboids) {
+            const [cx, cy, cz, , , , , , dz] = c.points;
+            const dist = Math.hypot(cx, cy);
+            const vView = mulMat4Vec4(mv, cx, cy, cz + dz / 2 + 0.35, 1);
+            const vClip = mulMat4Vec4(mp, vView[0], vView[1], vView[2], vView[3]);
+            if (vClip[3] <= 0.05) continue;
+            const ndcX = vClip[0] / vClip[3];
+            const ndcY = vClip[1] / vClip[3];
+            const ndcZ = vClip[2] / vClip[3];
+            if (ndcX < -1 || ndcX > 1 || ndcY < -1 || ndcY > 1 || ndcZ < -1 || ndcZ > 1) continue;
+            const px = rect.left + (ndcX * 0.5 + 0.5) * rect.width;
+            const py = rect.top + (-ndcY * 0.5 + 0.5) * rect.height;
+            const isSel = c.clientId === live.selectedClientId;
+            const text = isSel ? `#${c.clientId} ${dist.toFixed(1)}m` : `${dist.toFixed(1)}m`;
+            const tw = ctx.measureText(text).width;
+            const bw = tw + 8, bh = 17;
+            ctx.fillStyle = isSel ? 'rgba(217,160,91,0.95)' : 'rgba(16,18,22,0.82)';
+            ctx.fillRect(px - bw / 2, py - bh / 2, bw, bh);
+            ctx.strokeStyle = isSel ? '#101216' : (dist > 50 ? '#f87171' : '#484d5b');
+            ctx.lineWidth = 1;
+            ctx.strokeRect(px - bw / 2, py - bh / 2, bw, bh);
+            ctx.fillStyle = isSel ? '#101216' : (dist > 50 ? '#fca5a5' : '#f4f4f5');
+            ctx.fillText(text, px - tw / 2, py);
+          }
+          ctx.restore();
+        }
+      }
+    }
+
+    // 2. Chiếu khung box 3D lên ảnh 2D của 6 camera (hỗ trợ cả <canvas> và <img> của CVAT)
+    if (displayConfig.showCamera2d && calibrationData) {
+      const surfaces = findCameraSurfaceElements(live.frame);
+      for (const { el, rect, calib } of surfaces) {
+        const calW = calib.width || (el.tagName === 'IMG' ? el.naturalWidth : el.width) || 1600;
+        const calH = calib.height || (el.tagName === 'IMG' ? el.naturalHeight : el.height) || 900;
+        const fitScale = Math.min(rect.width / calW, rect.height / calH);
+        const drawW = calW * fitScale, drawH = calH * fitScale;
+        const ox = rect.left + (rect.width - drawW) / 2;
+        const oy = rect.top + (rect.height - drawH) / 2;
+        const sx = drawW / calW;
+        const sy = drawH / calH;
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(ox, oy, drawW, drawH);
+        ctx.clip();
+        for (const c of live.cuboids) {
+          const corners3d = cuboidCorners3d(c.points);
+          const camPts = corners3d.map((pt) => projectPointToCam(calib.extrinsic, calib.intrinsic, pt));
+          if (camPts.every((p) => p[2] <= 0.15)) continue;
+          const isSel = c.clientId === live.selectedClientId;
+
+          ctx.beginPath();
+          for (const [i, j] of BOX_EDGES_OTHER) {
+            drawProjectedEdge(ctx, camPts[i], camPts[j], calib.intrinsic, sx, sy, ox, oy);
+          }
+          ctx.strokeStyle = isSel ? '#facc15' : '#38bdf8';
+          ctx.lineWidth = isSel ? 2.4 : 1.4;
+          ctx.stroke();
+
+          ctx.beginPath();
+          for (const [i, j] of BOX_EDGES_FRONT) {
+            drawProjectedEdge(ctx, camPts[i], camPts[j], calib.intrinsic, sx, sy, ox, oy);
+          }
+          ctx.strokeStyle = isSel ? '#ef4444' : '#f97316';
+          ctx.lineWidth = isSel ? 2.8 : 1.8;
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+    }
+  }
+
+  function syncOverlayLoop() {
+    const active = displayConfig.showDistanceHud || displayConfig.showDistance3d ||
+      (displayConfig.showCamera2d && calibrationData);
+    if (active && !overlayRaf) {
+      let lastTick = 0;
+      const tick = (now) => {
+        overlayRaf = requestAnimationFrame(tick);
+        if (now - lastTick < 50) return; // ~20fps mượt mà, cực nhẹ CPU
+        lastTick = now;
+        try {
+          renderOverlays();
+        } catch (_) {}
+      };
+      overlayRaf = requestAnimationFrame(tick);
+    } else if (!active && overlayRaf) {
+      cancelAnimationFrame(overlayRaf);
+      overlayRaf = null;
+      ensureOverlayElements();
+    }
+  }
 
   function collectThreeContext(canvasInstance) {
     const scenes = new Set();
@@ -466,6 +829,9 @@
       lidarDotEnabled: !!next?.lidarDotEnabled,
       lidarDotColor: next?.lidarDotColor || '#38bdf8',
       lidarDotSize: Number(next?.lidarDotSize) || 2,
+      showDistanceHud: !!next?.showDistanceHud,
+      showDistance3d: !!next?.showDistance3d,
+      showCamera2d: !!next?.showCamera2d,
     };
     const active = displayConfig.cuboidDotEnabled || displayConfig.lidarDotEnabled;
     if (active && !displayTimer) {
@@ -478,7 +844,18 @@
       clearInterval(displayTimer);
       displayTimer = null;
     }
+    syncOverlayLoop();
+    try { renderOverlays(); } catch (_) {}
     return applyDisplayToCanvas();
+  }
+
+  function setCalibration(data) {
+    calibrationData = data && typeof data === 'object' ? data : null;
+    syncOverlayLoop();
+    try { renderOverlays(); } catch (_) {}
+    const nFrames = calibrationData?.frames ? Object.keys(calibrationData.frames).length : 0;
+    const nCams = calibrationData?.cameras ? Object.keys(calibrationData.cameras).length : 0;
+    return { ok: true, frames: nFrames, cameras: nCams };
   }
 
   window.addEventListener('message', async (ev) => {
@@ -496,6 +873,8 @@
         result = await inspectObject(payload);
       } else if (action === 'SET_DISPLAY') {
         result = setDisplayConfig(payload);
+      } else if (action === 'SET_CALIBRATION') {
+        result = setCalibration(payload);
       }
     } catch (err) {
       result = { ok: false, message: err.message };

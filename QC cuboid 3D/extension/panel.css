@@ -645,10 +645,17 @@
 }
 
 /* Profile editor */
-.qc-tab-pane[data-pane="profile"] { --qc-profile-control-height: 24px; }
-.qc-tab-pane[data-pane="profile"] :is(.qc-input, .qc-select, .qc-btn) {
-  height: var(--qc-profile-control-height);
-  padding-block: 0;
+.qc-tab-pane[data-pane="profile"] { --qc-profile-control-height: 30px; }
+.qc-tab-pane[data-pane="profile"] :is(.qc-input, .qc-select) {
+  min-height: var(--qc-profile-control-height);
+  height: auto;
+  padding-block: 3px;
+  line-height: 1.35;
+}
+.qc-tab-pane[data-pane="profile"] .qc-btn {
+  min-height: var(--qc-profile-control-height);
+  height: auto;
+  padding-block: 4px;
 }
 .qc-sec-title {
   font-weight: 600;
@@ -698,14 +705,27 @@
   text-transform: uppercase;
   letter-spacing: 0.03em;
 }
-.qc-table th:first-child { width: 28%; min-width: 150px; }
+.qc-table th:first-child { width: 22%; min-width: 120px; }
 .qc-table input[type="number"] {
-  width: 46px;
-  padding: 2px 4px;
+  width: 62px;
+  padding: 3px 5px;
   font-size: 11.5px;
   font-family: var(--qc-mono);
+  text-align: right;
+  appearance: textfield;
+  -moz-appearance: textfield;
 }
-.qc-table select { padding: 2px 3px; font-size: 11.5px; }
+.qc-table input[type="number"]::-webkit-inner-spin-button,
+.qc-table input[type="number"]::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+.qc-table select {
+  min-width: 82px;
+  padding: 3px 6px;
+  font-size: 11.5px;
+  line-height: 1.35;
+}
 .qc-table .c-name {
   display: block;
   width: 100%;
@@ -955,19 +975,27 @@
   100% { background-position: 24px 0; }
 }
 
+/* 8-Bit Retro 3D — Chế độ Sáng (Matte Retro Paper Light) */
 #qc-root.qc-theme-8bit {
-  --bg-deep: #101216;
-  --bg: #17191E;
-  --panel: #21242C;
-  --panel-2: #2A2E38;
-  --ink: #EAE6D8;
-  --ink-dim: #A09D91;
-  --border: #484D5B;
-  --border-light: #6C7284;
-  --shadow: #0B0C0F;
-  --amber: #D9A05B;
-  --sage: #6EA87A;
-  --brick: #C46555;
+  --bg-deep: #E4DCC8;
+  --bg: #EFE9DA;
+  --panel: #FAF6EC;
+  --panel-2: #E8E0CE;
+  --panel-hover: #DDD3BC;
+  --ink: #1A1D24;
+  --ink-dim: #575B66;
+  --border: #4D5260;
+  --border-light: #262A34;
+  --shadow: #1A1D24;
+  --amber: #C47C24;
+  --amber-hover: #D48B32;
+  --amber-hi: #E3A75A;
+  --amber-lo: #8C5512;
+  --amber-fg: #FAF6EC;
+  --sage: #387A4C;
+  --brick: #B84336;
+  --bevel-hi: rgba(255, 255, 255, 0.72);
+  --bevel-lo: rgba(26, 29, 36, 0.22);
 
   --qc-bg: var(--panel);
   --qc-surface: var(--bg);
@@ -979,23 +1007,69 @@
   --qc-text-muted: var(--ink-dim);
   --qc-text-subtle: var(--ink-dim);
   --qc-accent: var(--amber);
-  --qc-accent-hover: #E5B272;
-  --qc-accent-fg: #101216;
+  --qc-accent-hover: var(--amber-hover);
+  --qc-accent-fg: var(--amber-fg);
   --qc-focus: var(--amber);
   --qc-high: var(--brick);
-  --qc-high-bg: rgba(196, 101, 85, 0.16);
+  --qc-high-bg: rgba(184, 67, 54, 0.12);
   --qc-high-border: var(--brick);
   --qc-med: var(--amber);
-  --qc-med-bg: rgba(217, 160, 91, 0.16);
+  --qc-med-bg: rgba(196, 124, 36, 0.14);
   --qc-med-border: var(--amber);
-  --qc-low: #8BA8C4;
-  --qc-low-bg: rgba(139, 168, 196, 0.14);
+  --qc-low: #2F5F8A;
+  --qc-low-bg: rgba(47, 95, 138, 0.12);
   --qc-ok: var(--sage);
-  --qc-ok-bg: rgba(110, 168, 122, 0.16);
+  --qc-ok-bg: rgba(56, 122, 76, 0.14);
   --qc-ok-dot: var(--sage);
   --qc-sans: "IBM Plex Mono", Consolas, "Courier New", ui-monospace, monospace;
   --qc-mono: "IBM Plex Mono", Consolas, "Courier New", ui-monospace, monospace;
   font-size: 13px;
+}
+
+/* 8-Bit Retro 3D — Chế độ Tối (Matte Charcoal Dark theo DESIGN_SYSTEM_8BIT.md) */
+#qc-root.qc-theme-8bit.qc-tool-dark {
+  --bg-deep: #101216;
+  --bg: #17191E;
+  --panel: #21242C;
+  --panel-2: #2A2E38;
+  --panel-hover: #333845;
+  --ink: #EAE6D8;
+  --ink-dim: #A09D91;
+  --border: #484D5B;
+  --border-light: #6C7284;
+  --shadow: #0B0C0F;
+  --amber: #D9A05B;
+  --amber-hover: #E5B272;
+  --amber-hi: #F0C689;
+  --amber-lo: #8F632E;
+  --amber-fg: #101216;
+  --sage: #6EA87A;
+  --brick: #C46555;
+  --bevel-hi: rgba(234, 230, 216, 0.12);
+  --bevel-lo: rgba(0, 0, 0, 0.45);
+
+  --qc-high-bg: rgba(196, 101, 85, 0.16);
+  --qc-med-bg: rgba(217, 160, 91, 0.16);
+  --qc-low: #8BA8C4;
+  --qc-low-bg: rgba(139, 168, 196, 0.14);
+  --qc-ok-bg: rgba(110, 168, 122, 0.16);
+}
+
+/* Chỉnh lại padding trong tab Quản lý Profile ở chế độ 8-Bit để select & số thập phân không bị cắt */
+#qc-root.qc-theme-8bit .qc-tab-pane[data-pane="profile"] {
+  --qc-profile-control-height: 32px;
+}
+#qc-root.qc-theme-8bit .qc-tab-pane[data-pane="profile"] :is(.qc-input, .qc-select) {
+  padding: 4px 7px;
+  line-height: 1.35;
+}
+#qc-root.qc-theme-8bit .qc-table input[type="number"] {
+  width: 64px;
+  padding: 3px 5px;
+}
+#qc-root.qc-theme-8bit .qc-table select {
+  min-width: 86px;
+  padding: 3px 5px;
 }
 
 /* Vuông tuyệt đối trên toàn bộ phần tử trong chế độ 8-Bit */
@@ -1228,10 +1302,10 @@
   transition: transform 0.1s steps(2), box-shadow 0.1s steps(2), border-color 0.1s steps(2), background 0.1s steps(2);
 }
 #qc-root.qc-theme-8bit .qc-btn:hover:not(:disabled) {
-  background: #333845;
+  background: var(--panel-hover);
   border-color: var(--amber);
   transform: translate(-1px, -1px);
-  box-shadow: 5px 5px 0 var(--shadow), inset 2px 2px 0 rgba(234, 230, 216, 0.15), inset -2px -2px 0 rgba(0, 0, 0, 0.4);
+  box-shadow: 5px 5px 0 var(--shadow), inset 2px 2px 0 var(--bevel-hi), inset -2px -2px 0 var(--bevel-lo);
 }
 #qc-root.qc-theme-8bit .qc-btn:active:not(:disabled) {
   transform: translate(3px, 3px);
@@ -1239,17 +1313,17 @@
 }
 #qc-root.qc-theme-8bit .qc-btn.primary {
   background: var(--amber);
-  color: #101216;
-  border: 2px solid #F0C689;
-  border-right-color: #8F632E;
-  border-bottom-color: #8F632E;
+  color: var(--amber-fg);
+  border: 2px solid var(--amber-hi);
+  border-right-color: var(--amber-lo);
+  border-bottom-color: var(--amber-lo);
   box-shadow: 4px 4px 0 var(--shadow);
 }
 #qc-root.qc-theme-8bit .qc-btn.primary:hover:not(:disabled) {
-  background: #E5B272;
-  border-color: #F7D8A8;
-  border-right-color: #8F632E;
-  border-bottom-color: #8F632E;
+  background: var(--amber-hover);
+  border-color: var(--amber-hi);
+  border-right-color: var(--amber-lo);
+  border-bottom-color: var(--amber-lo);
 }
 #qc-root.qc-theme-8bit .qc-btn.danger {
   background: var(--panel-2);
@@ -1359,7 +1433,7 @@
   font-size: 13px;
   transition: background 0.1s steps(2);
 }
-#qc-root.qc-theme-8bit .qc-frame-head:hover { background: #333845; }
+#qc-root.qc-theme-8bit .qc-frame-head:hover { background: var(--panel-hover); }
 #qc-root.qc-theme-8bit .qc-frame-arrow { transition: transform 0.1s steps(2); }
 #qc-root.qc-theme-8bit .qc-frame-body {
   background: var(--bg);
@@ -1822,4 +1896,168 @@ html.qc-cvat-dark .cvat-objects-sidebar-state-item > div:first-child strong {
 }
 html.qc-cvat-dark .cvat-objects-sidebar-state-item {
   color: #e4e4e7 !important;
+}
+
+/* 10. Trang danh sách Tasks / Projects / Jobs (khắc phục thẻ trắng chữ trắng) */
+html.qc-cvat-dark .cvat-tasks-list-item,
+html.qc-cvat-dark .cvat-projects-list-item,
+html.qc-cvat-dark .cvat-jobs-list-item,
+html.qc-cvat-dark .cvat-task-item,
+html.qc-cvat-dark .cvat-project-item,
+html.qc-cvat-dark .cvat-job-item,
+html.qc-cvat-dark .cvat-tasks-list-item .ant-row,
+html.qc-cvat-dark .cvat-tasks-list-item .ant-col {
+  background-color: #1b1d24 !important;
+  border-color: #2e3340 !important;
+  color: #e4e4e7 !important;
+}
+html.qc-cvat-dark .cvat-tasks-list-item:hover,
+html.qc-cvat-dark .cvat-projects-list-item:hover,
+html.qc-cvat-dark .cvat-jobs-list-item:hover {
+  border-color: #475063 !important;
+}
+html.qc-cvat-dark .cvat-tasks-list-item .ant-progress-inner,
+html.qc-cvat-dark .ant-progress-inner {
+  background-color: #2a2f3d !important;
+}
+
+/* 11. Trang Tạo Task mới (Create a new task) & Tạo Project mới */
+html.qc-cvat-dark .cvat-create-task-page,
+html.qc-cvat-dark .cvat-create-project-page,
+html.qc-cvat-dark .cvat-create-task-content,
+html.qc-cvat-dark .cvat-create-project-content,
+html.qc-cvat-dark .cvat-create-task-form-wrapper,
+html.qc-cvat-dark .cvat-create-project-form-wrapper,
+html.qc-cvat-dark .cvat-file-manager-wrapper,
+html.qc-cvat-dark .cvat-label-constructor-creator,
+html.qc-cvat-dark .cvat-label-constructor-updater,
+html.qc-cvat-dark .cvat-label-constructor-viewer,
+html.qc-cvat-dark .cvat-raw-labels-viewer,
+html.qc-cvat-dark .ant-upload,
+html.qc-cvat-dark .ant-upload-drag,
+html.qc-cvat-dark .ant-tabs-card > .ant-tabs-nav .ant-tabs-tab {
+  background-color: #181a21 !important;
+  border-color: #2e3340 !important;
+  color: #e4e4e7 !important;
+}
+html.qc-cvat-dark .ant-tabs-card > .ant-tabs-nav .ant-tabs-tab-active {
+  background-color: #242834 !important;
+  border-color: #3f4656 !important;
+}
+html.qc-cvat-dark .ant-tabs-card > .ant-tabs-nav .ant-tabs-tab-active .ant-tabs-tab-btn {
+  color: #ffffff !important;
+}
+html.qc-cvat-dark .ant-input::placeholder,
+html.qc-cvat-dark .ant-select-selection-placeholder,
+html.qc-cvat-dark textarea::placeholder {
+  color: #8b93a5 !important;
+}
+
+/* 12. Popover Draw new cuboid & Ant Design v5 Popover (nền tối chữ sáng) */
+html.qc-cvat-dark .ant-popover,
+html.qc-cvat-dark .ant-popover-inner,
+html.qc-cvat-dark .ant-popover-inner-content,
+html.qc-cvat-dark .ant-popover-title,
+html.qc-cvat-dark .cvat-draw-shape-popover,
+html.qc-cvat-dark .cvat-draw-shape-popover-content {
+  background-color: #1b1d24 !important;
+  border-color: #343a4a !important;
+  color: #f4f4f5 !important;
+}
+html.qc-cvat-dark .ant-popover-arrow::before,
+html.qc-cvat-dark .ant-popover-arrow::after,
+html.qc-cvat-dark .ant-popover-arrow-content {
+  background-color: #1b1d24 !important;
+  --antd-arrow-background-color: #1b1d24 !important;
+}
+
+/* 13. Tab Labels & danh sách Objects trong sidebar phải */
+html.qc-cvat-dark .cvat-objects-sidebar-states-list,
+html.qc-cvat-dark .cvat-objects-sidebar-labels-list {
+  background-color: #13151b !important;
+}
+html.qc-cvat-dark .cvat-objects-sidebar-labels-list-header {
+  background-color: #181b23 !important;
+  border-color: #2e3340 !important;
+  color: #e4e4e7 !important;
+}
+html.qc-cvat-dark .cvat-objects-sidebar-label-item {
+  background-color: #1c2029 !important;
+  border-color: #2e3340 !important;
+  color: #f4f4f5 !important;
+}
+html.qc-cvat-dark .cvat-objects-sidebar-label-item:hover {
+  background-color: #252a36 !important;
+  border-color: #475063 !important;
+}
+html.qc-cvat-dark .cvat-objects-sidebar-label-item .anticon,
+html.qc-cvat-dark .cvat-objects-sidebar-label-item svg path:not([fill="none"]) {
+  color: #e4e4e7 !important;
+  fill: #e4e4e7 !important;
+}
+html.qc-cvat-dark .cvat-objects-sidebar-state-item .ant-col:first-child > span:first-child,
+html.qc-cvat-dark .cvat-objects-sidebar-state-item-client-id {
+  background-color: #2c3242 !important;
+  color: #ffffff !important;
+  border: 1px solid #4b556b !important;
+}
+
+/* 14. Thanh viên thuốc trắng trên giữa khung 3D (zoom / reset bị chìm icon trắng) */
+html.qc-cvat-dark .cvat-canvas3d-perspective > div:not(.cvat-canvas3d-perspective-canvas),
+html.qc-cvat-dark .cvat-canvas3d-perspective [class*="controls"],
+html.qc-cvat-dark .cvat-canvas3d-perspective [class*="direction"],
+html.qc-cvat-dark .cvat-canvas3d-perspective [class*="arrow"],
+html.qc-cvat-dark .cvat-canvas3d-perspective [class*="zoom"],
+html.qc-cvat-dark .cvat-canvas3d-perspective .ant-space,
+html.qc-cvat-dark .cvat-canvas3d-perspective .cvat-canvas-control {
+  background-color: #1c202a !important;
+  border-color: #3a4152 !important;
+  color: #f4f4f5 !important;
+}
+html.qc-cvat-dark .cvat-canvas3d-perspective > div:not(.cvat-canvas3d-perspective-canvas) svg path:not([fill="none"]),
+html.qc-cvat-dark .cvat-canvas3d-perspective [class*="controls"] svg path:not([fill="none"]),
+html.qc-cvat-dark .cvat-canvas3d-perspective [class*="zoom"] svg path:not([fill="none"]),
+html.qc-cvat-dark .cvat-canvas3d-perspective .ant-space svg path:not([fill="none"]) {
+  fill: #f4f4f5 !important;
+}
+html.qc-cvat-dark .cvat-canvas3d-perspective > div:not(.cvat-canvas3d-perspective-canvas) svg [stroke]:not([stroke="none"]),
+html.qc-cvat-dark .cvat-canvas3d-perspective [class*="controls"] svg [stroke]:not([stroke="none"]) {
+  stroke: #f4f4f5 !important;
+}
+
+/* 15. Thanh viên thuốc 3 nút (Fit views / Add context image / Reload layout) trên khung 3D */
+html.qc-cvat-dark div:has(.anticon-reload):has(.anticon-plus),
+html.qc-cvat-dark div:has([aria-label="reload"]):has([aria-label="plus"]),
+html.qc-cvat-dark div:has([title*="Fit" i]):has([title*="layout" i]),
+html.qc-cvat-dark [class*="layout-control"],
+html.qc-cvat-dark [class*="workspace-control"],
+html.qc-cvat-dark .cvat-canvas-z-axis-wrapper {
+  background-color: #1c202a !important;
+  border: 1px solid #3a4152 !important;
+  color: #f4f4f5 !important;
+}
+html.qc-cvat-dark div:has(.anticon-reload):has(.anticon-plus) button,
+html.qc-cvat-dark div:has([aria-label="reload"]):has([aria-label="plus"]) button,
+html.qc-cvat-dark [class*="layout-control"] button,
+html.qc-cvat-dark [class*="workspace-control"] button {
+  background-color: transparent !important;
+  color: #f4f4f5 !important;
+}
+html.qc-cvat-dark div:has(.anticon-reload):has(.anticon-plus) .anticon,
+html.qc-cvat-dark div:has([aria-label="reload"]):has([aria-label="plus"]) .anticon,
+html.qc-cvat-dark div:has(.anticon-reload):has(.anticon-plus) svg,
+html.qc-cvat-dark div:has([aria-label="reload"]):has([aria-label="plus"]) svg,
+html.qc-cvat-dark [class*="layout-control"] svg,
+html.qc-cvat-dark [class*="workspace-control"] svg {
+  color: #f4f4f5 !important;
+}
+html.qc-cvat-dark div:has(.anticon-reload):has(.anticon-plus) svg path:not([fill="none"]),
+html.qc-cvat-dark div:has([aria-label="reload"]):has([aria-label="plus"]) svg path:not([fill="none"]),
+html.qc-cvat-dark [class*="layout-control"] svg path:not([fill="none"]),
+html.qc-cvat-dark [class*="workspace-control"] svg path:not([fill="none"]) {
+  fill: #f4f4f5 !important;
+}
+html.qc-cvat-dark div:has(.anticon-reload):has(.anticon-plus) svg [stroke]:not([stroke="none"]),
+html.qc-cvat-dark div:has([aria-label="reload"]):has([aria-label="plus"]) svg [stroke]:not([stroke="none"]) {
+  stroke: #f4f4f5 !important;
 }

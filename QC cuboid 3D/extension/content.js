@@ -19,6 +19,9 @@
     lidarDotEnabled: false,
     lidarDotColor: '#38bdf8',
     lidarDotSize: 2,
+    showDistanceHud: false,
+    showDistance3d: false,
+    showCamera2d: false,
   };
   const BUILTIN_FILES = ['guideline_3d_cuboid_v1', 'default'];
   const JOBS_LIST_PATH = /^\/jobs\/?$/;
@@ -317,7 +320,7 @@
                   </span>
                   <span class="qc-theme-meta">
                     <strong>8-Bit Retro 3D</strong>
-                    <small>Nhám cổ điển · khối 3D cứng &amp; hiệu ứng pixel</small>
+                    <small>Nhám cổ điển · khối 3D cứng &amp; pixel · hỗ trợ Sáng / Tối</small>
                   </span>
                 </button>
               </div>
@@ -332,11 +335,11 @@
               </div>
               <div class="qc-row" id="disp-tool-dark-row">
                 <label class="qc-field">
-                  <input type="checkbox" id="disp-tool-dark-on"> Nền tối cho bảng QC 3D (áp dụng cho giao diện Tối giản)
+                  <input type="checkbox" id="disp-tool-dark-on"> Nền tối cho bảng QC 3D (áp dụng cho cả Tối giản &amp; 8-Bit Retro)
                 </label>
               </div>
               <div class="qc-disp-note">
-                Hai nút hoạt động độc lập. Giao diện <b>8-Bit Retro 3D</b> luôn dùng bảng màu than nhám dịu mắt theo chuẩn thiết kế.
+                Hai nút hoạt động độc lập: bạn có thể chọn Sáng hoặc Tối riêng cho CVAT và riêng cho bảng QC 3D ở cả hai phong cách giao diện.
               </div>
             </div>
           </div>
@@ -394,6 +397,34 @@
                 <button type="button" class="qc-swatch" data-color="#fb923c" style="background:#fb923c" title="Cam"></button>
                 <button type="button" class="qc-swatch" data-color="#f8fafc" style="background:#f8fafc" title="Trắng"></button>
                 <button type="button" class="qc-swatch" data-color="#94a3b8" style="background:#94a3b8" title="Xám dịu"></button>
+              </div>
+            </div>
+
+            <div class="qc-card">
+              <div class="qc-sec-title">3. Khoảng cách tới xe LiDAR &amp; Chiếu box 3D lên 6 camera 2D</div>
+              <div class="qc-row">
+                <label class="qc-field">
+                  <input type="checkbox" id="disp-dist-hud-on"> Hiện thanh HUD khoảng cách (m) của cuboid đang chọn
+                </label>
+              </div>
+              <div class="qc-row">
+                <label class="qc-field">
+                  <input type="checkbox" id="disp-dist-3d-on"> Hiện nhãn số mét trực tiếp trên khung 3D
+                </label>
+              </div>
+              <div class="qc-row" style="margin-top:6px">
+                <label class="qc-field">
+                  <input type="checkbox" id="disp-cam2d-on"> Chiếu khung box 3D lên ảnh 2D của 6 camera
+                </label>
+              </div>
+              <div class="qc-row" style="margin-top:6px">
+                <button type="button" class="qc-btn sm" id="disp-calib-import">Nhập Calibration JSON</button>
+                <input type="file" id="disp-calib-file" accept=".json,application/json" hidden>
+                <button type="button" class="qc-btn sm" id="disp-calib-clear" disabled>Gỡ Calibration</button>
+                <span class="qc-field" id="disp-calib-status">Chưa có calibration</span>
+              </div>
+              <div class="qc-disp-note">
+                Khoảng cách (m) hoạt động trực tiếp không cần file ngoài. Chiếu box 3D lên 6 ảnh camera cần nạp file <code>*_calib.json</code> (tạo bằng <code>python scripts/export_nuscenes_calib.py --all-cvat-ready</code>).
               </div>
             </div>
 
@@ -1642,14 +1673,13 @@
   }
 
   function renderDisplayForm() {
-    const is8Bit = displayPrefs.uiTheme === 'retro8bit';
     $$('.qc-theme-option').forEach((btn) => {
       btn.classList.toggle('active', btn.dataset.theme === displayPrefs.uiTheme);
     });
     $('#disp-cvat-dark-on').checked = !!displayPrefs.cvatDarkMode;
     $('#disp-tool-dark-on').checked = !!displayPrefs.toolDarkMode;
-    $('#disp-tool-dark-on').disabled = is8Bit;
-    $('#disp-tool-dark-row').classList.toggle('qc-muted-row', is8Bit);
+    $('#disp-tool-dark-on').disabled = false;
+    $('#disp-tool-dark-row').classList.remove('qc-muted-row');
     $('#disp-cuboid-on').checked = !!displayPrefs.cuboidDotEnabled;
     $('#disp-cuboid-color').value = displayPrefs.cuboidDotColor;
     $('#disp-cuboid-hex').textContent = String(displayPrefs.cuboidDotColor).toUpperCase();
@@ -1660,6 +1690,9 @@
     $('#disp-lidar-hex').textContent = String(displayPrefs.lidarDotColor).toUpperCase();
     $('#disp-lidar-size').value = String(displayPrefs.lidarDotSize);
     $('#disp-lidar-size-val').textContent = `${displayPrefs.lidarDotSize} px`;
+    $('#disp-dist-hud-on').checked = !!displayPrefs.showDistanceHud;
+    $('#disp-dist-3d-on').checked = !!displayPrefs.showDistance3d;
+    $('#disp-cam2d-on').checked = !!displayPrefs.showCamera2d;
     $$('.qc-swatches[data-target="cuboid"] .qc-swatch').forEach((btn) => {
       btn.classList.toggle('active', btn.dataset.color.toLowerCase() === String(displayPrefs.cuboidDotColor).toLowerCase());
     });
@@ -1685,6 +1718,9 @@
       lidarDotEnabled: displayPrefs.lidarDotEnabled,
       lidarDotColor: displayPrefs.lidarDotColor,
       lidarDotSize: Number(displayPrefs.lidarDotSize),
+      showDistanceHud: displayPrefs.showDistanceHud,
+      showDistance3d: displayPrefs.showDistance3d,
+      showCamera2d: displayPrefs.showCamera2d,
     });
 
     if (!any3d && !anyDark) {
@@ -1692,8 +1728,8 @@
     } else if (!any3d && anyDark) {
       const parts = [];
       if (displayPrefs.cvatDarkMode) parts.push('CVAT');
-      if (displayPrefs.toolDarkMode && displayPrefs.uiTheme !== 'retro8bit') parts.push('bảng QC 3D');
-      statusEl.textContent = parts.length ? `Đã bật nền tối cho ${parts.join(' & ')}.` : 'Đang dùng giao diện 8-Bit Retro 3D.';
+      if (displayPrefs.toolDarkMode) parts.push('bảng QC 3D');
+      statusEl.textContent = `Đã bật nền tối cho ${parts.join(' & ')}.`;
     } else if (res?.ok && res.scenes > 0) {
       statusEl.textContent = `Đã áp dụng trên ${res.scenes} khung nhìn 3D (${res.cuboidDots} nhóm chấm cuboid, ${res.lidarClouds} đám mây LiDAR).`;
     } else {
@@ -1721,6 +1757,40 @@
   $('#disp-lidar-on').onchange = (e) => updateDisplayPref({ lidarDotEnabled: e.target.checked });
   $('#disp-lidar-color').oninput = (e) => updateDisplayPref({ lidarDotColor: e.target.value, lidarDotEnabled: true });
   $('#disp-lidar-size').oninput = (e) => updateDisplayPref({ lidarDotSize: Number(e.target.value), lidarDotEnabled: true });
+  $('#disp-dist-hud-on').onchange = (e) => updateDisplayPref({ showDistanceHud: e.target.checked });
+  $('#disp-dist-3d-on').onchange = (e) => updateDisplayPref({ showDistance3d: e.target.checked });
+  $('#disp-cam2d-on').onchange = (e) => updateDisplayPref({ showCamera2d: e.target.checked });
+
+  $('#disp-calib-import').onclick = () => $('#disp-calib-file').click();
+  $('#disp-calib-file').onchange = async (event) => {
+    const file = event.target.files[0];
+    event.target.value = '';
+    if (!file) return;
+    try {
+      const parsed = JSON.parse(await file.text());
+      if (!parsed || (!parsed.cameras && !parsed.frames)) {
+        throw new Error('File calibration JSON cần có mục "cameras" hoặc "frames".');
+      }
+      const res = await bridge('SET_CALIBRATION', parsed);
+      if (!res?.ok) throw new Error(res?.message || 'Không gửi được calibration sang trang CVAT');
+      $('#disp-calib-clear').disabled = false;
+      const summary = res.frames > 0
+        ? `${res.frames} frame × ${res.cameras || 6} camera`
+        : `${res.cameras} camera`;
+      $('#disp-calib-status').textContent = `Đã nạp (${summary})`;
+      updateDisplayPref({ showCamera2d: true });
+      setStatus(`Đã nạp calibration (${summary}).`, 'ok');
+    } catch (err) {
+      setStatus(`Lỗi nhập calibration: ${err.message}`, 'err');
+    }
+  };
+  $('#disp-calib-clear').onclick = async () => {
+    await bridge('SET_CALIBRATION', null);
+    $('#disp-calib-clear').disabled = true;
+    $('#disp-calib-status').textContent = 'Chưa có calibration';
+    updateDisplayPref({ showCamera2d: false });
+    setStatus('Đã gỡ camera calibration.', 'ok');
+  };
 
   $$('.qc-swatches .qc-swatch').forEach((btn) => {
     btn.onclick = () => {
