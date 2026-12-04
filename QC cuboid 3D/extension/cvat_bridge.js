@@ -467,6 +467,16 @@
     ctx.lineTo(ox + u2 * sx, oy + v2 * sy);
   }
 
+  function computeCameraPhotoBounds(el, rect, calW, calH) {
+    // Khớp chuẩn tỉ lệ khung hình gốc của camera (vd 1600x900) nằm giữa vùng hiển thị thực tế của canvas/img
+    const fitScale = Math.min(rect.width / calW, rect.height / calH);
+    const drawW = calW * fitScale;
+    const drawH = calH * fitScale;
+    const ox = rect.left + (rect.width - drawW) / 2;
+    const oy = rect.top + (rect.height - drawH) / 2;
+    return { ox, oy, drawW, drawH };
+  }
+
   function renderOverlays() {
     const { hud, canvas } = ensureOverlayElements();
     const live = readLiveSceneCuboids();
@@ -506,6 +516,17 @@
     ctx.clearRect(0, 0, vw, vh);
     if (!live || !live.cuboids.length) return;
 
+    // Thu thập khung camera đang hiện trước để tránh nhãn 3D đè lên ảnh camera khi phóng to
+    const surfaces = (displayConfig.showCamera2d && calibrationData) ? findCameraSurfaceElements(live.frame) : [];
+    const occluderRects = [];
+    if (displayConfig.showDistance3d) {
+      document.querySelectorAll('.react-grid-item').forEach((item) => {
+        if (item.querySelector('.cvat-canvas3d-perspective')) return;
+        const r = item.getBoundingClientRect();
+        if (r.width > 40 && r.height > 40) occluderRects.push(r);
+      });
+    }
+
     // 1. Nhãn khoảng cách (m) trực tiếp trên khung nhìn 3D Perspective
     if (displayConfig.showDistance3d) {
       const view = findPerspectiveView();
@@ -513,7 +534,11 @@
       const dom = view?.renderer?.domElement;
       if (cam?.matrixWorldInverse?.elements && cam?.projectionMatrix?.elements && dom) {
         const rect = dom.getBoundingClientRect();
-        if (rect.width > 40 && rect.height > 40) {
+        const midEl = rect.width > 40 && rect.height > 40
+          ? document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2)
+          : null;
+        const perspVisible = midEl && (midEl === dom || dom.contains(midEl) || midEl.closest?.('.cvat-canvas3d-perspective'));
+        if (perspVisible) {
           const mv = cam.matrixWorldInverse.elements;
           const mp = cam.projectionMatrix.elements;
           ctx.save();
@@ -534,6 +559,7 @@
             if (ndcX < -1 || ndcX > 1 || ndcY < -1 || ndcY > 1 || ndcZ < -1 || ndcZ > 1) continue;
             const px = rect.left + (ndcX * 0.5 + 0.5) * rect.width;
             const py = rect.top + (-ndcY * 0.5 + 0.5) * rect.height;
+            if (occluderRects.some((r) => px >= r.left && px <= r.right && py >= r.top && py <= r.bottom)) continue;
             const isSel = c.clientId === live.selectedClientId;
             const text = isSel ? `#${c.clientId} ${dist.toFixed(1)}m` : `${dist.toFixed(1)}m`;
             const tw = ctx.measureText(text).width;
@@ -551,16 +577,12 @@
       }
     }
 
-    // 2. Chiếu khung box 3D lên ảnh 2D của 6 camera (hỗ trợ cả <canvas> và <img> của CVAT)
+    // 2. Chiếu khung box 3D lên ảnh 2D của 6 camera (tự đo khung ảnh thật trên canvas CVAT)
     if (displayConfig.showCamera2d && calibrationData) {
-      const surfaces = findCameraSurfaceElements(live.frame);
       for (const { el, rect, calib } of surfaces) {
         const calW = calib.width || (el.tagName === 'IMG' ? el.naturalWidth : el.width) || 1600;
         const calH = calib.height || (el.tagName === 'IMG' ? el.naturalHeight : el.height) || 900;
-        const fitScale = Math.min(rect.width / calW, rect.height / calH);
-        const drawW = calW * fitScale, drawH = calH * fitScale;
-        const ox = rect.left + (rect.width - drawW) / 2;
-        const oy = rect.top + (rect.height - drawH) / 2;
+        const { ox, oy, drawW, drawH } = computeCameraPhotoBounds(el, rect, calW, calH);
         const sx = drawW / calW;
         const sy = drawH / calH;
 

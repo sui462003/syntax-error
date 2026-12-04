@@ -7,7 +7,7 @@ import sys
 from pathlib import Path
 
 from .benchmark import make_demo_scene, run_benchmark
-from .checkers import run_checks
+from .checkers import parse_frame_poses, run_checks
 from .cvat_client import CvatClient
 from .loader import load_annotations
 from .report import print_summary, write_report
@@ -38,7 +38,8 @@ def cmd_check(a):
     if not boxes:
         print(f"Không có cuboid nào trong {meta['source']} (0 lỗi).")
         return
-    issues = run_checks(boxes, rules, pts, raw_ann=ann, labels=labels)
+    frame_poses = parse_frame_poses(json.loads(Path(a.pose).read_text(encoding="utf-8"))) if a.pose else None
+    issues = run_checks(boxes, rules, pts, raw_ann=ann, labels=labels, frame_poses=frame_poses)
     if a.frame is not None:
         issues = [i for i in issues if i.frame == a.frame]
         meta["filter_frame"] = a.frame
@@ -114,6 +115,7 @@ def main(argv=None):
 
     c = sub.add_parser("check", help="kiểm tra lỗi một job")
     common(c)
+    c.add_argument("--pose", help="file JSON pose cảm biến LiDAR theo frame để kiểm hướng trong hệ tọa độ cố định")
     c.add_argument("--frame", type=int, help="chỉ xuất lỗi của một frame cụ thể")
     c.add_argument("--name")
     c.set_defaults(fn=cmd_check)

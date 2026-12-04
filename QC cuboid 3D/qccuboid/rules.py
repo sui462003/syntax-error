@@ -88,6 +88,8 @@ def validate_profile(d: dict) -> list[str]:
     h = d.get("heading", {})
     if h.get("front_axis", "+x") not in ("+x", "-x", "+y", "-y"):
         e.append("heading.front_axis phải là +x, -x, +y hoặc -y")
+    if h.get("reference_frame") is not None and h.get("reference_frame") not in ("lidar", "fixed"):
+        e.append("heading.reference_frame phải là 'lidar' hoặc 'fixed'")
     if h.get("ego_motion", "median") not in ("median", "none"):
         e.append("heading.ego_motion phải là 'median' hoặc 'none'")
     if not (d.get("dt_seconds", 0.5) > 0):

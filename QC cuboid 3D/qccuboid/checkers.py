@@ -537,6 +537,199 @@ def check_heading(boxes, rules: Rules) -> list[Issue]:
     return issues
 
 
+def parse_frame_poses(value: dict) -> dict[int, dict]:
+    """Đọc JSON pose cảm biến LiDAR → hệ tọa độ cố định (đồng bộ 1-1 với JS QC.parseFramePoses)."""
+    frames = value.get("frames") if isinstance(value, dict) else None
+    if not isinstance(frames, list) or not frames:
+        raise ValueError("JSON pose cần có mảng frames.")
+    poses: dict[int, dict] = {}
+    for item in frames:
+        if not isinstance(item, dict):
+            raise ValueError("Mỗi phần tử trong frames phải là object JSON.")
+        frame = item.get("frame")
+        if not isinstance(frame, int) or isinstance(frame, bool) or frame < 0:
+            raise ValueError("Frame trong JSON pose phải là số nguyên không âm.")
+        if frame in poses:
+            raise ValueError(f"Frame {frame} bị trùng trong JSON pose.")
+        time_s = item.get("time_s")
+        if not isinstance(time_s, (int, float)) or isinstance(time_s, bool) or not math.isfinite(time_s):
+            raise ValueError(f"time_s ở frame {frame} phải là số giây.")
+        translation = item.get("translation")
+        if (not isinstance(translation, list) or len(translation) != 3 or
+                not all(isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v) for v in translation)):
+            raise ValueError(f"translation ở frame {frame} phải có 3 số.")
+        rotation = item.get("rotation")
+        if (not isinstance(rotation, list) or len(rotation) != 4 or
+                not all(isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v) for v in rotation)):
+            raise ValueError(f"rotation ở frame {frame} phải là quaternion [w, x, y, z].")
+        norm = math.sqrt(sum(float(v) * float(v) for v in rotation))
+        if not math.isfinite(norm) or norm <= 1e-12:
+            raise ValueError(f"rotation không hợp lệ ở frame {frame}.")
+        scene = item.get("scene")
+        if scene is not None and not isinstance(scene, str):
+            raise ValueError(f"scene ở frame {frame} phải là chuỗi.")
+        poses[frame] = {
+            "time_s": float(time_s),
+            "translation": [float(v) for v in translation],
+            "rotation": [float(v) / norm for v in rotation],
+            "scene": scene or "",
+        }
+    return poses
+
+
+def _rotate_by_quaternion(q, v):
+    w, x, y, z = q
+    vx, vy, vz = v
+    tx = 2.0 * (y * vz - z * vy)
+    ty = 2.0 * (z * vx - x * vz)
+    tz = 2.0 * (x * vy - y * vx)
+    return [
+        vx + w * tx + y * tz - z * ty,
+        vy + w * ty + z * tx - x * tz,
+        vz + w * tz + x * ty - y * tx,
+    ]
+
+
+def _heading_sample(box: Cuboid, cfg: dict, dt: float, pose: dict | None):
+    rx, ry, yaw = map(float, box.rot[:3])
+    cx, cy, cz = map(float, box.center[:3])
+    if not all(math.isfinite(v) for v in (rx, ry, yaw, cx, cy, cz)):
+        return None
+    fv = front_vector(yaw, cfg.get("front_axis", "+x"))
+    fx, fy = float(fv[0]), float(fv[1])
+    sin_x, cos_x = math.sin(rx), math.cos(rx)
+    pitch = fx * math.sin(ry)
+    front = [fx * math.cos(ry), fy * cos_x + pitch * sin_x, fy * sin_x - pitch * cos_x]
+    center = [cx, cy, cz]
+    fixed = cfg.get("reference_frame") == "fixed"
+    if pose and not fixed:
+        front = _rotate_by_quaternion(pose["rotation"], front)
+        rot_c = _rotate_by_quaternion(pose["rotation"], center)
+        center = [rot_c[i] + pose["translation"][i] for i in range(3)]
+    if math.hypot(front[0], front[1]) < 1e-6:
+        return None
+    return {
+        "box": box,
+        "center": center,
+        "yaw": math.atan2(front[1], front[0]),
+        "time": pose["time_s"] if pose else box.frame * dt,
+        "scene": pose["scene"] if pose else "",
+        "has_pose": bool(pose),
+        "fixed": fixed or bool(pose),
+    }
+
+
+def _heading_diff_deg(a: float, b: float) -> float:
+    return abs(math.degrees(wrap_angle(a - b)))
+
+
+def _check_heading_segment(samples: list[dict], cfg: dict, out: list[Issue]):
+    if len(samples) < 3:
+        return
+    fixed = samples[0]["fixed"]
+    outliers = set()
+    max_rate = cfg.get("max_yaw_rate_deg_s") or 0
+    flip_deg = cfg.get("flip_angle_deg", 150)
+    for i in range(1, len(samples) - 1):
+        before, current, after = samples[i - 1], samples[i], samples[i + 1]
+        if _heading_diff_deg(before["yaw"], after["yaw"]) > 30:
+            continue
+        a = _heading_diff_deg(before["yaw"], current["yaw"])
+        b = _heading_diff_deg(current["yaw"], after["yaw"])
+        angle = min(a, b)
+        rate = min(a / (current["time"] - before["time"]), b / (after["time"] - current["time"]))
+        flip = angle > flip_deg
+        jump = fixed and max_rate > 0 and angle > 30 and rate > max_rate
+        if not flip and not jump:
+            continue
+        outliers.add(i)
+        cb = current["box"]
+        out.append(Issue(
+            HEADING, "medium", cb.frame, cb.id, cb.track_id, cb.label,
+            f"{'Lật hướng' if flip else 'Yaw nhảy'} {angle:.0f}° giữa hai keyframe {before['box'].frame} và {after['box'].frame}.",
+            details={
+                "kind": "flip" if flip else "yaw_jump",
+                "angle_deg": round(angle, 1),
+                "yaw_rate": round(rate, 1),
+                "previous_frame": before["box"].frame,
+                "next_frame": after["box"].frame,
+            },
+        ))
+    if not fixed:
+        return
+
+    opposite: list[tuple[Cuboid, float, float]] = []
+
+    def report_opposite_run():
+        if len(opposite) >= 3:
+            for bx, ang, spd in opposite:
+                out.append(Issue(
+                    HEADING, "medium", bx.frame, bx.id, bx.track_id, bx.label,
+                    f"Nghi ngờ ngược chiều di chuyển: lệch {ang:.0f}° (tốc độ {spd:.1f} m/s) trong đoạn {len(opposite)} keyframe.",
+                    details={"kind": "velocity", "angle_deg": round(ang, 1), "speed": round(spd, 2), "evidence_frames": len(opposite)},
+                ))
+        opposite.clear()
+
+    min_speed = cfg.get("min_speed_mps", 1.0)
+    rev_deg = cfg.get("reverse_angle_deg", 135)
+    for i, current in enumerate(samples):
+        before = samples[max(0, i - 1)]
+        after = samples[min(len(samples) - 1, i + 1)]
+        dx = after["center"][0] - before["center"][0]
+        dy = after["center"][1] - before["center"][1]
+        speed = math.hypot(dx, dy) / (after["time"] - before["time"])
+        angle = _heading_diff_deg(current["yaw"], math.atan2(dy, dx))
+        if i not in outliers and speed >= min_speed and angle > rev_deg:
+            opposite.append((current["box"], angle, speed))
+        else:
+            report_opposite_run()
+    report_opposite_run()
+
+
+def check_track_heading(boxes, rules: Rules, raw_ann: dict | None = None, frame_poses: dict[int, dict] | None = None) -> list[Issue]:
+    """Kiểm tra hướng theo track có hỗ trợ Pose JSON & đoạn liên tục (đồng bộ 1-1 với JS QC.checkTrackHeading)."""
+    cfg = rules["heading"]
+    if cfg.get("enabled") is False:
+        return []
+    tracks = defaultdict(list)
+    for b in boxes:
+        cls = rules.cls(b.label) or {}
+        if (b.track_id is None or b.interpolated or cls.get("axis_free") or
+                (cfg.get("vehicle_only", True) and not rules.is_vehicle(b.label))):
+            continue
+        tracks[b.track_id].append(b)
+    outside: dict[int, list[int]] = {}
+    for t in (raw_ann or {}).get("tracks", []):
+        frames = sorted(s["frame"] for s in t.get("shapes", []) if s.get("outside"))
+        if frames:
+            outside[t["id"]] = frames
+    dt = rules.get("dt_seconds", 0.5)
+    out: list[Issue] = []
+    for tid, track in tracks.items():
+        exits = outside.get(tid, [])
+        exit_idx = 0
+        segment: list[dict] = []
+        for b in sorted(track, key=lambda x: x.frame):
+            crossed_exit = False
+            while exit_idx < len(exits) and exits[exit_idx] <= b.frame:
+                crossed_exit = True
+                exit_idx += 1
+            pose = frame_poses.get(b.frame) if frame_poses else None
+            sample = None if b.occluded else _heading_sample(b, cfg, dt, pose)
+            prev = segment[-1] if segment else None
+            if prev and (
+                crossed_exit or not sample or prev["has_pose"] != sample["has_pose"] or
+                prev["scene"] != sample["scene"] or sample["time"] <= prev["time"] or
+                sample["time"] - prev["time"] > dt * 2 + 1e-6
+            ):
+                _check_heading_segment(segment, cfg, out)
+                segment = []
+            if sample:
+                segment.append(sample)
+        _check_heading_segment(segment, cfg, out)
+    return out
+
+
 # ----------------------------------------------------------- 5. quỹ đạo/vận tốc
 def check_trajectory(boxes, rules: Rules) -> list[Issue]:
     cfg = rules.get("trajectory") or {}
@@ -639,7 +832,14 @@ def check_attributes(boxes, rules: Rules, raw_ann: dict | None = None, labels: d
 
 
 # ------------------------------------------------------------------- tổng hợp
-def run_checks(boxes, rules: Rules, points_by_frame=None, raw_ann=None, labels=None) -> list[Issue]:
+def run_checks(boxes, rules: Rules, points_by_frame=None, raw_ann=None, labels=None,
+               frame_poses=None, heading_issues=None) -> list[Issue]:
+    if heading_issues is None:
+        heading_issues = (
+            check_track_heading(boxes, rules, raw_ann=raw_ann, frame_poses=frame_poses)
+            if frame_poses is not None or (rules.get("heading") or {}).get("reference_frame") in ("lidar", "fixed")
+            else check_heading(boxes, rules)
+        )
     issues = (
         check_taxonomy(boxes, rules)
         + check_points(boxes, points_by_frame, rules)
@@ -648,7 +848,7 @@ def run_checks(boxes, rules: Rules, points_by_frame=None, raw_ann=None, labels=N
         + check_range(boxes, rules)
         + check_size_consistency(boxes, rules)
         + check_overlap(boxes, rules)
-        + check_heading(boxes, rules)
+        + heading_issues
         + check_trajectory(boxes, rules)
         + check_attributes(boxes, rules, raw_ann=raw_ann, labels=labels)
     )

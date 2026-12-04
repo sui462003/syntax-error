@@ -23,7 +23,7 @@
     showDistance3d: false,
     showCamera2d: false,
   };
-  const BUILTIN_FILES = ['guideline_3d_cuboid_v1', 'default'];
+  const BUILTIN_FILES = ['guideline_3d_cuboid_v1', 'default', 'default_legacy'];
   const JOBS_LIST_PATH = /^\/jobs\/?$/;
   const ANNOTATION_JOB_PATH = /\/jobs\/([1-9]\d*)\/?$/;
   const FRAME_PAGE_SIZE = 50;
@@ -65,6 +65,7 @@
     currentCvatFrame: null,
     filterType: 'all',
     filterSev: 'all',
+    expandAllFrames: true,
     framePage: 0,
     expandedFrame: null,
     issuePage: 0,
@@ -156,9 +157,10 @@
           <div id="qc-lidar-preview" role="status" hidden></div>
           <div class="qc-metrics" id="qc-metrics" style="display:none">
             <div class="qc-metric"><div class="val" id="m-total-box">0</div><div class="lbl">Cuboid</div></div>
-            <div class="qc-metric" id="m-err-box"><div class="val" id="m-total-err">0</div><div class="lbl" id="m-error-label">Tổng lỗi</div></div>
-            <div class="qc-metric high"><div class="val" id="m-high">0</div><div class="lbl">Nghiêm trọng</div></div>
-            <div class="qc-metric med"><div class="val" id="m-med">0</div><div class="lbl">Cảnh báo</div></div>
+            <button type="button" class="qc-metric qc-metric-btn" id="m-err-box" data-sev="all" title="Lọc tất cả mức độ"><div class="val" id="m-total-err">0</div><div class="lbl" id="m-error-label">Tổng lỗi</div></button>
+            <button type="button" class="qc-metric qc-metric-btn high" id="m-high-box" data-sev="high" title="Chỉ xem lỗi nghiêm trọng"><div class="val" id="m-high">0</div><div class="lbl">Nghiêm trọng</div></button>
+            <button type="button" class="qc-metric qc-metric-btn med" id="m-med-box" data-sev="medium" title="Chỉ xem cảnh báo"><div class="val" id="m-med">0</div><div class="lbl">Cảnh báo</div></button>
+            <button type="button" class="qc-metric qc-metric-btn low" id="m-low-box" data-sev="low" title="Chỉ xem lưu ý mức nhẹ"><div class="val" id="m-low">0</div><div class="lbl">Lưu ý</div></button>
           </div>
 
           <div id="qc-filters" style="display:none">
@@ -168,7 +170,9 @@
                 <button data-fmode="current">Frame hiện tại</button>
               </div>
               <select class="qc-select" id="qc-frame-pick" style="width:135px"><option value="">Chọn frame…</option></select>
+              <label class="qc-field" style="margin-left:auto"><input type="checkbox" id="qc-expand-all" checked> Hiện tất cả lỗi</label>
             </div>
+            <div class="qc-chips" id="qc-sev-chips"></div>
             <div class="qc-chips" id="qc-type-chips"></div>
           </div>
 
@@ -1003,7 +1007,7 @@
   }
 
   function indexReport(report) {
-    const index = { report, byFrame: new Map(), typeCounts: new Map(), issueCount: 0, nHigh: 0, nMed: 0, groups: null };
+    const index = { report, byFrame: new Map(), typeCounts: new Map(), issueCount: 0, nHigh: 0, nMed: 0, nLow: 0, groups: null };
     if (report) indexIssues(index, report.issues);
     return index;
   }
@@ -1021,8 +1025,11 @@
       if (issue.severity === 'high') {
         group.high++;
         index.nHigh++;
+      } else if (issue.severity === 'medium') {
+        index.nMed++;
+      } else {
+        index.nLow++;
       }
-      if (issue.severity === 'medium') index.nMed++;
       typeCounts.set(issue.type, (typeCounts.get(issue.type) ?? 0) + 1);
     }
     index.issueCount += issues.length;
@@ -1076,7 +1083,7 @@
     const { boxCount } = result;
     if (!preview && reportIndex?.report !== report) reportIndex = indexReport(report);
     const index = preview?.index ?? reportIndex;
-    const { issueCount, nHigh, nMed, typeCounts } = index;
+    const { issueCount, nHigh, nMed, nLow, typeCounts } = index;
     const frames = index.groups ??= [...index.byFrame.values()].sort((a, b) => a.frame - b.frame);
     $('#qc-filters').style.display = issueCount ? 'block' : 'none';
     const pick = $('#qc-frame-pick');
@@ -1087,13 +1094,42 @@
       framePickerGroups = frames;
     }
     if (pick.value !== state.selectedFrame) pick.value = state.selectedFrame;
+    $('#qc-expand-all').checked = state.expandAllFrames;
 
     $('#m-total-box').textContent = boxCount;
     $('#m-total-err').textContent = issueCount;
     $('#m-error-label').textContent = preview ? 'Lỗi đã thấy' : 'Tổng lỗi';
     $('#m-high').textContent = nHigh;
     $('#m-med').textContent = nMed;
-    $('#m-err-box').className = 'qc-metric ' + (issueCount ? (nHigh > 0 ? 'high' : 'med') : preview ? '' : 'ok');
+    $('#m-low').textContent = nLow;
+    $('#m-err-box').className = 'qc-metric qc-metric-btn ' + (issueCount ? (nHigh > 0 ? 'high' : 'med') : preview ? '' : 'ok')
+      + (state.filterSev === 'all' ? ' active-sev' : '');
+    $('#m-high-box').classList.toggle('active-sev', state.filterSev === 'high');
+    $('#m-med-box').classList.toggle('active-sev', state.filterSev === 'medium');
+    $('#m-low-box').classList.toggle('active-sev', state.filterSev === 'low');
+
+    // Severity chips
+    const sevChips = $('#qc-sev-chips');
+    const sevDefs = [
+      ['all', `Tất cả mức (${issueCount})`, ''],
+      ['high', `Nghiêm trọng (${nHigh})`, '#dc2626'],
+      ['medium', `Cảnh báo (${nMed})`, '#d97706'],
+      ['low', `Lưu ý (${nLow})`, '#0284c7'],
+    ];
+    sevChips.innerHTML = sevDefs
+      .filter(([k]) => k === 'all' || (k === 'high' ? nHigh : k === 'medium' ? nMed : nLow) > 0)
+      .map(([k, lbl, col]) =>
+        `<button type="button" class="qc-chip ${state.filterSev === k ? 'active' : ''}" data-sev="${k}">` +
+        `${col ? `<span class="dot" style="background:${col}"></span>` : ''}${lbl}</button>`)
+      .join('');
+    sevChips.querySelectorAll('.qc-chip').forEach((btn) => {
+      btn.onclick = () => {
+        if (state.filterSev === btn.dataset.sev) return;
+        state.filterSev = btn.dataset.sev;
+        resetResultPage();
+        renderResults();
+      };
+    });
 
     // Type chips
     const chips = $('#qc-type-chips');
@@ -1194,7 +1230,19 @@
         detail.hidden = false;
         renderFrameIssues(check, group, detail);
       };
+      const close = () => {
+        header.setAttribute('aria-expanded', 'false');
+        const detail = header.nextElementSibling;
+        detail.hidden = true;
+        detail.replaceChildren();
+        if (openHeader === header) openHeader = null;
+      };
       header.onclick = () => {
+        if (state.expandAllFrames) {
+          if (header.getAttribute('aria-expanded') === 'true') close();
+          else open();
+          return;
+        }
         const wasOpen = openHeader === header;
         if (openHeader) {
           openHeader.setAttribute('aria-expanded', 'false');
@@ -1207,9 +1255,9 @@
         state.issuePage = 0;
         if (!wasOpen) open();
       };
-      if (state.expandedFrame === group.frame) open();
+      if (state.expandAllFrames || state.expandedFrame === group.frame) open();
     });
-    if (!openHeader) {
+    if (!state.expandAllFrames && !openHeader) {
       state.expandedFrame = null;
       state.issuePage = 0;
     }
@@ -1317,6 +1365,19 @@
   $('#qc-frame-pick').onblur = () => {
     if (state.check?.preview && framePickerGroups !== state.check.preview.index.groups) renderResults();
   };
+  $('#qc-expand-all').onchange = (e) => {
+    state.expandAllFrames = e.target.checked;
+    if (!state.expandAllFrames) state.expandedFrame = null;
+    renderResults();
+  };
+  $$('.qc-metric-btn').forEach((btn) => {
+    btn.onclick = () => {
+      const target = btn.dataset.sev;
+      state.filterSev = (state.filterSev === target && target !== 'all') ? 'all' : target;
+      resetResultPage();
+      renderResults();
+    };
+  });
 
   // Theo dõi frame hiện tại khi người dùng lướt frame trên CVAT
   setInterval(async () => {

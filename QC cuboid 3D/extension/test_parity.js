@@ -3,7 +3,7 @@ const fs = require('fs'), path = require('path'), assert = require('assert');
 const QC = require('./qc_core.js');
 const root = path.join(__dirname, '..');
 
-for (const name of ['default.json', 'guideline_3d_cuboid_v1.json']) {
+for (const name of ['default.json', 'default_legacy.json', 'guideline_3d_cuboid_v1.json']) {
   const a = fs.readFileSync(path.join(root, 'rules', name), 'utf8');
   const b = fs.readFileSync(path.join(__dirname, 'rules', name), 'utf8');
   assert.strictEqual(a, b, `extension/rules/${name} lệch so với rules/${name} (chạy scripts/sync_rules.py)`);

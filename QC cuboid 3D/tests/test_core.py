@@ -156,6 +156,40 @@ class Checkers(unittest.TestCase):
         self.assertEqual(validate_profile(RULES_V1.data), [])
         self.assertTrue(len(validate_profile({"profile": ""})) > 0)
 
+    def test_track_heading_and_poses(self):
+        from qccuboid.checkers import check_track_heading, parse_frame_poses
+        # 1. Local flip on parked car
+        flip_boxes = [
+            box(1, (10, 0, 0), yaw=0, frame=0, track_id=1),
+            box(2, (10, 0, 0), yaw=math.pi, frame=1, track_id=1),
+            box(3, (10, 0, 0), yaw=0, frame=2, track_id=1),
+        ]
+        res = check_track_heading(flip_boxes, RULES_V1)
+        self.assertEqual([(i.frame, i.details["kind"]) for i in res], [(1, "flip")])
+        # 2. Pose compensation: parked car vs reversing car
+        frames = [
+            {"frame": f, "time_s": 100.0 + 0.5 * f, "scene": "s1",
+             "translation": [2.0 * f, 0.0, 0.0], "rotation": [math.cos(f * 0.1), 0.0, 0.0, math.sin(f * 0.1)]}
+            for f in range(4)
+        ]
+        poses = parse_frame_poses({"frames": frames})
+        def to_sensor(moving):
+            out = []
+            for item in frames:
+                f = item["frame"]
+                x = 20.0 - (2.0 * f if moving else 0.0) - item["translation"][0]
+                y = 5.0
+                ang = f * 0.2
+                out.append(box(f + 1, (x * math.cos(ang) + y * math.sin(ang), y * math.cos(ang) - x * math.sin(ang), 0), yaw=-ang, frame=f, track_id=1))
+            return out
+        self.assertEqual(check_track_heading(to_sensor(False), RULES_V1, frame_poses=poses), [])
+        self.assertEqual([i.frame for i in check_track_heading(to_sensor(True), RULES_V1, frame_poses=poses)], [0, 1, 2, 3])
+        # 3. Duplicate frame / zero rotation rejected
+        with self.assertRaises(ValueError):
+            parse_frame_poses({"frames": [frames[0], frames[0]]})
+        with self.assertRaises(ValueError):
+            parse_frame_poses({"frames": [{**frames[0], "rotation": [0, 0, 0, 0]}]})
+
 
 class Loader(unittest.TestCase):
     def test_cvat_json(self):

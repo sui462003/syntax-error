@@ -420,10 +420,10 @@
 .qc-btn.danger:hover { background: var(--qc-high-bg); }
 .qc-btn.sm { min-height: 28px; padding: 4px 11px; font-size: 12px; font-weight: 600; }
 
-/* Metrics Strip — kiểu Swiss grid gọn nhẹ */
+/* Metrics Strip — kiểu Swiss grid 5 cột (Cuboid + Tổng lỗi = Nghiêm trọng + Cảnh báo + Lưu ý) */
 .qc-metrics {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(5, 1fr);
   gap: 0;
   margin-bottom: 10px;
   background: var(--qc-bg);
@@ -432,27 +432,40 @@
   overflow: hidden;
 }
 .qc-metric {
-  padding: 8px 10px;
+  padding: 8px 9px;
   text-align: left;
+  border: 0;
   border-right: 1px solid var(--qc-border);
+  background: transparent;
+  font: inherit;
 }
 .qc-metric:last-child { border-right: 0; }
+.qc-metric-btn {
+  cursor: pointer;
+  transition: background 0.14s ease, box-shadow 0.14s ease;
+}
+.qc-metric-btn:hover { background: var(--qc-surface-hover); }
+.qc-metric-btn.active-sev {
+  background: var(--qc-surface-2);
+  box-shadow: inset 0 -2px 0 var(--qc-focus);
+}
 .qc-metric .val {
   font-family: var(--qc-mono);
   font-variant-numeric: tabular-nums;
-  font-size: 17px;
+  font-size: 16.5px;
   font-weight: 600;
   color: var(--qc-text);
   line-height: 1.15;
   letter-spacing: -0.02em;
 }
 .qc-metric .lbl {
-  font-size: 11px;
+  font-size: 10.5px;
   color: var(--qc-text-subtle);
   margin-top: 2px;
 }
 .qc-metric.high .val { color: var(--qc-high); }
 .qc-metric.med .val { color: var(--qc-med); }
+.qc-metric.low .val { color: var(--qc-low); }
 .qc-metric.ok .val { color: var(--qc-ok); }
 
 /* Filter chips */
@@ -1376,7 +1389,13 @@
 }
 #qc-root.qc-theme-8bit .qc-metric.high { border-color: var(--brick); }
 #qc-root.qc-theme-8bit .qc-metric.med { border-color: var(--amber); }
+#qc-root.qc-theme-8bit .qc-metric.low { border-color: var(--qc-low); }
 #qc-root.qc-theme-8bit .qc-metric.ok { border-color: var(--sage); }
+#qc-root.qc-theme-8bit .qc-metric-btn.active-sev {
+  background: var(--panel-2);
+  border-color: var(--amber);
+  box-shadow: 5px 5px 0 var(--shadow), inset 0 -3px 0 var(--amber);
+}
 
 /* Chips, Segmented Toggle, Frame Group & Issue Card RPG 3D */
 #qc-root.qc-theme-8bit .qc-seg {
