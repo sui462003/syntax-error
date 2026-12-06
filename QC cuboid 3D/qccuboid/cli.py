@@ -13,7 +13,7 @@ from .loader import load_annotations
 from .report import print_summary, write_report
 from .rules import RULES_DIR, Rules, list_profiles
 
-DEFAULT_RULES = RULES_DIR / "guideline_3d_cuboid_v1.json"
+DEFAULT_RULES = RULES_DIR / "default(nuscene).json"
 
 
 def _load_input(a):
@@ -110,7 +110,7 @@ def main(argv=None):
         p.add_argument("--annotations", help="file JSON annotation đã lưu thay vì gọi API")
         p.add_argument("--labels", help="file JSON {label_id: tên} đi kèm --annotations")
         p.add_argument("--stop-frame", type=int, help="frame cuối của job (để nội suy track)")
-        p.add_argument("--rules", default=str(DEFAULT_RULES), help="file JSON hoặc tên profile trong rules/ (mặc định: guideline_3d_cuboid_v1)")
+        p.add_argument("--rules", default=str(DEFAULT_RULES), help="file JSON hoặc tên profile trong rules/ (mặc định: default(nuscene))")
         p.add_argument("--out", default="reports")
 
     c = sub.add_parser("check", help="kiểm tra lỗi một job")

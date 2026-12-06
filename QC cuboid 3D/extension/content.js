@@ -5,7 +5,8 @@
   const QC = self.QC;
   const { runJobQc } = self.QCJob;
   const STORAGE_KEY = 'qc_custom_profiles_v1';
-  const ACTIVE_KEY = 'qc_active_profile_v1';
+  const ACTIVE_KEY = 'qc_active_profile_v2';
+  const DEFAULT_PROFILE = 'default(nuscene)';
   const PANEL_SHORTCUT_KEY = 'qc_panel_shortcut_v1';
   const PANEL_POS_KEY = 'qc_panel_pos_v1';
   const DISPLAY_PREFS_KEY = 'qc_cvat_display_v1';
@@ -23,7 +24,7 @@
     showDistance3d: false,
     showCamera2d: false,
   };
-  const BUILTIN_FILES = ['guideline_3d_cuboid_v1', 'default', 'default_legacy'];
+  const BUILTIN_FILES = ['default(nuscene)', 'guideline_3d_cuboid_v1', 'default', 'default_legacy'];
   const JOBS_LIST_PATH = /^\/jobs\/?$/;
   const ANNOTATION_JOB_PATH = /\/jobs\/([1-9]\d*)\/?$/;
   const FRAME_PAGE_SIZE = 50;
@@ -57,7 +58,7 @@
   const state = {
     builtins: {},     // name -> profile JSON
     customs: {},      // name -> profile JSON (lưu localStorage)
-    activeName: 'guideline_3d_cuboid_v1',
+    activeName: DEFAULT_PROFILE,
     draft: null,      // profile đang sửa ở tab Profile
     check: undefined,
     frameMode: 'all', // 'all' | 'current' | 'specific'
@@ -87,7 +88,7 @@
   }
   function getActiveProfile() {
     const all = allProfiles();
-    return all[state.activeName] || all.guideline_3d_cuboid_v1 || all.default || Object.values(all)[0];
+    return all[state.activeName] || all[DEFAULT_PROFILE] || all.guideline_3d_cuboid_v1 || all.default || Object.values(all)[0];
   }
   const clone = (o) => JSON.parse(JSON.stringify(o));
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -102,7 +103,7 @@
         <div class="qc-title">
           <svg class="qc-drag-icon" width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></svg>
           <span>QC Cuboid 3D</span>
-          <span class="qc-pill" id="qc-active-pill">guideline_3d_cuboid_v1</span>
+          <span class="qc-pill" id="qc-active-pill">default(nuscene)</span>
         </div>
         <button class="qc-close" id="qc-close" title="Thu gọn" aria-label="Thu gọn">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
@@ -1705,7 +1706,7 @@
     if (!state.customs[name]) { setStatus('Không thể xóa profile mặc định có sẵn', 'err'); return; }
     delete state.customs[name];
     saveCustoms();
-    state.activeName = 'guideline_3d_cuboid_v1';
+    state.activeName = DEFAULT_PROFILE;
     refreshProfileSelectors();
     loadDraftIntoEditor(state.activeName);
     setStatus(`Đã xóa profile '${name}'`, 'ok');
@@ -1886,7 +1887,7 @@
     }
     const savedActive = localStorage.getItem(ACTIVE_KEY);
     if (savedActive && allProfiles()[savedActive]) state.activeName = savedActive;
-    else state.activeName = state.builtins.guideline_3d_cuboid_v1 ? 'guideline_3d_cuboid_v1' : Object.keys(allProfiles())[0];
+    else state.activeName = state.builtins[DEFAULT_PROFILE] ? DEFAULT_PROFILE : Object.keys(allProfiles())[0];
     refreshProfileSelectors();
     renderAssumptions();
   }
