@@ -13,9 +13,9 @@ data/
 
 # Local AI skills, agent toolkits & generated design-system assets
 .agents/
-.claude/    
+.claude/
 .cursor/
-.gemini/    
+.gemini/
 design-system/
 
 # Node / Build artifacts (if any)
