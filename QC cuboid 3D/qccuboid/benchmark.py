@@ -1,4 +1,4 @@
-﻿"""Benchmark: chèn lỗi giả vào nhãn "chuẩn" (GT), chạy QC, đo precision/recall và IoU 3D trước/sau.
+"""Benchmark: chèn lỗi giả vào nhãn "chuẩn" (GT), chạy QC, đo precision/recall và IoU 3D trước/sau.
 
 Lưu ý trung thực:
   * IoU 3D của hộp xoay 180° không đổi (hộp đối xứng) nên lỗi hướng được đo riêng bằng "độ chính xác hướng".
@@ -226,16 +226,16 @@ def rework_simulation(n_errors: int, tool_recall: float, p_review=0.5, trials=20
             "note": "Số liệu mô phỏng. Cần thay bằng số vòng thật đo trong pilot."}
 
 
-def run_benchmark(gt, points_by_frame, rules: Rules, seeds=5, rate=0.08, p_review=0.5, errors_per_job=10) -> dict:
+def run_benchmark(gt, points_by_frame, rules: Rules, seeds=5, rate=0.08, p_review=0.5, errors_per_job=10, frame_poses=None) -> dict:
     gt_kf = [b for b in gt if not b.interpolated]
     if not gt_kf:
         raise ValueError("Không có cuboid nào để chạy benchmark (job rỗng). Hãy gán nhãn trước hoặc chạy với --demo.")
-    preexisting = [i for i in run_checks(gt_kf, rules, points_by_frame) if i.type in TYPES]
+    preexisting = [i for i in run_checks(gt_kf, rules, points_by_frame, frame_poses=frame_poses) if i.type in TYPES]
     runs = []
     for s in range(seeds):
         rng = np.random.default_rng(1000 + s)
         corrupted, truth = inject_errors(gt_kf, rules, rng, rate, with_points=points_by_frame is not None)
-        issues = run_checks(corrupted, rules, points_by_frame)
+        issues = run_checks(corrupted, rules, points_by_frame, frame_poses=frame_poses)
         runs.append(evaluate(gt_kf, corrupted, truth, issues))
 
     def avg(get):

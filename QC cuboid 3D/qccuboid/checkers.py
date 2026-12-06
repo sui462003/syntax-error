@@ -8,9 +8,10 @@ from dataclasses import dataclass, field
 import numpy as np
 
 from .geometry import Cuboid, iou3d, points_in_box, wrap_angle
-from .rules import Rules
+from .rules import DEFAULT_FLOATING_GAP_M, Rules
 
 FEW_POINTS = "few_points"
+FLOATING_BOX = "floating_box"
 BAD_SIZE = "bad_size"
 OVERLAP = "overlap"
 HEADING = "heading"
@@ -21,7 +22,7 @@ TRAJECTORY = "trajectory"
 ATTRIBUTES = "attributes"
 
 ALL_TYPES = (
-    FEW_POINTS, BAD_SIZE, OVERLAP, HEADING,
+    FEW_POINTS, BAD_SIZE, OVERLAP, HEADING, FLOATING_BOX,
     TAXONOMY, OUT_OF_RANGE, SIZE_CONSISTENCY, TRAJECTORY, ATTRIBUTES,
 )
 
@@ -87,6 +88,197 @@ def check_points(boxes, points_by_frame, rules: Rules) -> list[Issue]:
                 f"Chỉ có {n} điểm LiDAR (cần ≥ {need} ở khoảng cách {d:.1f} m){occ_note}",
                 details={"points": n, "required": need, "distance": round(d, 2), "occluded": b.occluded},
             ))
+    return issues
+
+
+# ---------------------------------------------------------------- box lơ lửng
+GROUND_CELL_M = 0.5
+GROUND_RESIDUAL_M = 0.1
+MAX_GROUND_SLOPE = 0.6
+
+
+def _fit_road_plane(points):
+    mx, my, mz = points.mean(axis=0)
+    dx, dy, dz = (points - (mx, my, mz)).T
+    xx, yy, xy = dx @ dx, dy @ dy, dx @ dy
+    xz, yz = dx @ dz, dy @ dz
+    det = xx * yy - xy * xy
+    if det <= 1e-6:
+        return None
+    a, b = (xz * yy - yz * xy) / det, (yz * xx - xz * xy) / det
+    if math.hypot(a, b) > MAX_GROUND_SLOPE:
+        return None
+    return a, b, mz - a * mx - b * my
+
+
+def _road_z(plane, x, y):
+    a, b, c = plane
+    return a * x + b * y + c
+
+
+def _estimate_ground(samples, hx, hy):
+    if len(samples) < 8:
+        return None
+    bins = defaultdict(list)
+    for point in samples:
+        bins[(math.floor(point[0] / GROUND_CELL_M), math.floor(point[1] / GROUND_CELL_M))].append(point)
+    cells = []
+    for points in bins.values():
+        points.sort(key=lambda p: p[2])
+        cells.append(points[(len(points) - 1) // 4])
+    cells = np.asarray(cells)
+    n = len(cells)
+    min_cells = max(6, math.ceil(n * 0.55))
+    if n < min_cells:
+        return None
+
+    def support(plane):
+        if plane is None:
+            return None
+        residual = np.abs(cells[:, 2] - _road_z(plane, cells[:, 0], cells[:, 1]))
+        mask = residual <= GROUND_RESIDUAL_M
+        inliers = cells[mask]
+        if len(inliers) < min_cells:
+            return None
+        span_x, span_y = np.ptp(inliers[:, :2], axis=0)
+        if span_x < max(0.5, hx) or span_y < max(0.5, hy):
+            return None
+        return plane, inliers, float(residual[mask].sum())
+
+    seed = 0x9e3779b9
+
+    def index(size):
+        nonlocal seed
+        seed = (seed * 1664525 + 1013904223) & 0xffffffff
+        return (seed * size) // 4294967296
+
+    best = None
+    for _ in range(96):
+        i, j, k = index(n), index(n - 1), index(n - 2)
+        if j >= i:
+            j += 1
+        if k >= min(i, j):
+            k += 1
+        if k >= max(i, j):
+            k += 1
+        candidate = support(_fit_road_plane(cells[[i, j, k]]))
+        if candidate is None:
+            continue
+        if best is None or (len(candidate[1]), -candidate[2]) > (len(best[1]), -best[2]):
+            best = candidate
+        if len(best[1]) == n:
+            break
+    if best is None:
+        return None
+    refined = support(_fit_road_plane(best[1]))
+    if refined is not None and len(refined[1]) >= len(best[1]):
+        best = refined
+    plane, inliers, _ = best
+    residual = np.abs(samples[:, 2] - _road_z(plane, samples[:, 0], samples[:, 1]))
+    count = int(np.count_nonzero(residual <= GROUND_RESIDUAL_M))
+    return (plane, count, len(inliers)) if count >= 8 else None
+
+
+def _floating_bottom_corners(box: Cuboid, c, s):
+    hx, hy, hz = box.size / 2
+    rx, ry = box.rot[:2]
+    cx, sx, cy, sy = math.cos(rx), math.sin(rx), math.cos(ry), math.sin(ry)
+    corners = []
+    for x in (-hx, hx):
+        for y in (-hy, hy):
+            vx, vy = c * x - s * y, s * x + c * y
+            wx, wz = cy * vx - sy * hz, -sy * vx - cy * hz
+            wy = cx * vy - sx * wz
+            corners.append((c * wx + s * wy, -s * wx + c * wy, box.center[2] + sx * vy + cx * wz))
+    return np.asarray(corners)
+
+
+def check_floating(boxes, points_by_frame, rules: Rules) -> list[Issue]:
+    cfg = rules.get("floating") or {}
+    if cfg.get("enabled") is False or not points_by_frame:
+        return []
+    max_gap = cfg.get("max_gap_m", DEFAULT_FLOATING_GAP_M)
+    min_ground_points = 8
+    issues = []
+    by_frame = defaultdict(list)
+    for b in boxes:
+        by_frame[b.frame].append(b)
+    for b in boxes:
+        if b.interpolated and not rules.get("report_interpolated", False):
+            continue
+        pts = points_by_frame.get(b.frame)
+        if pts is None or len(pts) < min_ground_points:
+            continue
+        cx, cy = map(float, b.center[:2])
+        yaw = b.yaw
+        if not (np.all(np.isfinite(b.center)) and np.all(np.isfinite(b.rot)) and
+                np.all(np.isfinite(b.size) & (b.size > 0))):
+            continue
+
+        c, s = math.cos(yaw), math.sin(yaw)
+        corners = _floating_bottom_corners(b, c, s)
+        hx, hy = np.max(np.abs(corners[:, :2]), axis=0)
+        outer_x, outer_y = hx + 1.4, hy + 1.4
+        min_bottom, max_bottom = corners[:, 2].min(), corners[:, 2].max()
+        z_reach = MAX_GROUND_SLOPE * math.hypot(outer_x, outer_y)
+        low_z, high_z = min_bottom - max(3, max_gap + 1) - z_reach, max_bottom + z_reach
+        reach_x = abs(c) * outer_x + abs(s) * outer_y
+        reach_y = abs(s) * outer_x + abs(c) * outer_y
+        z = pts[:, 2]
+        near = (
+            (z >= low_z) & (z <= high_z)
+            & (pts[:, 0] >= cx - reach_x) & (pts[:, 0] <= cx + reach_x)
+            & (pts[:, 1] >= cy - reach_y) & (pts[:, 1] <= cy + reach_y)
+        )
+        if np.count_nonzero(near) < min_ground_points:
+            continue
+        local = pts[near, :3].astype(float, copy=False)
+        for other in by_frame[b.frame]:
+            if other is b:
+                continue
+            ox, oy, oz = other.center
+            hw, hd, hh = other.size / 2
+            radius = math.hypot(hw, hd)
+            if abs(ox - cx) > reach_x + radius or abs(oy - cy) > reach_y + radius or oz + hh < low_z or oz - hh > high_z:
+                continue
+            dx, dy, dz = (local - other.center).T
+            oc, os = math.cos(other.yaw), math.sin(other.yaw)
+            inside = (np.abs(dz) <= hh) & (np.abs(oc * dx + os * dy) <= hw) & (np.abs(-os * dx + oc * dy) <= hd)
+            local = local[~inside]
+        local = local - (cx, cy, 0)
+        dx, dy = local[:, 0], local[:, 1]
+        x, y = c * dx + s * dy, -s * dx + c * dy
+        ax, ay = np.abs(x), np.abs(y)
+        samples = np.column_stack([x, y, local[:, 2]])
+        around = ((ax > hx) | (ay > hy)) & (ax <= outer_x) & (ay <= outer_y)
+        nearby = (ax <= hx + 0.8) & (ay <= hy + 0.8)
+        under = (ax <= hx) & (ay <= hy) & (samples[:, 2] <= min_bottom + GROUND_RESIDUAL_M)
+        reference = (
+            _estimate_ground(samples[around], hx, hy)
+            or _estimate_ground(samples[(around & nearby) | under], hx, hy)
+        )
+        if reference is None:
+            continue
+        plane, count, cells = reference
+        gaps = corners[:, 2] - _road_z(plane, corners[:, 0], corners[:, 1])
+        closest = int(np.argmin(gaps))
+        gap, bottom = float(gaps[closest]), float(corners[closest, 2])
+        if gap <= max_gap + 1e-6:
+            continue
+        issues.append(Issue(
+            FLOATING_BOX, "medium", b.frame, b.id, b.track_id, b.label,
+            f"Khoảng hở nhỏ nhất ở bốn góc đáy là {gap:.2f} m (ngưỡng {max_gap:g} m).",
+            details={
+                "gap_m": round(gap, 3),
+                "ground_z_m": round(bottom - gap, 3),
+                "bottom_z_m": round(bottom, 3),
+                "ground_points": count,
+                "ground_cells": cells,
+                "ground_slope_deg": round(math.degrees(math.atan(math.hypot(*plane[:2]))), 1),
+                "corner_gaps_m": [round(float(v), 3) for v in gaps],
+                "max_gap_m": max_gap,
+            },
+        ))
     return issues
 
 
@@ -345,6 +537,201 @@ def check_heading(boxes, rules: Rules) -> list[Issue]:
     return issues
 
 
+def parse_frame_poses(value: dict) -> dict[int, dict]:
+    """Đọc JSON pose cảm biến LiDAR → hệ tọa độ cố định (đồng bộ 1-1 với JS QC.parseFramePoses)."""
+    frames = value.get("frames") if isinstance(value, dict) else None
+    if not isinstance(frames, list) or not frames:
+        raise ValueError("JSON pose cần có mảng frames.")
+    poses: dict[int, dict] = {}
+    for item in frames:
+        if not isinstance(item, dict):
+            raise ValueError("Mỗi phần tử trong frames phải là object JSON.")
+        frame = item.get("frame")
+        if not isinstance(frame, int) or isinstance(frame, bool) or frame < 0:
+            raise ValueError("Frame trong JSON pose phải là số nguyên không âm.")
+        if frame in poses:
+            raise ValueError(f"Frame {frame} bị trùng trong JSON pose.")
+        time_s = item.get("time_s")
+        if not isinstance(time_s, (int, float)) or isinstance(time_s, bool) or not math.isfinite(time_s):
+            raise ValueError(f"time_s ở frame {frame} phải là số giây.")
+        translation = item.get("translation")
+        if (not isinstance(translation, list) or len(translation) != 3 or
+                not all(isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v) for v in translation)):
+            raise ValueError(f"translation ở frame {frame} phải có 3 số.")
+        rotation = item.get("rotation")
+        if (not isinstance(rotation, list) or len(rotation) != 4 or
+                not all(isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v) for v in rotation)):
+            raise ValueError(f"rotation ở frame {frame} phải là quaternion [w, x, y, z].")
+        norm = math.sqrt(sum(float(v) * float(v) for v in rotation))
+        if not math.isfinite(norm) or norm <= 1e-12:
+            raise ValueError(f"rotation không hợp lệ ở frame {frame}.")
+        scene = item.get("scene")
+        if scene is not None and not isinstance(scene, str):
+            raise ValueError(f"scene ở frame {frame} phải là chuỗi.")
+        poses[frame] = {
+            "time_s": float(time_s),
+            "translation": [float(v) for v in translation],
+            "rotation": [float(v) / norm for v in rotation],
+            "scene": scene or "",
+        }
+    return poses
+
+
+def _rotate_by_quaternion(q, v):
+    w, x, y, z = q
+    vx, vy, vz = v
+    tx = 2.0 * (y * vz - z * vy)
+    ty = 2.0 * (z * vx - x * vz)
+    tz = 2.0 * (x * vy - y * vx)
+    return [
+        vx + w * tx + y * tz - z * ty,
+        vy + w * ty + z * tx - x * tz,
+        vz + w * tz + x * ty - y * tx,
+    ]
+
+
+def _heading_sample(box: Cuboid, cfg: dict, dt: float, pose: dict | None):
+    rx, ry, yaw = map(float, box.rot[:3])
+    cx, cy, cz = map(float, box.center[:3])
+    if not all(math.isfinite(v) for v in (rx, ry, yaw, cx, cy, cz)):
+        return None
+    fv = front_vector(yaw, cfg.get("front_axis", "+x"))
+    fx, fy = float(fv[0]), float(fv[1])
+    sin_x, cos_x = math.sin(rx), math.cos(rx)
+    pitch = fx * math.sin(ry)
+    front = [fx * math.cos(ry), fy * cos_x + pitch * sin_x, fy * sin_x - pitch * cos_x]
+    center = [cx, cy, cz]
+    fixed = cfg.get("reference_frame") == "fixed"
+    if pose and not fixed:
+        front = _rotate_by_quaternion(pose["rotation"], front)
+        rot_c = _rotate_by_quaternion(pose["rotation"], center)
+        center = [rot_c[i] + pose["translation"][i] for i in range(3)]
+    if math.hypot(front[0], front[1]) < 1e-6:
+        return None
+    return {
+        "box": box,
+        "center": center,
+        "yaw": math.atan2(front[1], front[0]),
+        "time": pose["time_s"] if pose else box.frame * dt,
+        "scene": pose["scene"] if pose else "",
+        "has_pose": bool(pose),
+        "fixed": fixed or bool(pose),
+    }
+
+
+def _heading_diff_deg(a: float, b: float) -> float:
+    return abs(math.degrees(wrap_angle(a - b)))
+
+
+def _check_heading_segment(samples: list[dict], cfg: dict, out: list[Issue]):
+    if len(samples) < 3:
+        return
+    fixed = samples[0]["fixed"]
+    outliers = set()
+    max_rate = cfg.get("max_yaw_rate_deg_s") or 0
+    flip_deg = cfg.get("flip_angle_deg", 150)
+    for i in range(1, len(samples) - 1):
+        before, current, after = samples[i - 1], samples[i], samples[i + 1]
+        if _heading_diff_deg(before["yaw"], after["yaw"]) > 30:
+            continue
+        a = _heading_diff_deg(before["yaw"], current["yaw"])
+        b = _heading_diff_deg(current["yaw"], after["yaw"])
+        angle = min(a, b)
+        rate = min(a / (current["time"] - before["time"]), b / (after["time"] - current["time"]))
+        flip = angle > flip_deg
+        jump = fixed and max_rate > 0 and angle > 30 and rate > max_rate
+        if not flip and not jump:
+            continue
+        outliers.add(i)
+        cb = current["box"]
+        out.append(Issue(
+            HEADING, "medium", cb.frame, cb.id, cb.track_id, cb.label,
+            f"{'Lật hướng' if flip else 'Yaw nhảy'} {angle:.0f}° giữa hai keyframe {before['box'].frame} và {after['box'].frame}.",
+            details={
+                "kind": "flip" if flip else "yaw_jump",
+                "angle_deg": round(angle, 1),
+                "yaw_rate": round(rate, 1),
+                "previous_frame": before["box"].frame,
+                "next_frame": after["box"].frame,
+            },
+            fix={"yaw": wrap_angle(cb.yaw + math.pi)} if flip else None,
+        ))
+    if not fixed:
+        return
+
+    opposite: list[tuple[Cuboid, float, float]] = []
+
+    def report_opposite_run():
+        if len(opposite) >= 3:
+            for bx, ang, spd in opposite:
+                out.append(Issue(
+                    HEADING, "medium", bx.frame, bx.id, bx.track_id, bx.label,
+                    f"Nghi ngờ ngược chiều di chuyển: lệch {ang:.0f}° (tốc độ {spd:.1f} m/s) trong đoạn {len(opposite)} keyframe.",
+                    details={"kind": "velocity", "angle_deg": round(ang, 1), "speed": round(spd, 2), "evidence_frames": len(opposite)},
+                    fix={"yaw": wrap_angle(bx.yaw + math.pi)},
+                ))
+        opposite.clear()
+
+    min_speed = cfg.get("min_speed_mps", 1.0)
+    rev_deg = cfg.get("reverse_angle_deg", 135)
+    for i, current in enumerate(samples):
+        before = samples[max(0, i - 1)]
+        after = samples[min(len(samples) - 1, i + 1)]
+        dx = after["center"][0] - before["center"][0]
+        dy = after["center"][1] - before["center"][1]
+        speed = math.hypot(dx, dy) / (after["time"] - before["time"])
+        angle = _heading_diff_deg(current["yaw"], math.atan2(dy, dx))
+        if i not in outliers and speed >= min_speed and angle > rev_deg:
+            opposite.append((current["box"], angle, speed))
+        else:
+            report_opposite_run()
+    report_opposite_run()
+
+
+def check_track_heading(boxes, rules: Rules, raw_ann: dict | None = None, frame_poses: dict[int, dict] | None = None) -> list[Issue]:
+    """Kiểm tra hướng theo track có hỗ trợ Pose JSON & đoạn liên tục (đồng bộ 1-1 với JS QC.checkTrackHeading)."""
+    cfg = rules["heading"]
+    if cfg.get("enabled") is False:
+        return []
+    tracks = defaultdict(list)
+    for b in boxes:
+        cls = rules.cls(b.label) or {}
+        if (b.track_id is None or b.interpolated or cls.get("axis_free") or
+                (cfg.get("vehicle_only", True) and not rules.is_vehicle(b.label))):
+            continue
+        tracks[b.track_id].append(b)
+    outside: dict[int, list[int]] = {}
+    for t in (raw_ann or {}).get("tracks", []):
+        frames = sorted(s["frame"] for s in t.get("shapes", []) if s.get("outside"))
+        if frames:
+            outside[t["id"]] = frames
+    dt = rules.get("dt_seconds", 0.5)
+    out: list[Issue] = []
+    for tid, track in tracks.items():
+        exits = outside.get(tid, [])
+        exit_idx = 0
+        segment: list[dict] = []
+        for b in sorted(track, key=lambda x: x.frame):
+            crossed_exit = False
+            while exit_idx < len(exits) and exits[exit_idx] <= b.frame:
+                crossed_exit = True
+                exit_idx += 1
+            pose = frame_poses.get(b.frame) if frame_poses else None
+            sample = None if b.occluded else _heading_sample(b, cfg, dt, pose)
+            prev = segment[-1] if segment else None
+            if prev and (
+                crossed_exit or not sample or prev["has_pose"] != sample["has_pose"] or
+                prev["scene"] != sample["scene"] or sample["time"] <= prev["time"] or
+                sample["time"] - prev["time"] > dt * 2 + 1e-6
+            ):
+                _check_heading_segment(segment, cfg, out)
+                segment = []
+            if sample:
+                segment.append(sample)
+        _check_heading_segment(segment, cfg, out)
+    return out
+
+
 # ----------------------------------------------------------- 5. quỹ đạo/vận tốc
 def check_trajectory(boxes, rules: Rules) -> list[Issue]:
     cfg = rules.get("trajectory") or {}
@@ -447,15 +834,23 @@ def check_attributes(boxes, rules: Rules, raw_ann: dict | None = None, labels: d
 
 
 # ------------------------------------------------------------------- tổng hợp
-def run_checks(boxes, rules: Rules, points_by_frame=None, raw_ann=None, labels=None) -> list[Issue]:
+def run_checks(boxes, rules: Rules, points_by_frame=None, raw_ann=None, labels=None,
+               frame_poses=None, heading_issues=None) -> list[Issue]:
+    if heading_issues is None:
+        heading_issues = (
+            check_track_heading(boxes, rules, raw_ann=raw_ann, frame_poses=frame_poses)
+            if frame_poses is not None or (rules.get("heading") or {}).get("reference_frame") == "fixed"
+            else check_heading(boxes, rules)
+        )
     issues = (
         check_taxonomy(boxes, rules)
         + check_points(boxes, points_by_frame, rules)
+        + check_floating(boxes, points_by_frame, rules)
         + check_size(boxes, rules)
         + check_range(boxes, rules)
         + check_size_consistency(boxes, rules)
         + check_overlap(boxes, rules)
-        + check_heading(boxes, rules)
+        + heading_issues
         + check_trajectory(boxes, rules)
         + check_attributes(boxes, rules, raw_ann=raw_ann, labels=labels)
     )

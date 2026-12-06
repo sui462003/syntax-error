@@ -96,6 +96,23 @@ class Checkers(unittest.TestCase):
         parked = [box(10 + f, c=(10, 0, 0), yaw=math.pi, frame=f, track_id=9) for f in range(6)]
         self.assertNotIn("heading", self.types(parked + track(math.pi / 2)))
 
+    def test_floating_box(self):
+        legacy = Rules({k: v for k, v in RULES_V1.data.items() if k != "floating"})
+        floor = [[x, y, 0] for x in (-2, -1, 0, 1, 2) for y in (-1, 1)]
+        object_points = [[i / 20 - 0.75, 0, 0.7] for i in range(30)]
+        clutter = [[x, y, 0.65] for x, y, _ in floor]
+        cloud = np.asarray(floor + object_points + clutter, dtype=np.float32)
+        elevated = box(51, c=(0, 0, 1.5))
+        grounded = box(52, frame=1, c=(0, 0, 0.75))
+        missing = box(53, frame=2, c=(0, 0, 1.5))
+        sparse = box(54, frame=3, c=(0, 0, 1.5))
+        pbf = {0: cloud, 1: cloud, 3: cloud[:4]}
+        warnings = [i for i in run_checks([elevated, grounded, missing, sparse], legacy, pbf)
+                    if i.type == "floating_box"]
+        self.assertEqual([(i.shape_id, i.details["gap_m"]) for i in warnings], [(51, 0.75)])
+        disabled = Rules({**legacy.data, "floating": {"enabled": False}})
+        self.assertNotIn("floating_box", self.types([elevated], pbf, rules=disabled))
+
     def test_guideline_v1_rules(self):
         # 1. Taxonomy: class lạ
         self.assertIn("taxonomy", self.types([box(label="UFO")], rules=RULES_V1))
@@ -138,6 +155,56 @@ class Checkers(unittest.TestCase):
     def test_profile_validation(self):
         self.assertEqual(validate_profile(RULES_V1.data), [])
         self.assertTrue(len(validate_profile({"profile": ""})) > 0)
+
+    def test_track_heading_and_poses(self):
+        from qccuboid.checkers import check_track_heading, parse_frame_poses
+        # 1. Local flip on parked car
+        flip_boxes = [
+            box(1, (10, 0, 0), yaw=0, frame=0, track_id=1),
+            box(2, (10, 0, 0), yaw=math.pi, frame=1, track_id=1),
+            box(3, (10, 0, 0), yaw=0, frame=2, track_id=1),
+        ]
+        res = check_track_heading(flip_boxes, RULES_V1)
+        self.assertEqual([(i.frame, i.details["kind"]) for i in res], [(1, "flip")])
+        # 2. Pose compensation: parked car vs reversing car
+        frames = [
+            {"frame": f, "time_s": 100.0 + 0.5 * f, "scene": "s1",
+             "translation": [2.0 * f, 0.0, 0.0], "rotation": [math.cos(f * 0.1), 0.0, 0.0, math.sin(f * 0.1)]}
+            for f in range(4)
+        ]
+        poses = parse_frame_poses({"frames": frames})
+        def to_sensor(moving):
+            out = []
+            for item in frames:
+                f = item["frame"]
+                x = 20.0 - (2.0 * f if moving else 0.0) - item["translation"][0]
+                y = 5.0
+                ang = f * 0.2
+                out.append(box(f + 1, (x * math.cos(ang) + y * math.sin(ang), y * math.cos(ang) - x * math.sin(ang), 0), yaw=-ang, frame=f, track_id=1))
+            return out
+        self.assertEqual(check_track_heading(to_sensor(False), RULES_V1, frame_poses=poses), [])
+        self.assertEqual([i.frame for i in check_track_heading(to_sensor(True), RULES_V1, frame_poses=poses)], [0, 1, 2, 3])
+        # 3. Duplicate frame / zero rotation rejected
+        with self.assertRaises(ValueError):
+            parse_frame_poses({"frames": [frames[0], frames[0]]})
+        with self.assertRaises(ValueError):
+            parse_frame_poses({"frames": [{**frames[0], "rotation": [0, 0, 0, 0]}]})
+
+    def test_benchmark_with_pose(self):
+        from qccuboid.checkers import parse_frame_poses
+        gt, pts = make_demo_scene(0)
+        n_frames = max(b.frame for b in gt) + 1
+        # Trong make_demo_scene, xe ego chạy +2 m/s dọc trục +y (dt = 0.5 s => +1 m/frame)
+        poses = parse_frame_poses({
+            "frames": [
+                {"frame": f, "time_s": 0.5 * f, "scene": "demo", "translation": [0.0, 1.0 * f, 0.0], "rotation": [1.0, 0.0, 0.0, 0.0]}
+                for f in range(n_frames)
+            ]
+        })
+        res = run_benchmark(gt, pts, RULES_DEFAULT, seeds=2, rate=0.1, frame_poses=poses)
+        self.assertEqual(res["gt_preexisting_issues"], 0)
+        self.assertGreater(res["iou3d"]["after_auto_fix"], res["iou3d"]["before"])
+        self.assertGreater(res["heading_accuracy"]["after_auto_fix"], res["heading_accuracy"]["before"])
 
 
 class Loader(unittest.TestCase):

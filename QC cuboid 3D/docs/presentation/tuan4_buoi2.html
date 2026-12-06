@@ -1,0 +1,746 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TUẦN 4 · BUỔI 2 — BÁO CÁO HOÀN THÀNH GIAI ĐOẠN 2 (N2-04C)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      /* Matte 8-Bit Retro Palette (from docs/DESIGN_SYSTEM_8BIT.md) */
+      --bg-deep: #101216;
+      --bg: #17191E;
+      --panel: #21242C;
+      --panel-2: #2A2E38;
+      --ink: #EAE6D8;
+      --ink-dim: #A09D91;
+      --border: #484D5B;
+      --border-light: #6C7284;
+      --shadow: #0B0C0F;
+
+      --amber: #D9A05B;
+      --sage: #6EA87A;
+      --brick: #C46555;
+
+      --font-pixel: 'Silkscreen', monospace;
+      --font-body: 'IBM Plex Mono', ui-monospace, monospace;
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; border-radius: 0 !important; }
+
+    body {
+      background: var(--bg-deep);
+      color: var(--ink);
+      font-family: var(--font-body);
+      overflow: hidden;
+      image-rendering: pixelated;
+    }
+
+    .slide-deck {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      background: var(--bg);
+      overflow: hidden;
+    }
+
+    .slide-deck::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background: repeating-linear-gradient(
+        0deg,
+        rgba(0, 0, 0, 0.085) 0px,
+        rgba(0, 0, 0, 0.085) 1px,
+        transparent 1px,
+        transparent 3px
+      );
+      z-index: 80;
+    }
+
+    @media (min-width: 769px) {
+      .slide-deck {
+        max-width: calc(100vh * 16 / 9);
+        max-height: calc(100vw * 9 / 16);
+        margin: auto;
+        position: absolute;
+        inset: 0;
+        border: 3px solid var(--border);
+        box-shadow: 0 0 0 3px var(--shadow), 10px 10px 0 var(--shadow);
+      }
+    }
+
+    /* Top HUD */
+    .hud-bar {
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 42px;
+      background: var(--bg-deep);
+      border-bottom: 2px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 28px;
+      z-index: 60;
+      font-family: var(--font-pixel);
+      font-size: 12px;
+      letter-spacing: 0.04em;
+      color: var(--ink-dim);
+    }
+
+    .hud-left, .hud-right { display: flex; align-items: center; gap: 14px; }
+    .hud-tag { color: var(--amber); }
+
+    .pixel-progress { display: flex; gap: 4px; }
+    .px-pip {
+      width: 13px; height: 9px;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+    }
+    .px-pip.filled { background: var(--sage); border-color: var(--ink); }
+    .px-pip.active { background: var(--amber); border-color: var(--ink); }
+
+    /* Slides */
+    .slide {
+      position: absolute;
+      inset: 42px 0 46px 0;
+      padding: 20px 34px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      opacity: 0;
+      visibility: hidden;
+      transition: opacity 0.12s steps(3);
+      background: var(--bg);
+      overflow: hidden;
+    }
+    .slide.active { opacity: 1; visibility: visible; }
+
+    /* Pixel Boxes & Interactive 8-bit Hover */
+    .px-box {
+      background: var(--panel);
+      border: 2px solid var(--border);
+      box-shadow: 4px 4px 0 var(--shadow);
+      padding: 15px 18px;
+      font-size: 15px;
+      transition: transform 0.14s steps(3), border-color 0.14s ease, background-color 0.14s ease, box-shadow 0.14s steps(3);
+      will-change: transform;
+    }
+
+    .px-box:hover {
+      transform: translate(-2px, -2px) scale(1.014);
+      background: var(--panel-2);
+      border-color: var(--amber);
+      box-shadow: 7px 7px 0 var(--shadow);
+      z-index: 5;
+    }
+    .px-box.ok { border-color: var(--sage); }
+    .px-box.ok:hover { border-color: var(--sage); }
+    .px-box.danger { border-color: var(--brick); }
+    .px-box.danger:hover { border-color: var(--brick); }
+    .px-box.highlight {
+      border-color: var(--amber);
+      animation: borderPulseAmber 2.8s steps(4) infinite;
+    }
+
+    .px-box h3 { font-size: clamp(17px, 1.7vw, 20px); line-height: 1.3; }
+
+    .px-label {
+      font-family: var(--font-pixel);
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--amber);
+      margin-bottom: 6px;
+      display: inline-block;
+    }
+    .px-label.sage { color: var(--sage); }
+    .px-label.brick { color: var(--brick); }
+
+    .h-title {
+      font-size: clamp(23px, 2.5vw, 31px);
+      font-weight: 700;
+      color: var(--ink);
+      line-height: 1.25;
+    }
+
+    .sub-text {
+      font-size: 14.5px;
+      color: var(--ink-dim);
+      line-height: 1.5;
+    }
+
+    .list-8bit {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+    .list-8bit li {
+      font-size: 14.5px;
+      line-height: 1.5;
+      color: var(--ink);
+      padding-left: 18px;
+      position: relative;
+    }
+    .list-8bit li::before {
+      content: "▸";
+      position: absolute;
+      left: 0;
+      color: var(--amber);
+    }
+
+    code {
+      background: var(--bg-deep);
+      color: var(--amber);
+      padding: 1px 6px;
+      border: 1px solid var(--border);
+      font-size: 0.9em;
+    }
+
+    /* HP Bars */
+    .hp-track {
+      height: 13px;
+      background: var(--bg-deep);
+      border: 2px solid var(--border);
+      padding: 1px;
+      margin-top: 6px;
+    }
+    .hp-fill { height: 100%; background: var(--sage); }
+    .hp-fill.amber { background: var(--amber); }
+
+    /* Table */
+    table.px-table {
+      width: 100%;
+      border-collapse: collapse;
+      background: var(--bg-deep);
+      border: 2px solid var(--border);
+      font-size: 13.5px;
+    }
+    table.px-table th {
+      background: var(--panel-2);
+      color: var(--amber);
+      font-family: var(--font-pixel);
+      font-size: 11px;
+      text-align: left;
+      padding: 9px 12px;
+      border-bottom: 2px solid var(--border);
+    }
+    table.px-table td {
+      padding: 8px 12px;
+      border-bottom: 1px dashed var(--border);
+      color: var(--ink);
+      vertical-align: top;
+    }
+    table.px-table tr:last-child td { border-bottom: none; }
+
+    /* Keyframes */
+    @keyframes borderPulseAmber {
+      0%, 100% { border-color: var(--amber); box-shadow: 4px 4px 0 var(--shadow); }
+      50% { border-color: #9A7542; box-shadow: 4px 4px 0 var(--shadow), inset 0 0 0 1px rgba(217, 160, 91, 0.25); }
+    }
+    @keyframes pixelPopIn {
+      0% { opacity: 0; transform: translateY(10px); }
+      100% { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes hpCharge {
+      0% { transform: scaleX(0); transform-origin: left; }
+      100% { transform: scaleX(1); transform-origin: left; }
+    }
+    @keyframes arrowNudge {
+      0%, 100% { transform: translateX(0); opacity: 0.7; }
+      50% { transform: translateX(4px); opacity: 1; }
+    }
+    @keyframes blinkStep {
+      0% { opacity: 1; }
+      100% { opacity: 0.2; }
+    }
+
+    .blink { animation: blinkStep 1s steps(2) infinite; }
+    .slide.active .px-box { animation: pixelPopIn 0.26s steps(4) both; }
+    .slide.active .px-box.highlight { animation: pixelPopIn 0.26s steps(4) both, borderPulseAmber 2.8s steps(4) 0.3s infinite; }
+    .slide.active .px-box:nth-child(2) { animation-delay: 0.05s; }
+    .slide.active .px-box:nth-child(3) { animation-delay: 0.1s; }
+    .slide.active .px-box:nth-child(4) { animation-delay: 0.15s; }
+    .slide.active .hp-fill { animation: hpCharge 0.7s steps(8) forwards; }
+
+    /* Layouts */
+    .title-screen { display: grid; grid-template-columns: 1.18fr 0.82fr; gap: 30px; align-items: center; height: 100%; }
+    .split-asym { display: grid; grid-template-columns: 1.08fr 0.92fr; gap: 20px; height: 100%; align-items: stretch; }
+    .split-eq { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; height: 100%; align-items: stretch; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+    .chart-wrap { background: var(--bg-deep); border: 2px solid var(--border); padding: 14px; height: 100%; min-height: 220px; }
+
+    .big-stat {
+      font-family: var(--font-pixel);
+      font-size: clamp(24px, 2.8vw, 34px);
+      line-height: 1.1;
+      color: var(--sage);
+    }
+    .big-stat.amber { color: var(--amber); }
+    .big-stat.brick { color: var(--brick); }
+
+    /* Bottom Footer */
+    .hud-footer {
+      position: absolute;
+      bottom: 0; left: 0; right: 0;
+      height: 46px;
+      background: var(--bg-deep);
+      border-top: 2px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 0 28px; z-index: 60;
+    }
+    .footer-hint { font-family: var(--font-pixel); font-size: 10.5px; color: var(--ink-dim); }
+    .nav-controls { display: flex; align-items: center; gap: 8px; }
+    .nav-btn {
+      background: var(--panel); border: 2px solid var(--border); color: var(--ink);
+      padding: 4px 10px; cursor: pointer; font-family: var(--font-pixel); font-size: 11px;
+      box-shadow: 2px 2px 0 var(--shadow);
+    }
+    .nav-btn:hover { border-color: var(--amber); color: var(--amber); }
+    .nav-btn:active { transform: translate(2px, 2px); box-shadow: none; }
+    .slide-counter { font-family: var(--font-pixel); font-size: 11px; color: var(--ink); min-width: 64px; text-align: center; }
+
+    @media (max-width: 768px) {
+      .slide { padding: 14px 16px; overflow-y: auto; }
+      .title-screen, .split-asym, .split-eq, .grid-3, .grid-4 { grid-template-columns: 1fr; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation: none !important; transition: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="slide-deck">
+    <!-- Top HUD -->
+    <header class="hud-bar">
+      <div class="hud-left">
+        <span class="hud-tag">TUẦN 4 · BUỔI 2</span>
+        <span id="hudStageName">STAGE 2 CLEARED</span>
+      </div>
+      <div class="hud-right">
+        <div class="pixel-progress" id="pixelProgress"></div>
+        <span>N2-04C</span>
+      </div>
+    </header>
+
+    <!-- SLIDE 1: TITLE SCREEN -->
+    <section class="slide active" data-stage="01 · STAGE 2 BRIEFING">
+      <div class="title-screen">
+        <div style="display: flex; flex-direction: column; gap: 15px;">
+          <span class="px-label sage">BÁO CÁO MENTOR · TUẦN 4 BUỔI 2</span>
+          <h1 style="font-size: clamp(30px, 3.8vw, 46px); line-height: 1.15; letter-spacing: -0.02em;">
+            QC CUBOID 3D<br/><span style="color: var(--amber); font-size: 0.72em;">Kết quả Giai đoạn 2: Xác minh &amp; Tinh chỉnh</span>
+          </h1>
+          <p class="sub-text" style="font-size: 15px; max-width: 550px;">
+            Báo cáo kết quả tiêm lỗi thủ công <strong>10/10 bộ kiểm tra</strong>, kiểm tra độ sạch Ground Truth trên <strong>2.410 cuboid nuScenes</strong>, đề xuất tinh chỉnh ngưỡng giảm <strong>84% báo nhầm</strong> và chuẩn bị bước vào Giai đoạn 3 (Pilot).
+          </p>
+          <div style="display: flex; flex-wrap: wrap; gap: 10px;">
+            <span class="px-box ok" style="padding: 8px 12px; font-size: 13px;">STAGE 1–2: DONE ✓</span>
+            <span class="px-box highlight" style="padding: 8px 12px; font-size: 13px;">10/10 DETECTED</span>
+            <span class="px-box" style="padding: 8px 12px; font-size: 13px;">−84% FALSE ALARMS</span>
+          </div>
+          <div class="blink" style="font-family: var(--font-pixel); font-size: 12px; color: var(--amber); margin-top: 4px;">
+            ► PRESS [SPACE] OR [→] TO VIEW RESULTS
+          </div>
+        </div>
+
+        <div class="px-box ok" style="background: var(--bg-deep); display: flex; flex-direction: column; gap: 12px;">
+          <span class="px-label sage">PROGRESS OVERVIEW</span>
+          <div>
+            <div style="display: flex; justify-content: space-between; font-size: 13px;">
+              <span>GĐ 1 · Chuẩn bị nền</span><strong style="color: var(--sage);">100%</strong>
+            </div>
+            <div class="hp-track"><div class="hp-fill" style="width: 100%;"></div></div>
+          </div>
+          <div>
+            <div style="display: flex; justify-content: space-between; font-size: 13px;">
+              <span>GĐ 2 · Tiêm lỗi &amp; Xác minh</span><strong style="color: var(--sage);">100%</strong>
+            </div>
+            <div class="hp-track"><div class="hp-fill" style="width: 100%;"></div></div>
+          </div>
+          <div>
+            <div style="display: flex; justify-content: space-between; font-size: 13px;">
+              <span>GĐ 3 · Pilot &amp; Benchmark</span><strong style="color: var(--amber);">NEXT ▼</strong>
+            </div>
+            <div class="hp-track"><div class="hp-fill amber" style="width: 15%;"></div></div>
+          </div>
+          <div>
+            <div style="display: flex; justify-content: space-between; font-size: 13px;">
+              <span>GĐ 4 · Báo cáo &amp; Demo</span><span class="sub-text" style="font-size: 12.5px;">0%</span>
+            </div>
+            <div class="hp-track"><div class="hp-fill" style="width: 0%;"></div></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 2: EXECUTIVE SUMMARY (4 METRICS) -->
+    <section class="slide" data-stage="02 · STAGE 2 HIGHLIGHTS">
+      <div style="display: flex; flex-direction: column; gap: 18px; height: 100%; justify-content: center;">
+        <div style="display: flex; justify-content: space-between; align-items: baseline;">
+          <h2 class="h-title">4 Kết quả cốt lõi đạt được trong Giai đoạn 2</h2>
+          <span class="px-label sage">VERIFIED ON CVAT LOCAL</span>
+        </div>
+
+        <div class="grid-4">
+          <div class="px-box ok">
+            <span class="px-label sage">EDGE-CASE QA</span>
+            <div class="big-stat">10/10</div>
+            <p class="sub-text" style="font-size: 13.5px; margin-top: 6px;">Bắt trúng đủ 10/10 loại lỗi tiêm thủ công trên Job 28 (527 cuboid).</p>
+          </div>
+          <div class="px-box highlight">
+            <span class="px-label">POSE CHECK</span>
+            <div class="big-stat amber">90→0</div>
+            <p class="sub-text" style="font-size: 13.5px; margin-top: 6px;">Cảnh báo nhầm <code>heading</code> giảm về 0 khi bật <code>--pose</code> (xác nhận <code>+x</code> đúng).</p>
+          </div>
+          <div class="px-box ok">
+            <span class="px-label sage">TUNED_REF15</span>
+            <div class="big-stat">−84%</div>
+            <p class="sub-text" style="font-size: 13.5px; margin-top: 6px;">Cảnh báo nhầm trên 2.410 cuboid GT giảm từ 89 → 14; Precision tăng 0.924.</p>
+          </div>
+          <div class="px-box danger">
+            <span class="px-label brick">BUGS FOUND</span>
+            <div class="big-stat brick">3</div>
+            <p class="sub-text" style="font-size: 13.5px; margin-top: 6px;">Tìm ra 3 đầu việc kỹ thuật cần Dev chốt ngay trước khi vào Pilot.</p>
+          </div>
+        </div>
+
+        <div class="px-box" style="background: var(--bg-deep); padding: 12px 16px;">
+          <p class="sub-text" style="font-size: 14px;">
+            <strong style="color: var(--ink);">Đóng góp đồng bộ của đội QA:</strong> Phạm Lâm Anh hoàn tất <code>01_lam_anh</code> (tiêm lỗi &amp; UX), Lâm Trung Hiếu hoàn tất <code>03_trung_hieu</code> (GT audit &amp; tuning), Phạm Thanh Tùng chốt xong quy trình bấm giờ A/B tại <code>02_thanh_tung</code>.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 3: LAM ANH REPORT (10/10 + UX) -->
+    <section class="slide" data-stage="03 · MANUAL ERROR INJECTION">
+      <div class="split-asym">
+        <div class="px-box ok" style="display: flex; flex-direction: column; gap: 10px;">
+          <span class="px-label sage">PHẠM LÂM ANH · JOB 28 (527 CUBOIDS)</span>
+          <h3>Bắt trúng 10/10 bộ kiểm tra sau khi Save</h3>
+          <ul class="list-8bit">
+            <li><strong>4 lỗi lõi N2-04C:</strong> Bắt chính xác <code>few_points</code> (0 điểm ở 21–213 m), <code>bad_size</code> (car 8.0 m), <code>overlap</code> (IoU 0.13), <code>heading</code> (lật 176° giữa frame 0–2).</li>
+            <li><strong>Hình học 3D:</strong> Bắt đúng <code>floating_box</code> (<code>gap = 1.773 m</code>) sau khi Save.</li>
+            <li><strong>5 lỗi Guideline V1:</strong> Bắt đủ <code>taxonomy</code> (116), <code>out_of_range</code> (213.7 m), <code>size_consistency</code> (lệch 43.6%), <code>trajectory</code> (400.9 m/s) và đủ 3 dạng <code>attributes</code>.</li>
+          </ul>
+        </div>
+
+        <div style="display: flex; flex-direction: column; gap: 14px;">
+          <div class="px-box">
+            <span class="px-label sage">UX CHECK · 4 / 5 ĐẠT MƯỢT</span>
+            <ul class="list-8bit" style="margin-top: 6px;">
+              <li style="font-size: 13.5px;">Menu <code>QC job</code> từ trang <code>/jobs</code>: <strong>Đạt</strong></li>
+              <li style="font-size: 13.5px;">Ấn đúp <strong>Soi 3D</strong> không reload trang: <strong>Đạt</strong></li>
+              <li style="font-size: 13.5px;">4 Web Worker LiDAR (41 frame không đơ tab): <strong>Đạt</strong></li>
+              <li style="font-size: 13.5px;">Bỏ qua lỗi &amp; xuất JSON/CSV (399 issues): <strong>Đạt</strong></li>
+            </ul>
+          </div>
+
+          <div class="px-box danger">
+            <span class="px-label brick">1 LỖI UX CẦN DEV FIX</span>
+            <p class="sub-text" style="font-size: 13.5px;">
+              <strong><code>floating_box</code> chưa bấm Save:</strong> Vừa kéo box lên cao nhưng chưa Save thì Extension chưa báo ngay; phải bấm Save mới báo → Dev kiểm tra lại <code>cvat_bridge.js</code>.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 4: TRUNG HIEU REPORT (GT AUDIT ON 2,410 CUBOIDS) -->
+    <section class="slide" data-stage="04 · GROUND TRUTH AUDIT">
+      <div style="display: flex; flex-direction: column; gap: 14px; height: 100%; justify-content: center;">
+        <div style="display: flex; justify-content: space-between; align-items: baseline;">
+          <h2 class="h-title">Kiểm định độ sạch GT trên 3 Job nuScenes (2.410 cuboid)</h2>
+          <span class="px-label">LÂM TRUNG HIẾU · PROFILE DEFAULT</span>
+        </div>
+
+        <table class="px-table">
+          <thead>
+            <tr>
+              <th>Job (nuScenes)</th>
+              <th>Cuboid</th>
+              <th>Không pose</th>
+              <th>Có --pose</th>
+              <th>Nguyên nhân báo nhầm chính</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>Job 20</code> (scene-0796)</td>
+              <td>513</td>
+              <td>27</td>
+              <td style="color: var(--sage); font-weight: 700;">18</td>
+              <td><code>heading</code> 9 ca do thiếu pose; <code>few_points</code> ở xe xa ≥ 25 m</td>
+            </tr>
+            <tr>
+              <td><code>Job 21</code> (scene-1077)</td>
+              <td>609</td>
+              <td>88</td>
+              <td style="color: var(--sage); font-weight: 700;">14</td>
+              <td><code>heading</code> 74 ca (bus/xe công trình) → <strong>mất sạch khi có pose</strong></td>
+            </tr>
+            <tr>
+              <td><code>Job 22</code> (scene-0553)</td>
+              <td>1.288</td>
+              <td>64</td>
+              <td style="color: var(--sage); font-weight: 700;">57</td>
+              <td><code>overlap</code> 41 ca đều là cặp <strong>trailer–truck</strong> (xe đầu kéo + rơ-moóc)</td>
+            </tr>
+            <tr>
+              <td><strong>TỔNG CỘNG</strong></td>
+              <td><strong>2.410</strong></td>
+              <td><strong>179</strong></td>
+              <td><strong style="color: var(--amber);">89</strong></td>
+              <td>Xác nhận <code>front_axis: +x</code> chính xác; 0 lỗi heading khi có pose</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <div class="px-box highlight" style="padding: 11px 16px;">
+          <p class="sub-text" style="font-size: 13.5px;">
+            <strong style="color: var(--ink);">Phát hiện kỹ thuật quan trọng:</strong> Không có pose, bù ego-motion bằng <code>median</code> dễ báo ngược xe đứng yên/chậm. Luôn chạy kèm <code>--pose</code> (hoặc <em>Nhập pose JSON</em> trên Extension) giúp xóa sạch <strong>90/90</strong> báo nhầm <code>heading</code>.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 5: THRESHOLD TUNING CHART -->
+    <section class="slide" data-stage="05 · THRESHOLD TUNING">
+      <div class="split-asym">
+        <div class="chart-wrap">
+          <canvas id="tuningChart"></canvas>
+        </div>
+
+        <div class="px-box ok" style="display: flex; flex-direction: column; justify-content: space-between; gap: 10px;">
+          <div>
+            <span class="px-label sage">CHỌN CẤU HÌNH: TUNED_REF15</span>
+            <h3 style="margin-bottom: 8px;">Giảm 84% báo nhầm, giữ nguyên Recall</h3>
+            <ul class="list-8bit">
+              <li style="font-size: 13.5px;"><code>points.ref_distance</code>: <code>20 → 15</code> (nới ngưỡng điểm ở vật xa ≥ 25 m).</li>
+              <li style="font-size: 13.5px;"><code>overlap.allowed_pairs</code>: thêm <code>["trailer", "truck"]</code> (khớp nối đầu kéo).</li>
+              <li style="font-size: 13.5px;"><code>car.size.width</code> max: <code>2.7 → 2.8 m</code> (van/SUV lớn).</li>
+            </ul>
+          </div>
+          <div style="background: var(--bg-deep); border: 1px solid var(--sage); padding: 10px 12px; font-size: 13.5px;">
+            <strong>Benchmark thử (Job 20, 3 seeds):</strong><br/>
+            Precision: <code>0.890 → 0.924</code> · <code>bad_size</code> P: <code>1.000</code><br/>
+            <code>few_points</code> Recall giữ nguyên <code>0.431</code>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 6: THANH TUNG PILOT PROTOCOL -->
+    <section class="slide" data-stage="06 · PILOT PROTOCOL READY">
+      <div class="split-eq">
+        <div class="px-box">
+          <span class="px-label">PHẠM THANH TÙNG · CHUẨN BỊ GĐ 3 (T1.5)</span>
+          <h3 style="margin-bottom: 10px;">Chốt quy trình A/B Baseline vs Pilot</h3>
+          <ul class="list-8bit">
+            <li><strong>Thiết lập test mù công bằng:</strong> 2–4 job nuScenes (≥ 50 cuboid/job); người QC <strong>không biết trước</strong> vị trí lỗi đã tiêm.</li>
+            <li><strong>Luồng Baseline:</strong> Tắt hoàn toàn Extension, tự soi mắt từng frame, ghi note, sửa và đếm số vòng Rework.</li>
+            <li><strong>Luồng Pilot:</strong> Bật Extension (<code>default</code> + LiDAR PCD + Pose JSON), dùng <strong>Soi 3D</strong> sửa lỗi và bấm Save xác nhận.</li>
+          </ul>
+        </div>
+
+        <div class="px-box ok" style="display: flex; flex-direction: column; justify-content: space-between;">
+          <div>
+            <span class="px-label sage">CHỈ SỐ BẮT BUỘC GHI NHẬN</span>
+            <h3 style="margin-bottom: 10px;">Chuẩn hóa cách bấm giờ &amp; đối chiếu</h3>
+            <ul class="list-8bit">
+              <li><strong>Thời gian QC / job:</strong> Bấm giờ từ frame đầu đến lúc bấm Save chốt; cộng dồn nếu có vòng rework.</li>
+              <li><strong>Số vòng trả lại (Rework rounds):</strong> Đếm số lượt sửa–kiểm lại để sạch lỗi theo đáp án mù.</li>
+              <li><strong>Số lỗi sót:</strong> Ghi riêng lỗi khó (<code>heading</code> 180°, <code>floating_box</code>, <code>size_consistency</code> ±5%).</li>
+            </ul>
+          </div>
+          <div style="border-top: 1px dashed var(--border); padding-top: 8px; font-size: 13px; color: var(--amber);">
+            ► Sẵn sàng đo ngay khi Dev hoàn tất fix ở đầu GĐ 3!
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 7: ISSUES & DEV FIXES -->
+    <section class="slide" data-stage="07 · DEV ACTION ITEMS">
+      <div style="display: flex; flex-direction: column; gap: 16px; height: 100%; justify-content: center;">
+        <div style="display: flex; justify-content: space-between; align-items: baseline;">
+          <h2 class="h-title">Các vướng mắc tìm thấy &amp; Kế hoạch xử lý của Core Dev</h2>
+          <span class="px-label brick">TIẾN &amp; ĐỨC · T2.4 &amp; T2.5</span>
+        </div>
+
+        <div class="grid-3">
+          <div class="px-box danger">
+            <span class="px-label brick">ISSUE 01 · EXTENSION UX</span>
+            <h3 style="margin: 4px 0 8px;"><code>floating_box</code> chưa Save</h3>
+            <p class="sub-text" style="font-size: 13.5px;">Kiểm tra lại luồng <code>GET_FRAME_CUBOIDS</code> trong <code>cvat_bridge.js</code> để đọc đúng tọa độ live vừa kéo trước khi bấm Save.</p>
+          </div>
+          <div class="px-box highlight">
+            <span class="px-label">ISSUE 02 · BENCHMARK CLI</span>
+            <h3 style="margin: 4px 0 8px;">Thêm <code>--pose</code> cho <code>benchmark</code></h3>
+            <p class="sub-text" style="font-size: 13.5px;">Hiện chỉ lệnh <code>check</code> có <code>--pose</code>; cần bổ sung cho <code>benchmark</code> để đo <code>heading</code> chính xác khi chạy 10 seeds ở T3.4.</p>
+          </div>
+          <div class="px-box">
+            <span class="px-label sage">ISSUE 03 · RULES &amp; LIDAR</span>
+            <h3 style="margin: 4px 0 8px;">Cập nhật <code>tuned_ref15</code> &amp; <code>points_in_box</code></h3>
+            <p class="sub-text" style="font-size: 13.5px;">Áp dụng ngưỡng <code>tuned_ref15</code> vào <code>rules/default.json</code> + <code>sync_rules.py</code>, đồng thời kiểm tra 4 hộp đếm 0 điểm ở rìa xa (~99 m).</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 8: NEXT STAGE PLAN (STAGE 3) -->
+    <section class="slide" data-stage="08 · STAGE 3 ROADMAP">
+      <div style="display: flex; flex-direction: column; gap: 16px; height: 100%; justify-content: center;">
+        <div style="display: flex; justify-content: space-between; align-items: baseline;">
+          <h2 class="h-title">Kế hoạch Tuần sau: Bước vào Giai đoạn 3 (Pilot &amp; Benchmark)</h2>
+          <span class="px-label sage">MỤC TIÊU: ĐỦ SỐ LIỆU N2-04C</span>
+        </div>
+
+        <div class="grid-3">
+          <div class="px-box highlight">
+            <span class="px-label">BƯỚC 1 · TIẾN &amp; ĐỨC</span>
+            <h3 style="margin: 4px 0 8px;">Chốt bản Fix &amp; Sync Rules</h3>
+            <p class="sub-text" style="font-size: 13.5px;">Sửa 3 issue kỹ thuật (live floating, <code>--pose</code> benchmark, <code>tuned_ref15</code>), chạy pass 100% bộ test rồi bàn giao ngay đầu tuần.</p>
+          </div>
+          <div class="px-box ok">
+            <span class="px-label sage">BƯỚC 2 · LÂM ANH → THANH TÙNG</span>
+            <h3 style="margin: 4px 0 8px;">Chạy A/B Baseline vs Pilot</h3>
+            <p class="sub-text" style="font-size: 13.5px;">Lâm Anh tạo 2 cặp job test mù (<code>scene-0796</code>, <code>scene-1077</code>) → Thanh Tùng đo thời gian QC, lỗi sót và <strong>Rework rounds</strong>.</p>
+          </div>
+          <div class="px-box">
+            <span class="px-label">BƯỚC 3 · TRUNG HIẾU</span>
+            <h3 style="margin: 4px 0 8px;">Benchmark chính thức 10 seeds</h3>
+            <p class="sub-text" style="font-size: 13.5px;">Chạy <code>benchmark --pose --seeds 10</code> lấy bảng Precision/Recall, <strong>IoU 3D trước–sau</strong> và <strong>Heading Accuracy</strong> để ghép báo cáo chốt.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 9: QUESTIONS FOR MENTOR -->
+    <section class="slide" data-stage="09 · MENTOR Q&A">
+      <div class="px-box highlight" style="max-width: 840px; margin: auto; padding: 26px 32px; display: flex; flex-direction: column; gap: 16px;">
+        <span class="px-label sage">TUẦN 4 · BUỔI 2 — CÂU HỎI XIN Ý KIẾN MENTOR</span>
+        <h2 style="font-size: clamp(24px, 2.9vw, 34px); line-height: 1.22;">
+          2 câu hỏi chốt trước khi triển khai Giai đoạn 3 (Pilot)
+        </h2>
+        <ul class="list-8bit">
+          <li><strong>1. Về việc dùng <code>--pose</code> khi kiểm hướng trên nuScenes:</strong> Nhóm nhận thấy dùng <code>pose.json</code> xóa sạch 90/90 báo nhầm <code>heading</code>. Trong báo cáo Pilot &amp; Benchmark cuối kỳ, nhóm nên báo cáo kết quả chính theo chế độ <strong>có pose</strong> hay trình bày song song cả 2 chế độ (có pose và không pose)?</li>
+          <li><strong>2. Về cấu hình tinh chỉnh <code>tuned_ref15</code>:</strong> Việc nới <code>ref_distance</code> từ <code>20 → 15</code> và thêm <code>["trailer", "truck"]</code> giúp giảm 84% báo nhầm GT mà vẫn giữ nguyên Recall (`0.431`) — hướng tuning dựa trên phân tích lỗi GT như vậy có đạt chuẩn phương pháp luận để chốt làm profile chuẩn cho Giai đoạn 3 chưa?</li>
+        </ul>
+        <div style="display: flex; justify-content: space-between; align-items: center; padding-top: 10px; border-top: 1px dashed var(--border); font-size: 13.5px; color: var(--ink-dim);">
+          <span>Cảm ơn Mentor đã theo dõi báo cáo Tuần 4 · Buổi 2!</span>
+          <span class="blink" style="font-family: var(--font-pixel); font-size: 11px; color: var(--sage);">STAGE 2 COMPLETE</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Footer Controls -->
+    <footer class="hud-footer">
+      <span class="footer-hint">[←/→] MOVE · [SPACE] NEXT · TUAN4_BUOI2</span>
+      <div class="nav-controls">
+        <button class="nav-btn" onclick="prevSlide()" aria-label="Slide trước">◄</button>
+        <span class="slide-counter"><span id="current">01</span>/<span id="total">09</span></span>
+        <button class="nav-btn" onclick="nextSlide()" aria-label="Slide sau">►</button>
+      </div>
+    </footer>
+  </div>
+
+  <script>
+    let current = 1;
+    const slides = document.querySelectorAll('.slide');
+    const total = slides.length;
+    const hudStage = document.getElementById('hudStageName');
+    const pipWrap = document.getElementById('pixelProgress');
+
+    for (let i = 0; i < total; i++) {
+      const pip = document.createElement('div');
+      pip.className = 'px-pip';
+      pipWrap.appendChild(pip);
+    }
+    const pips = pipWrap.querySelectorAll('.px-pip');
+
+    function pad(n) { return String(n).padStart(2, '0'); }
+    document.getElementById('total').textContent = pad(total);
+
+    function showSlide(n) {
+      if (n < 1) n = 1;
+      if (n > total) n = total;
+      current = n;
+      slides.forEach((s, i) => {
+        const isActive = i === n - 1;
+        s.classList.toggle('active', isActive);
+        if (isActive) hudStage.textContent = s.dataset.stage || '';
+      });
+      pips.forEach((p, i) => {
+        p.classList.toggle('filled', i < n - 1);
+        p.classList.toggle('active', i === n - 1);
+      });
+      document.getElementById('current').textContent = pad(n);
+    }
+
+    function nextSlide() { showSlide(current + 1); }
+    function prevSlide() { showSlide(current - 1); }
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowRight' || e.key === ' ') { e.preventDefault(); nextSlide(); }
+      if (e.key === 'ArrowLeft') { e.preventDefault(); prevSlide(); }
+    });
+
+    document.addEventListener('click', (e) => {
+      if (!e.target.closest('.nav-controls')) nextSlide();
+    });
+
+    showSlide(1);
+
+    if (typeof Chart !== 'undefined') {
+      new Chart(document.getElementById('tuningChart'), {
+        type: 'bar',
+        data: {
+          labels: ['DEFAULT (NO POSE)', 'DEFAULT (+POSE)', 'TUNED_CAR3', 'TUNED_REF15'],
+          datasets: [{
+            label: 'Cảnh báo nhầm trên 2.410 cuboid GT',
+            data: [179, 89, 17, 14],
+            backgroundColor: ['#C46555', '#D9A05B', '#8E8B80', '#6EA87A'],
+            borderColor: '#EAE6D8',
+            borderWidth: 2,
+            borderRadius: 0,
+            barThickness: 34
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false },
+            title: {
+              display: true,
+              text: 'FALSE ALARMS ON CLEAN GT (2,410 CUBOIDS): 179 -> 14',
+              color: '#D9A05B',
+              font: { family: 'Silkscreen', size: 11 },
+              align: 'start'
+            }
+          },
+          scales: {
+            x: {
+              grid: { display: false },
+              ticks: { color: '#EAE6D8', font: { family: 'Silkscreen', size: 9.5 } }
+            },
+            y: {
+              beginAtZero: true,
+              grid: { color: '#2E323D' },
+              ticks: { color: '#A09D91', font: { family: 'IBM Plex Mono', size: 11 } }
+            }
+          }
+        }
+      });
+    }
+  </script>
+</body>
+</html>
