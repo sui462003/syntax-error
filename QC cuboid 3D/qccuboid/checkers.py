@@ -654,6 +654,7 @@ def _check_heading_segment(samples: list[dict], cfg: dict, out: list[Issue]):
                 "previous_frame": before["box"].frame,
                 "next_frame": after["box"].frame,
             },
+            fix={"yaw": wrap_angle(cb.yaw + math.pi)} if flip else None,
         ))
     if not fixed:
         return
@@ -667,6 +668,7 @@ def _check_heading_segment(samples: list[dict], cfg: dict, out: list[Issue]):
                     HEADING, "medium", bx.frame, bx.id, bx.track_id, bx.label,
                     f"Nghi ngờ ngược chiều di chuyển: lệch {ang:.0f}° (tốc độ {spd:.1f} m/s) trong đoạn {len(opposite)} keyframe.",
                     details={"kind": "velocity", "angle_deg": round(ang, 1), "speed": round(spd, 2), "evidence_frames": len(opposite)},
+                    fix={"yaw": wrap_angle(bx.yaw + math.pi)},
                 ))
         opposite.clear()
 
@@ -837,7 +839,7 @@ def run_checks(boxes, rules: Rules, points_by_frame=None, raw_ann=None, labels=N
     if heading_issues is None:
         heading_issues = (
             check_track_heading(boxes, rules, raw_ann=raw_ann, frame_poses=frame_poses)
-            if frame_poses is not None or (rules.get("heading") or {}).get("reference_frame") in ("lidar", "fixed")
+            if frame_poses is not None or (rules.get("heading") or {}).get("reference_frame") == "fixed"
             else check_heading(boxes, rules)
         )
     issues = (

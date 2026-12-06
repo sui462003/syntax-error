@@ -73,4 +73,20 @@ assert.equal(current.length, 1);
 assert.equal(current[0].interpolated, false);
 assert.deepStrictEqual(liveWarnings.map((i) => [i.frame, i.track_id, i.details.client_id, i.details.gap_m]), [[140, 26185, 8, 0.75]]);
 assert.equal(selected.selected.gap, 0.75);
-console.log('OK: đổi box trên canvas ở frame nội suy và tìm mốc nền trong PCD lẫn điểm cao');
+// Hỗ trợ bắt box lơ lửng chưa Save ở frame khác (byFrame)
+const multiLive = QC.withLiveFrame([savedTrack], {
+  ok: true,
+  frame: 141,
+  cuboids: [],
+  byFrame: {
+    140: [{
+      clientId: 8, serverId: 26185, objectType: 'track', label: 'Car', keyframe: true,
+      points: [0, 0, 1.5, 0, 0, 0, 4.5, 1.9, 1.5],
+    }],
+  },
+});
+const multiWarnings = QC.runChecks([savedTrack], QC.makeRules(legacy), { 140: mixed }, null, null, {
+  floatingBoxes: multiLive,
+}).filter((i) => i.type === 'floating_box');
+assert.deepStrictEqual(multiWarnings.map((i) => [i.frame, i.track_id, i.details.gap_m]), [[140, 26185, 0.75]]);
+console.log('OK: đổi box trên canvas ở frame nội suy / chưa Save ở frame khác và tìm mốc nền trong PCD lẫn điểm cao');

@@ -64,34 +64,43 @@
     return out;
   }
 
-  // Phép kiểm lơ lửng dùng tọa độ mà annotator đang thấy trên frame hiện tại.
+  // Phép kiểm lơ lửng dùng tọa độ mà annotator đang thấy trên frame hiện tại (và các frame chưa Save nếu có).
   function withLiveFrame(boxes, snapshot) {
-    if (!snapshot?.ok || !Array.isArray(snapshot.cuboids)) return boxes;
+    if (!snapshot?.ok) return boxes;
+    const frameEntries = snapshot.byFrame && typeof snapshot.byFrame === 'object'
+      ? Object.entries(snapshot.byFrame).map(([f, list]) => [Number(f), list])
+      : Array.isArray(snapshot.cuboids) ? [[snapshot.frame, snapshot.cuboids]] : [];
+    if (!frameEntries.length) return boxes;
+
+    const frameSet = new Set(frameEntries.map(([f]) => f));
     const saved = new Map();
     for (const box of boxes) {
-      if (box.frame !== snapshot.frame) continue;
-      const id = box.track_id == null ? `shape:${box.id}` : `track:${box.track_id}`;
+      if (!frameSet.has(box.frame)) continue;
+      const id = box.track_id == null ? `${box.frame}:shape:${box.id}` : `${box.frame}:track:${box.track_id}`;
       saved.set(id, box);
     }
     const replaced = new Set(), live = [];
-    for (const item of snapshot.cuboids) {
-      if (!Number.isInteger(item.clientId) || !['shape', 'track'].includes(item.objectType) ||
-          !Array.isArray(item.points) || item.points.length !== 9 || !item.points.every(Number.isFinite)) continue;
-      const old = saved.get(`${item.objectType}:${item.serverId}`);
-      if (old) replaced.add(old);
-      if (item.outside) continue;
-      const changed = old
-        ? [...old.center, ...old.rot, ...old.size].some((v, i) => Math.abs(v - item.points[i]) > 1e-6)
-        : item.serverId == null;
-      live.push(fromPoints(item.points, {
-        id: old?.id ?? (item.objectType === 'shape' ? item.serverId : null) ?? -1 - item.clientId,
-        frame: snapshot.frame,
-        label: item.label || old?.label || 'Cuboid',
-        track_id: item.objectType === 'track' ? item.serverId : null,
-        occluded: item.occluded,
-        interpolated: item.objectType === 'track' && !item.keyframe && !changed,
-        client_id: item.clientId,
-      }));
+    for (const [frameNum, list] of frameEntries) {
+      if (!Array.isArray(list)) continue;
+      for (const item of list) {
+        if (!Number.isInteger(item.clientId) || !['shape', 'track'].includes(item.objectType) ||
+            !Array.isArray(item.points) || item.points.length !== 9 || !item.points.every(Number.isFinite)) continue;
+        const old = saved.get(`${frameNum}:${item.objectType}:${item.serverId}`);
+        if (old) replaced.add(old);
+        if (item.outside) continue;
+        const changed = old
+          ? [...old.center, ...old.rot, ...old.size].some((v, i) => Math.abs(v - item.points[i]) > 1e-6)
+          : item.serverId == null;
+        live.push(fromPoints(item.points, {
+          id: old?.id ?? (item.objectType === 'shape' ? item.serverId : null) ?? -1 - item.clientId,
+          frame: frameNum,
+          label: item.label || old?.label || 'Cuboid',
+          track_id: item.objectType === 'track' ? item.serverId : null,
+          occluded: item.occluded,
+          interpolated: item.objectType === 'track' && !item.keyframe && !changed,
+          client_id: item.clientId,
+        }));
+      }
     }
     return boxes.filter((box) => !replaced.has(box)).concat(live);
   }

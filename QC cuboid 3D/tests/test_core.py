@@ -190,6 +190,22 @@ class Checkers(unittest.TestCase):
         with self.assertRaises(ValueError):
             parse_frame_poses({"frames": [{**frames[0], "rotation": [0, 0, 0, 0]}]})
 
+    def test_benchmark_with_pose(self):
+        from qccuboid.checkers import parse_frame_poses
+        gt, pts = make_demo_scene(0)
+        n_frames = max(b.frame for b in gt) + 1
+        # Trong make_demo_scene, xe ego chạy +2 m/s dọc trục +y (dt = 0.5 s => +1 m/frame)
+        poses = parse_frame_poses({
+            "frames": [
+                {"frame": f, "time_s": 0.5 * f, "scene": "demo", "translation": [0.0, 1.0 * f, 0.0], "rotation": [1.0, 0.0, 0.0, 0.0]}
+                for f in range(n_frames)
+            ]
+        })
+        res = run_benchmark(gt, pts, RULES_DEFAULT, seeds=2, rate=0.1, frame_poses=poses)
+        self.assertEqual(res["gt_preexisting_issues"], 0)
+        self.assertGreater(res["iou3d"]["after_auto_fix"], res["iou3d"]["before"])
+        self.assertGreater(res["heading_accuracy"]["after_auto_fix"], res["heading_accuracy"]["before"])
+
 
 class Loader(unittest.TestCase):
     def test_cvat_json(self):

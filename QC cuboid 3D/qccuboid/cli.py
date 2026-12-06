@@ -64,8 +64,9 @@ def cmd_benchmark(a):
         sys.exit(f"Job ({meta['source']}) chưa có cuboid nào nên không thể chạy benchmark. Hãy chọn job đã gán nhãn hoặc dùng --demo.")
     if len(gt) < 20:
         print(f"[Cảnh báo] Chỉ có {len(gt)} cuboid trong GT: số liệu benchmark có thể không ổn định (nên dùng job ≥ 50 cuboid).")
-    res = run_benchmark(gt, pts, rules, seeds=a.seeds, rate=a.rate, p_review=a.p_review, errors_per_job=a.errors_per_job)
-    res["meta"] = meta | {"profile": rules["profile"], "n_gt_cuboids": len(gt)}
+    frame_poses = parse_frame_poses(json.loads(Path(a.pose).read_text(encoding="utf-8"))) if a.pose else None
+    res = run_benchmark(gt, pts, rules, seeds=a.seeds, rate=a.rate, p_review=a.p_review, errors_per_job=a.errors_per_job, frame_poses=frame_poses)
+    res["meta"] = meta | {"profile": rules["profile"], "n_gt_cuboids": len(gt), "pose_used": frame_poses is not None}
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
     p = out / "benchmark.json"
@@ -111,11 +112,11 @@ def main(argv=None):
         p.add_argument("--labels", help="file JSON {label_id: tên} đi kèm --annotations")
         p.add_argument("--stop-frame", type=int, help="frame cuối của job (để nội suy track)")
         p.add_argument("--rules", default=str(DEFAULT_RULES), help="file JSON hoặc tên profile trong rules/ (mặc định: default(nuscene))")
+        p.add_argument("--pose", help="file JSON pose cảm biến LiDAR theo frame để kiểm hướng trong hệ tọa độ cố định")
         p.add_argument("--out", default="reports")
 
     c = sub.add_parser("check", help="kiểm tra lỗi một job")
     common(c)
-    c.add_argument("--pose", help="file JSON pose cảm biến LiDAR theo frame để kiểm hướng trong hệ tọa độ cố định")
     c.add_argument("--frame", type=int, help="chỉ xuất lỗi của một frame cụ thể")
     c.add_argument("--name")
     c.set_defaults(fn=cmd_check)

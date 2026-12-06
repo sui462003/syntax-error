@@ -85,32 +85,104 @@
     return { ok: false, reason: 'Không tự chuyển được frame trong CVAT player' };
   }
 
-  function readFrameCuboids(jobId) {
+  function serializeStateCuboid(state, meshByClientId) {
+    if (!state || state.shapeType !== 'cuboid' || state.isGroundTruth ||
+        !['shape', 'track'].includes(state.objectType)) return null;
+    const rawPts = state.points?.slice(0, 9);
+    if (!rawPts || rawPts.length !== 9 || !Array.from(rawPts).every(Number.isFinite)) return null;
+    const points = Array.from(rawPts);
+    const mesh = meshByClientId?.get(state.clientID);
+    if (mesh?.position && mesh?.rotation && mesh?.scale) {
+      const mp = [
+        mesh.position.x, mesh.position.y, mesh.position.z,
+        mesh.rotation.x, mesh.rotation.y, mesh.rotation.z,
+        mesh.scale.x, mesh.scale.y, mesh.scale.z,
+      ];
+      if (mp.every(Number.isFinite) && mp[6] > 0 && mp[7] > 0 && mp[8] > 0) {
+        for (let i = 0; i < 9; i++) points[i] = mp[i];
+      }
+    }
+    return {
+      clientId: state.clientID,
+      serverId: state.serverID ?? null,
+      objectType: state.objectType,
+      points,
+      label: state.label?.name,
+      outside: !!state.outside,
+      occluded: !!state.occluded,
+      keyframe: state.keyframe !== false,
+    };
+  }
+
+  function collectLiveMeshMap() {
+    const map = new Map();
+    try {
+      const view = findPerspectiveView();
+      const scene = view?.scene;
+      if (scene && typeof scene.traverse === 'function') {
+        scene.traverse((obj) => {
+          const cid = Number(obj.name);
+          if (Number.isInteger(cid) && cid >= 0 && obj.position && obj.rotation && obj.scale &&
+              (obj.isMesh || obj.isGroup || obj.isObject3D) && obj.scale.x > 0 && obj.scale.y > 0 && obj.scale.z > 0) {
+            // Chỉ lấy mesh cuboid thật (scale != 1,1,1 hoặc có geometry/children cuboid)
+            if (obj.geometry || obj.children?.some((ch) => ch.isLineSegments || ch.isMesh)) {
+              if (!map.has(cid)) map.set(cid, obj);
+            }
+          }
+        });
+      }
+    } catch (_) {}
+    return map;
+  }
+
+  async function readFrameCuboids(jobId) {
     const annotation = findReduxStore()?.getState()?.annotation;
     const frame = annotation?.player?.frame;
     const annotations = annotation?.annotations;
-    if (annotation?.job?.instance?.id !== jobId || !Number.isInteger(frame?.number) ||
+    const jobInst = annotation?.job?.instance;
+    if ((jobInst?.id != null && Number(jobInst.id) !== Number(jobId)) || !Number.isInteger(frame?.number) ||
         frame.fetching || annotations?.initialized === false || !Array.isArray(annotations?.states)) {
       return { ok: false };
     }
+    const meshMap = collectLiveMeshMap();
     const cuboids = [];
     for (const state of annotations.states) {
-      if (state.frame !== frame.number || state.shapeType !== 'cuboid' || state.isGroundTruth ||
-          !['shape', 'track'].includes(state.objectType)) continue;
-      const points = state.points?.slice(0, 9);
-      if (!points || points.length !== 9 || !points.every(Number.isFinite)) continue;
-      cuboids.push({
-        clientId: state.clientID,
-        serverId: state.serverID ?? null,
-        objectType: state.objectType,
-        points: Array.from(points),
-        label: state.label?.name,
-        outside: !!state.outside,
-        occluded: !!state.occluded,
-        keyframe: state.keyframe !== false,
-      });
+      if (state.frame !== frame.number) continue;
+      const item = serializeStateCuboid(state, meshMap);
+      if (item) cuboids.push(item);
     }
-    return { ok: true, frame: frame.number, selectedClientId: annotations.activatedStateID ?? null, cuboids };
+
+    // Nếu job đang có thay đổi chưa Save ở các frame khác, đọc thêm trực tiếp từ bộ nhớ cvat-core (chỉ đọc)
+    let byFrame = null;
+    try {
+      const startFrame = Number.isInteger(jobInst?.startFrame) ? jobInst.startFrame : frame.number;
+      const stopFrame = Number.isInteger(jobInst?.stopFrame) ? jobInst.stopFrame : frame.number;
+      const hasUnsaved = typeof jobInst?.annotations?.hasUnsavedChanges === 'function'
+        ? jobInst.annotations.hasUnsavedChanges()
+        : false;
+      if (hasUnsaved && typeof jobInst?.annotations?.get === 'function' && stopFrame - startFrame <= 200) {
+        byFrame = { [frame.number]: cuboids };
+        for (let f = startFrame; f <= stopFrame; f++) {
+          if (f === frame.number) continue;
+          const states = await jobInst.annotations.get(f);
+          if (!Array.isArray(states)) continue;
+          const list = [];
+          for (const st of states) {
+            const item = serializeStateCuboid(st, null);
+            if (item) list.push(item);
+          }
+          if (list.length) byFrame[f] = list;
+        }
+      }
+    } catch (_) {}
+
+    return {
+      ok: true,
+      frame: frame.number,
+      selectedClientId: annotations.activatedStateID ?? null,
+      cuboids,
+      ...(byFrame ? { byFrame } : {}),
+    };
   }
 
   function findClientState(store, shapeId, trackId, clientId) {
@@ -888,7 +960,7 @@
       if (action === 'GET_STATE') {
         result = { ok: true, frame: getCurrentFrame(), idMap: getServerToClientMap() };
       } else if (action === 'GET_FRAME_CUBOIDS') {
-        result = readFrameCuboids(payload.jobId);
+        result = await readFrameCuboids(payload.jobId);
       } else if (action === 'GO_FRAME') {
         result = await goToFrame(payload.frame);
       } else if (action === 'INSPECT') {
