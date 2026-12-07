@@ -241,6 +241,27 @@ def _box_up_vector(box: Cuboid, c, s):
     return up / norm if norm > 1e-12 and np.all(np.isfinite(up)) else None
 
 
+def _yaw_local_to_world(vector, c, s):
+    """Rotate a vector from the box-yaw fit frame into LiDAR/CVAT axes."""
+    return np.asarray((c * vector[0] - s * vector[1], s * vector[0] + c * vector[1], vector[2]))
+
+
+def _projected_tilt_deg(box_up, ground_normal, horizontal_axis):
+    """Angle between the projected vertical axes in Side (X-Z) or Front (Y-Z)."""
+    box_length = math.hypot(float(box_up[horizontal_axis]), float(box_up[2]))
+    ground_length = math.hypot(float(ground_normal[horizontal_axis]), float(ground_normal[2]))
+    if box_length <= 1e-12 or ground_length <= 1e-12:
+        return None
+    box_angle = math.atan2(float(box_up[horizontal_axis]), float(box_up[2]))
+    ground_angle = math.atan2(float(ground_normal[horizontal_axis]), float(ground_normal[2]))
+    delta = math.atan2(math.sin(box_angle - ground_angle), math.cos(box_angle - ground_angle))
+    return abs(math.degrees(delta))
+
+
+def _format_projected_tilt(angle):
+    return "không xác định" if angle is None else f"{angle:.1f}°"
+
+
 def _measure_local_ground(box: Cuboid, pts, frame_boxes, max_gap):
     """Fit one local road plane and return measurements shared by ground checks."""
     if pts is None:
@@ -312,6 +333,8 @@ def _measure_local_ground(box: Cuboid, pts, frame_boxes, max_gap):
     if box_up is None:
         return {"reason": "invalid-box"}
     angle = math.degrees(math.acos(float(np.clip(np.dot(box_up, ground_normal), -1.0, 1.0))))
+    box_up_world = _yaw_local_to_world(box_up, c, s)
+    ground_normal_world = _yaw_local_to_world(ground_normal, c, s)
     return {
         "plane": plane,
         "count": count,
@@ -326,6 +349,8 @@ def _measure_local_ground(box: Cuboid, pts, frame_boxes, max_gap):
         "ground": bottom - gap,
         "slope_deg": math.degrees(math.atan(math.hypot(*plane[:2]))),
         "tilt_angle_deg": angle,
+        "tilt_side_deg": _projected_tilt_deg(box_up_world, ground_normal_world, 0),
+        "tilt_front_deg": _projected_tilt_deg(box_up_world, ground_normal_world, 1),
         "ground_normal": ground_normal,
     }
 
@@ -425,9 +450,13 @@ def _check_ground_geometry(boxes, points_by_frame, rules: Rules):
                 severity = "high" if angle + TILT_ANGLE_EPSILON_DEG >= high_deg else "medium"
                 tilt_issues.append(Issue(
                     TILTED_BOX, severity, box.frame, box.id, box.track_id, box.label,
-                    f"Box nghiêng {angle:.1f}° so với mặt đường ước lượng (cảnh báo từ {warning_deg:g}°, nghiêm trọng từ {high_deg:g}°).",
+                    f"Box nghiêng tổng {angle:.1f}° so với mặt đường ước lượng "
+                    f"(Side X–Z: {_format_projected_tilt(measurement['tilt_side_deg'])}; "
+                    f"Front Y–Z: {_format_projected_tilt(measurement['tilt_front_deg'])}).",
                     details={
                         "tilt_angle_deg": round(angle, 2),
+                        "tilt_side_deg": None if measurement["tilt_side_deg"] is None else round(measurement["tilt_side_deg"], 2),
+                        "tilt_front_deg": None if measurement["tilt_front_deg"] is None else round(measurement["tilt_front_deg"], 2),
                         "ground_normal": [round(float(v), 5) for v in measurement["ground_normal"]],
                         "ground_points": measurement["count"],
                         "ground_cells": measurement["cells"],

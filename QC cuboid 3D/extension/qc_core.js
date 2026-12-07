@@ -414,6 +414,23 @@
     return norm > 1e-12 && up.every(Number.isFinite) ? up.map((v) => v / norm) : null;
   }
 
+  function yawLocalToWorld(vector, c, s) {
+    return [c * vector[0] - s * vector[1], s * vector[0] + c * vector[1], vector[2]];
+  }
+
+  function projectedTiltDeg(boxUp, groundNormal, horizontalAxis) {
+    if (Math.hypot(boxUp[horizontalAxis], boxUp[2]) <= 1e-12 ||
+        Math.hypot(groundNormal[horizontalAxis], groundNormal[2]) <= 1e-12) return null;
+    const boxAngle = Math.atan2(boxUp[horizontalAxis], boxUp[2]);
+    const groundAngle = Math.atan2(groundNormal[horizontalAxis], groundNormal[2]);
+    const delta = boxAngle - groundAngle;
+    return Math.abs(deg(Math.atan2(Math.sin(delta), Math.cos(delta))));
+  }
+
+  function formatProjectedTilt(angle) {
+    return angle == null ? 'không xác định' : `${angle.toFixed(1)}°`;
+  }
+
   function measureFloating(b, pts, maxGap, frameBoxes) {
     if (pts == null) return { reason: 'missing-pcd' };
     if (!pts.length) return { reason: 'no-ground' };
@@ -486,12 +503,16 @@
     const up = boxUpVector(b, c, s);
     if (!up) return { reason: 'invalid-box' };
     const dot = Math.max(-1, Math.min(1, up.reduce((sum, v, i) => sum + v * groundNormal[i], 0)));
+    const boxUpWorld = yawLocalToWorld(up, c, s);
+    const groundNormalWorld = yawLocalToWorld(groundNormal, c, s);
     return {
       bottom, ground: bottom - gap, gap, gaps, count: reference.count, groundCells: reference.cells,
       candidateCells: reference.candidateCells, inlierRatio: reference.inlierRatio,
       medianResidualM: reference.medianResidualM, quadrantsSupported: reference.quadrantsSupported,
       slopeDeg: deg(Math.atan(Math.hypot(reference.a, reference.b))),
       tiltAngleDeg: deg(Math.acos(dot)), groundNormal,
+      tiltSideDeg: projectedTiltDeg(boxUpWorld, groundNormalWorld, 0),
+      tiltFrontDeg: projectedTiltDeg(boxUpWorld, groundNormalWorld, 1),
     };
   }
 
@@ -558,9 +579,13 @@
         if (tiltAngleDeg + TILT_ANGLE_EPSILON_DEG >= tilt.warning_deg) {
           const severity = tiltAngleDeg + TILT_ANGLE_EPSILON_DEG >= tilt.high_deg ? 'high' : 'medium';
           tiltedIssues.push(issue('tilted_box', severity, b,
-            `Box nghiêng ${tiltAngleDeg.toFixed(1)}° so với mặt đường ước lượng (cảnh báo từ ${tilt.warning_deg}°, nghiêm trọng từ ${tilt.high_deg}°).`, {
+            `Box nghiêng tổng ${tiltAngleDeg.toFixed(1)}° so với mặt đường ước lượng ` +
+            `(Side X–Z: ${formatProjectedTilt(measurement.tiltSideDeg)}; ` +
+            `Front Y–Z: ${formatProjectedTilt(measurement.tiltFrontDeg)}).`, {
               details: {
                 tilt_angle_deg: +tiltAngleDeg.toFixed(2), ground_normal: groundNormal.map((v) => +v.toFixed(5)),
+                tilt_side_deg: measurement.tiltSideDeg == null ? null : +measurement.tiltSideDeg.toFixed(2),
+                tilt_front_deg: measurement.tiltFrontDeg == null ? null : +measurement.tiltFrontDeg.toFixed(2),
                 ground_points: count, ground_cells: groundCells, ground_slope_deg: +slopeDeg.toFixed(1),
                 ground_candidate_cells: measurement.candidateCells,
                 ground_inlier_ratio: +measurement.inlierRatio.toFixed(3),
