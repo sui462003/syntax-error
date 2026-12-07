@@ -131,7 +131,8 @@ def _estimate_ground(samples, hx, hy):
         points.sort(key=lambda p: p[2])
         cells.append(points[(len(points) - 1) // 4])
     cells = np.asarray(cells)
-    n = len(cells)
+    candidate_cells = len(cells)
+    n = candidate_cells
     min_cells = max(6, math.ceil(n * 0.55))
     if n < min_cells:
         return None
@@ -177,10 +178,25 @@ def _estimate_ground(samples, hx, hy):
     refined = support(_fit_road_plane(best[1]))
     if refined is not None and len(refined[1]) >= len(best[1]):
         best = refined
-    plane, inliers, _ = best
+    plane, _, _ = best
+    cell_residual = np.abs(cells[:, 2] - _road_z(plane, cells[:, 0], cells[:, 1]))
+    cell_mask = cell_residual <= GROUND_RESIDUAL_M
+    cell_inliers = cells[cell_mask]
+    inlier_residual = cell_residual[cell_mask]
+    quadrants = {
+        (int(point[0] >= 0), int(point[1] >= 0))
+        for point in cell_inliers
+    }
     residual = np.abs(samples[:, 2] - _road_z(plane, samples[:, 0], samples[:, 1]))
     count = int(np.count_nonzero(residual <= GROUND_RESIDUAL_M))
-    return (plane, count, len(inliers)) if count >= 8 else None
+    return (
+        plane,
+        count,
+        candidate_cells,
+        len(cell_inliers),
+        float(np.median(inlier_residual)),
+        len(quadrants),
+    ) if count >= 8 and len(inlier_residual) else None
 
 
 def _floating_bottom_corners(box: Cuboid, c, s):
@@ -286,7 +302,7 @@ def _measure_local_ground(box: Cuboid, pts, frame_boxes, max_gap):
     )
     if reference is None:
         return {"reason": "no-ground"}
-    plane, count, cells = reference
+    plane, count, candidate_cells, cells, median_residual, quadrants = reference
     gaps = corners[:, 2] - _road_z(plane, corners[:, 0], corners[:, 1])
     closest = int(np.argmin(gaps))
     gap, bottom = float(gaps[closest]), float(corners[closest, 2])
@@ -300,6 +316,10 @@ def _measure_local_ground(box: Cuboid, pts, frame_boxes, max_gap):
         "plane": plane,
         "count": count,
         "cells": cells,
+        "candidate_cells": candidate_cells,
+        "inlier_ratio": cells / candidate_cells,
+        "median_residual_m": median_residual,
+        "quadrants_supported": quadrants,
         "gaps": gaps,
         "gap": gap,
         "bottom": bottom,
@@ -308,6 +328,26 @@ def _measure_local_ground(box: Cuboid, pts, frame_boxes, max_gap):
         "tilt_angle_deg": angle,
         "ground_normal": ground_normal,
     }
+
+
+def _ground_fit_confident(measurement):
+    """Check whether the local road fit has enough support to judge box tilt."""
+    cells = measurement["cells"]
+    ratio = measurement["inlier_ratio"]
+    quadrants = measurement["quadrants_supported"]
+    if measurement["slope_deg"] > 20:
+        return (
+            cells >= 12
+            and ratio >= 0.75
+            and measurement["median_residual_m"] <= 0.05
+            and quadrants == 4
+        )
+    return (
+        cells >= 8
+        and ratio >= 0.65
+        and measurement["median_residual_m"] <= 0.05
+        and quadrants >= 3
+    )
 
 
 def _check_ground_geometry(boxes, points_by_frame, rules: Rules):
@@ -319,7 +359,15 @@ def _check_ground_geometry(boxes, points_by_frame, rules: Rules):
     warning_deg = tilt_cfg.get("warning_deg", DEFAULT_TILT_WARNING_DEG)
     high_deg = tilt_cfg.get("high_deg", DEFAULT_TILT_HIGH_DEG)
     floating_stats = {"enabled": floating_enabled, "total": 0, "checked": 0, "missingPcd": 0}
-    tilt_stats = {"enabled": tilt_enabled, "total": 0, "checked": 0, "missingPcd": 0, "noGround": 0, "invalidBox": 0}
+    tilt_stats = {
+        "enabled": tilt_enabled,
+        "total": 0,
+        "checked": 0,
+        "missingPcd": 0,
+        "noGround": 0,
+        "invalidBox": 0,
+        "lowConfidence": 0,
+    }
     floating_issues, tilt_issues = [], []
     if not (floating_enabled or tilt_enabled):
         return floating_issues, tilt_issues, {"floating": floating_stats, "tilt": tilt_stats}
@@ -368,7 +416,9 @@ def _check_ground_geometry(boxes, points_by_frame, rules: Rules):
                     },
                 ))
 
-        if tilt_enabled:
+        if tilt_enabled and not _ground_fit_confident(measurement):
+            tilt_stats["lowConfidence"] += 1
+        elif tilt_enabled:
             tilt_stats["checked"] += 1
             angle = measurement["tilt_angle_deg"]
             if angle + TILT_ANGLE_EPSILON_DEG >= warning_deg:
@@ -381,6 +431,10 @@ def _check_ground_geometry(boxes, points_by_frame, rules: Rules):
                         "ground_normal": [round(float(v), 5) for v in measurement["ground_normal"]],
                         "ground_points": measurement["count"],
                         "ground_cells": measurement["cells"],
+                        "ground_candidate_cells": measurement["candidate_cells"],
+                        "ground_inlier_ratio": round(measurement["inlier_ratio"], 3),
+                        "ground_median_residual_m": round(measurement["median_residual_m"], 3),
+                        "ground_quadrants_supported": measurement["quadrants_supported"],
                         "ground_slope_deg": round(measurement["slope_deg"], 1),
                         "warning_deg": warning_deg,
                         "high_deg": high_deg,

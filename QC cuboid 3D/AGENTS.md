@@ -149,7 +149,7 @@ Nguyên tắc cốt lõi: **Python là bản tham chiếu chuẩn + benchmark; J
 | `overlap` | Lõi N2-04C | Chồng nhau vượt `max_iou`, bỏ qua `allowed_pairs` (`[]` ở Guideline V1 vì `Two_wheels` đã gồm người lái). |
 | `heading` | Lõi N2-04C | Ngược chiều vận tốc (có bù ego-motion bằng `median`), đảo 180° giữa keyframe, hoặc yaw nhảy vượt `max_yaw_rate_deg_s`. |
 | `floating_box` | Hình học 3D | Ước lượng mặt phẳng đường quanh box bằng ô lưới `0.5 m` (loại điểm trong các box khác và điểm nhiễu/ổ gà, độ dốc ≤ `0.6`); báo `medium` khi cả 4 góc đáy đều cao hơn mặt đường quá `max_gap_m` (mặc định `0.35 m`). Trên Extension hỗ trợ đọc box chưa lưu ở frame hiện tại. |
-| `tilted_box` | Hình học 3D | Dùng chung mặt đường LiDAR cục bộ với `floating_box`; so góc giữa trục Z box và pháp tuyến nền. Mặc định báo `medium` từ `10°`, `high` từ `25°`; xoay yaw 180° thuộc check `heading`, box lật ngược 180° thuộc check nghiêng. Extension hỗ trợ đọc box chưa lưu ở frame hiện tại. |
+| `tilted_box` | Hình học 3D | Dùng chung mặt đường LiDAR cục bộ với `floating_box`; chỉ so góc giữa trục Z box và pháp tuyến khi fit nền đủ tin cậy: ≥8 ô inlier, ≥65% hỗ trợ, residual trung vị ≤0,05 m và ≥3/4 góc phần tư. Với nền dốc >20° cần ≥12 ô, ≥75% và đủ 4 góc phần tư. Fit yếu được đếm riêng trong `tilt.lowConfidence`, không tạo lỗi nghiêng; không đổi `floating_box`. Mặc định báo `medium` từ `10°`, `high` từ `25°`; xoay yaw 180° thuộc check `heading`, box lật ngược 180° thuộc check nghiêng. Extension hỗ trợ đọc box chưa lưu ở frame hiện tại. |
 | `taxonomy` | Guideline V1 | Class không nằm trong danh sách chuẩn (8 class). |
 | `out_of_range` | Guideline V1 | Khoảng cách vượt phạm vi nhóm (Vehicle ≤ 50 m, VRU ≤ 40 m, Static ≤ 30 m). |
 | `size_consistency` | Guideline V1 | L/W/H của keyframe trong cùng `track_id` lệch quá `±max_deviation` (±5%) so với trung vị track. |
@@ -208,7 +208,7 @@ Nguyên tắc cốt lõi: **Python là bản tham chiếu chuẩn + benchmark; J
 
 ### Trạng thái triển khai & kiểm thử gần nhất
 - Engine Python + CLI (`check`, `benchmark`, `profiles`), xử lý sạch job rỗng (0 cuboid) và cảnh báo GT nhỏ / sẵn có lỗi.
-- 11 bộ kiểm tra đồng bộ Python ↔ JS; `floating_box` và `tilted_box` dùng chung ước lượng mặt phẳng đường LiDAR.
+- 11 bộ kiểm tra đồng bộ Python ↔ JS; `floating_box` và `tilted_box` dùng chung ước lượng mặt phẳng đường LiDAR. `tilted_box` có thêm confidence gate cho nền; box bị bỏ qua vì nền thiếu tin cậy nằm trong `tilt.lowConfidence`.
 - Profile `guideline_3d_cuboid_v1` theo đúng *3D Cuboid Annotation Guideline V1*.
 - Chrome Extension **v0.3.0**: UI 3 tab, resize popup, phím tắt bật/tắt, phân trang lỗi, bỏ qua lỗi tạm thời, pool 4 Web Worker LiDAR có tiến độ live, chạy QC trực tiếp từ trang `/jobs`, inspect không reload trang qua `cvat_bridge.js`, đọc vị trí box chưa lưu trên canvas, quản lý/nhập/xuất profile JSON, kiểm tra `tilted_box`.
 - Lần kiểm thử xanh gần nhất trước khi thêm `tilted_box`: **13/13** unit test Python (`tests/test_core.py`), **102/102** lỗi khớp Python ↔ JS (`extension/test_parity.js` + `floating_box`/live canvas/PCD), **7/7** test điều phối job (`extension/test_job.js`). `tilted_box` chưa được kiểm thử tự động.

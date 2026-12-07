@@ -359,9 +359,23 @@
     if (!best) return null;
     const refined = support(fitRoadPlane(best.inliers));
     if (refined && refined.inliers.length >= best.inliers.length) best = refined;
+    const cellResiduals = cells.map((p) => roadResidual(best.plane, p));
+    const cellInliers = cells.filter((_, i) => cellResiduals[i] <= GROUND_RESIDUAL_M);
+    if (!cellInliers.length) return null;
+    const residuals = cellResiduals.filter((value) => value <= GROUND_RESIDUAL_M).sort((a, b) => a - b);
+    const mid = Math.floor(residuals.length / 2);
+    const medianResidualM = residuals.length % 2
+      ? residuals[mid]
+      : (residuals[mid - 1] + residuals[mid]) / 2;
+    const quadrants = new Set(cellInliers.map(([x, y]) => `${x >= 0 ? 1 : 0}:${y >= 0 ? 1 : 0}`)).size;
     let count = 0;
     for (const p of samples) if (roadResidual(best.plane, p) <= GROUND_RESIDUAL_M) count++;
-    return count >= 8 ? { ...best.plane, count, cells: best.inliers.length } : null;
+    return count >= 8
+      ? {
+        ...best.plane, count, cells: cellInliers.length, candidateCells: cells.length,
+        inlierRatio: cellInliers.length / cells.length, medianResidualM, quadrantsSupported: quadrants,
+      }
+      : null;
   }
 
   function floatingBottomCorners(box, c, s) {
@@ -474,15 +488,27 @@
     const dot = Math.max(-1, Math.min(1, up.reduce((sum, v, i) => sum + v * groundNormal[i], 0)));
     return {
       bottom, ground: bottom - gap, gap, gaps, count: reference.count, groundCells: reference.cells,
+      candidateCells: reference.candidateCells, inlierRatio: reference.inlierRatio,
+      medianResidualM: reference.medianResidualM, quadrantsSupported: reference.quadrantsSupported,
       slopeDeg: deg(Math.atan(Math.hypot(reference.a, reference.b))),
       tiltAngleDeg: deg(Math.acos(dot)), groundNormal,
     };
   }
 
+  function hasConfidentGround(measurement) {
+    const { groundCells, inlierRatio, medianResidualM, quadrantsSupported, slopeDeg } = measurement;
+    if (slopeDeg > 20) {
+      return groundCells >= 12 && inlierRatio >= 0.75 && medianResidualM <= 0.05 && quadrantsSupported === 4;
+    }
+    return groundCells >= 8 && inlierRatio >= 0.65 && medianResidualM <= 0.05 && quadrantsSupported >= 3;
+  }
+
   function checkGroundGeometry(boxes, pbf, R, stats = {}, tiltStatsOut = {}) {
     const floating = floatingSettings(R.data), tilt = tiltSettings(R.data);
     const { max_gap_m: maxGap } = floating;
-    const tiltStats = Object.assign(tiltStatsOut, { enabled: tilt.enabled, total: 0, checked: 0, missingPcd: 0, noGround: 0, invalidBox: 0 });
+    const tiltStats = Object.assign(tiltStatsOut, {
+      enabled: tilt.enabled, total: 0, checked: 0, missingPcd: 0, noGround: 0, invalidBox: 0, lowConfidence: 0,
+    });
     Object.assign(stats, { enabled: floating.enabled, total: 0, checked: 0, missingPcd: 0 });
     const floatingIssues = [], tiltedIssues = [];
     if (!floating.enabled && !tilt.enabled) return { floatingIssues, tiltedIssues, floating: stats, tiltStats };
@@ -523,7 +549,10 @@
             }));
         }
       }
-      if (tilt.enabled) {
+      if (tilt.enabled && !hasConfidentGround(measurement)) {
+        tiltStats.lowConfidence++;
+      }
+      else if (tilt.enabled) {
         tiltStats.checked++;
         const { tiltAngleDeg, groundNormal } = measurement;
         if (tiltAngleDeg + TILT_ANGLE_EPSILON_DEG >= tilt.warning_deg) {
@@ -533,6 +562,10 @@
               details: {
                 tilt_angle_deg: +tiltAngleDeg.toFixed(2), ground_normal: groundNormal.map((v) => +v.toFixed(5)),
                 ground_points: count, ground_cells: groundCells, ground_slope_deg: +slopeDeg.toFixed(1),
+                ground_candidate_cells: measurement.candidateCells,
+                ground_inlier_ratio: +measurement.inlierRatio.toFixed(3),
+                ground_median_residual_m: +measurement.medianResidualM.toFixed(3),
+                ground_quadrants_supported: measurement.quadrantsSupported,
                 warning_deg: tilt.warning_deg, high_deg: tilt.high_deg,
                 ...(b.client_id == null ? {} : { client_id: b.client_id }),
               },
