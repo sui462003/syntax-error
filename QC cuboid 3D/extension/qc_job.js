@@ -142,10 +142,7 @@
     let hasPointCloud = false;
     let completed = 0;
     Object.assign(floatingStats, { enabled: QC.floatingSettings(profile).enabled, total: 0, checked: 0, missingPcd: 0 });
-    Object.assign(tiltStats, {
-      enabled: QC.tiltSettings(profile).enabled, total: 0, checked: 0, missingPcd: 0,
-      noGround: 0, invalidBox: 0, lowConfidence: 0,
-    });
+    Object.assign(tiltStats, { enabled: QC.tiltSettings(profile).enabled, total: 0, checked: 0, missingPcd: 0, noGround: 0, invalidBox: 0 });
 
     const makeTask = ({ frame, points }) => ({
       frame, points, ...byFrame.get(frame), selectedClientId: floatingStats.selectedClientId,
@@ -164,7 +161,6 @@
       tiltStats.missingPcd += result.tiltStats.missingPcd;
       tiltStats.noGround += result.tiltStats.noGround;
       tiltStats.invalidBox += result.tiltStats.invalidBox;
-      tiltStats.lowConfidence += result.tiltStats.lowConfidence;
     }
 
     // Một nguồn PCD và tối đa một frame đang xử lý trên mỗi worker.
@@ -226,10 +222,7 @@
     const floatingBoxes = QC.withLiveFrame(boxes, snapshot);
     const boxCount = Math.max(boxes.length, floatingBoxes.length);
     const floatingStats = { selectedClientId: snapshot?.selectedClientId };
-    const tiltStats = {
-      enabled: QC.tiltSettings(profile).enabled, total: 0, checked: 0, missingPcd: 0,
-      noGround: 0, invalidBox: 0, lowConfidence: 0,
-    };
+    const tiltStats = { enabled: QC.tiltSettings(profile).enabled, total: 0, checked: 0, missingPcd: 0, noGround: 0, invalidBox: 0 };
     const rules = QC.makeRules(profile);
     let lidar;
     let includeIssue;

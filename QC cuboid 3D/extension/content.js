@@ -933,11 +933,9 @@
         console.warn(`[QC] Job #${jobId} thiếu PCD ở ${pointCloudFailures.length} frame`, pointCloudFailures);
       }
       const tiltStats = report.tiltStats || {};
-      const tiltLowConfidence = tiltStats.lowConfidence || 0;
-      const tiltMissingData = (tiltStats.missingPcd || 0) + (tiltStats.noGround || 0) + (tiltStats.invalidBox || 0);
-      const tiltUnverified = tiltLowConfidence + tiltMissingData;
+      const tiltUnverified = (tiltStats.missingPcd || 0) + (tiltStats.noGround || 0) + (tiltStats.invalidBox || 0);
       const tiltNotice = tiltStats.enabled && tiltUnverified
-        ? ` · bỏ qua check nghiêng: ${tiltLowConfidence} nền chưa tin cậy, ${tiltMissingData} thiếu dữ liệu nền`
+        ? ` · check nghiêng chưa đủ nền cho ${tiltUnverified} box`
         : '';
       setCheckStatus(
         check,
