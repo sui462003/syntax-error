@@ -39,11 +39,13 @@ def cmd_check(a):
         print(f"Không có cuboid nào trong {meta['source']} (0 lỗi).")
         return
     frame_poses = parse_frame_poses(json.loads(Path(a.pose).read_text(encoding="utf-8"))) if a.pose else None
-    issues = run_checks(boxes, rules, pts, raw_ann=ann, labels=labels, frame_poses=frame_poses)
+    ground_stats = {}
+    issues = run_checks(boxes, rules, pts, raw_ann=ann, labels=labels, frame_poses=frame_poses, ground_stats=ground_stats)
     if a.frame is not None:
         issues = [i for i in issues if i.frame == a.frame]
         meta["filter_frame"] = a.frame
-    meta |= {"profile": rules["profile"], "n_cuboids": len(boxes), "points_checked": pts is not None}
+    meta |= {"profile": rules["profile"], "n_cuboids": len(boxes), "points_checked": pts is not None,
+             "ground_checks": ground_stats}
     frame_note = f", lọc frame {a.frame}" if a.frame is not None else ""
     print(f"Đã kiểm tra {len(boxes)} cuboid (profile '{rules['profile']}', đếm điểm LiDAR: {'có' if pts else 'không'}{frame_note})")
     print_summary(issues)

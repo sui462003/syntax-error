@@ -240,6 +240,7 @@
             <div class="qc-grid2">
               <label class="qc-field"><input type="checkbox" id="pe-pts-on"> Kiểm điểm LiDAR</label>
               <label class="qc-field"><input type="checkbox" id="pe-floating-on"> Kiểm box lơ lửng</label>
+              <label class="qc-field"><input type="checkbox" id="pe-tilt-on"> Kiểm box nghiêng</label>
               <label class="qc-field"><input type="checkbox" id="pe-size-on"> Kiểm kích thước</label>
               <label class="qc-field"><input type="checkbox" id="pe-cons-on"> Khóa kích thước track</label>
               <label class="qc-field"><input type="checkbox" id="pe-ov-on"> Kiểm chồng nhau</label>
@@ -247,6 +248,8 @@
               <label class="qc-field"><input type="checkbox" id="pe-traj-on"> Kiểm vận tốc quỹ đạo</label>
               <label class="qc-field"><input type="checkbox" id="pe-attr-on"> Kiểm thuộc tính & Track ID</label>
               <label class="qc-field" style="grid-column:1/-1">Khoảng hở box lơ lửng tối đa (m): <input class="qc-input" type="number" min="0" step="0.01" id="pe-floating-gap" style="width:65px"></label>
+              <label class="qc-field">Cảnh báo nghiêng từ (°): <input class="qc-input" type="number" min="0" max="180" step="1" id="pe-tilt-warning" style="width:65px"></label>
+              <label class="qc-field">Nghiêm trọng từ (°): <input class="qc-input" type="number" min="0" max="180" step="1" id="pe-tilt-high" style="width:65px"></label>
             </div>
             <details class="qc-advanced">
               <summary>Thông số kỹ thuật nâng cao (IoU, Ego, Yaw, LiDAR…)</summary>
@@ -452,7 +455,7 @@
                 <li>Từ danh sách <b>Jobs</b>, mở menu ⋯ và chọn <b>QC job</b> để kiểm tra các box đã lưu. Bấm lại cùng job để xem báo cáo đã chạy trong tab.</li>
                 <li>Bấm <b>Soi 3D</b> để xem frame có lỗi. Từ danh sách Jobs, frame mở trong tab mới. Trong trang annotation, bạn cũng có thể <b>ấn đúp</b> vào thẻ lỗi để soi cuboid.</li>
                 <li><b>Lọc theo frame:</b> chuyển giữa <i>Tất cả frame</i>, <i>Frame hiện tại</i>, hoặc chọn riêng từng frame có lỗi.</li>
-                <li><b>Box lơ lửng</b> cần bật <i>Dùng dữ liệu LiDAR</i>. Bật hoặc chỉnh ngưỡng của phép kiểm tra trong <i>Quản lý Profile → Bật/tắt bộ kiểm tra &amp; Ngưỡng</i>.</li>
+                <li><b>Box lơ lửng</b> và <b>Box nghiêng</b> cần bật <i>Dùng dữ liệu LiDAR</i>. Check nghiêng so trục đứng của box với mặt đường cục bộ; góc xoay quanh trục đứng vẫn do check <i>Sai hướng / Yaw</i> xử lý. Chỉnh bật/tắt và ngưỡng trong <i>Quản lý Profile → Bật/tắt bộ kiểm tra &amp; Ngưỡng</i>.</li>
                 <li><b>Quản lý Profile:</b> tạo/chỉnh sửa quy tắc trực tiếp bằng biểu mẫu, lưu vào trình duyệt, hoặc <b>Xuất file JSON</b> để dùng chung cho công cụ benchmark Python (<code>--rules file.json</code>).</li>
                 <li><b>Di chuyển cửa sổ:</b> kéo thanh tiêu đề <b>QC Cuboid 3D</b> để đặt ở mọi nơi trên màn hình (nháy đúp để đưa về góc phải).</li>
                 <li><b>Lưu ý an toàn:</b> extension chỉ gọi <code>GET</code> tới API của chính trang CVAT, không tự sửa dữ liệu và không gửi dữ liệu ra ngoài.</li>
@@ -891,10 +894,10 @@
 
       const org = jobUrl?.searchParams.get('org') || $('#qc-org').value.trim();
       if (org) localStorage.setItem('qc_org', org);
-      const useFloating = QC.floatingSettings(profile).enabled;
+      const needsGroundMeasurement = QC.floatingSettings(profile).enabled || QC.tiltSettings(profile).enabled;
       const readCanvas = jobUrl
         ? undefined
-        : () => useFloating ? bridge('GET_FRAME_CUBOIDS', { jobId }) : bridge('GET_STATE');
+        : () => needsGroundMeasurement ? bridge('GET_FRAME_CUBOIDS', { jobId }) : bridge('GET_STATE');
       const frameAtStart = state.currentCvatFrame;
       const { report, snapshot, canvasFrame, floatingStats, pointCloudFailures } = await runJobQc({
         origin: location.origin,
@@ -929,12 +932,17 @@
         warning = ` (thiếu PCD ở frame ${first.frame}: ${first.error.message})`;
         console.warn(`[QC] Job #${jobId} thiếu PCD ở ${pointCloudFailures.length} frame`, pointCloudFailures);
       }
+      const tiltStats = report.tiltStats || {};
+      const tiltUnverified = (tiltStats.missingPcd || 0) + (tiltStats.noGround || 0) + (tiltStats.invalidBox || 0);
+      const tiltNotice = tiltStats.enabled && tiltUnverified
+        ? ` · check nghiêng chưa đủ nền cho ${tiltUnverified} box`
+        : '';
       setCheckStatus(
         check,
         report.boxCount === 0
           ? `Job #${jobId} chưa có cuboid nào.`
-          : `Đã kiểm tra ${report.boxCount} cuboid (profile '${report.profile}')${warning}`,
-        report.issues.length || pointCloudFailures.length ? '' : 'ok',
+          : `Đã kiểm tra ${report.boxCount} cuboid (profile '${report.profile}')${warning}${tiltNotice}`,
+        report.issues.length || pointCloudFailures.length || tiltUnverified ? '' : 'ok',
       );
     } catch (e) {
       if (check.preview && isDisplayed(check)) resetResultFilters();
@@ -1405,10 +1413,10 @@
     const check = syncPanelCheck();
     if (!check?.report || check.preview) return;
     const { report } = check;
-    const { jobId, profile, boxCount, issues } = report;
+    const { jobId, profile, boxCount, tiltStats, issues } = report;
     downloadFile(
       `qc_job${jobId}_${profile}.json`,
-      JSON.stringify({ job: jobId, profile, total_cuboids: boxCount, issues }, null, 2),
+      JSON.stringify({ job: jobId, profile, total_cuboids: boxCount, tilt_stats: tiltStats, issues }, null, 2),
       'application/json',
     );
   };
@@ -1496,6 +1504,10 @@
     const floating = QC.floatingSettings(d);
     $('#pe-floating-on').checked = floating.enabled;
     $('#pe-floating-gap').value = floating.max_gap_m;
+    const tilt = QC.tiltSettings(d);
+    $('#pe-tilt-on').checked = tilt.enabled;
+    $('#pe-tilt-warning').value = tilt.warning_deg;
+    $('#pe-tilt-high').value = tilt.high_deg;
 
     $('#pe-size-on').checked = d.size.enabled !== false;
     $('#pe-cons-on').checked = !!d.size_consistency.enabled;
@@ -1593,6 +1605,11 @@
     out.floating = {
       enabled: $('#pe-floating-on').checked,
       max_gap_m: $('#pe-floating-gap').valueAsNumber,
+    };
+    out.tilt = {
+      enabled: $('#pe-tilt-on').checked,
+      warning_deg: $('#pe-tilt-warning').valueAsNumber,
+      high_deg: $('#pe-tilt-high').valueAsNumber,
     };
     out.size = {
       enabled: $('#pe-size-on').checked,

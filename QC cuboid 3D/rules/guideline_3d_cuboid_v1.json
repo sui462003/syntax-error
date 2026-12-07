@@ -33,6 +33,7 @@
   "size_consistency": {"enabled": true, "max_deviation": 0.05},
   "points": {"enabled": true, "ref_distance": 20.0, "min_floor": 1, "skip_occluded": true},
   "floating": {"enabled": true, "max_gap_m": 0.35},
+  "tilt": {"enabled": true, "warning_deg": 10, "high_deg": 25},
   "overlap": {"enabled": true, "max_iou": 0.05, "high_iou": 0.5, "allowed_pairs": []},
   "heading": {
     "enabled": true,

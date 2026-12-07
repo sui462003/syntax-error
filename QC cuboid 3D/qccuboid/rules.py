@@ -7,6 +7,9 @@ from pathlib import Path
 
 RULES_DIR = Path(__file__).resolve().parent.parent / "rules"
 DEFAULT_FLOATING_GAP_M = 0.35
+DEFAULT_TILT_WARNING_DEG = 10.0
+DEFAULT_TILT_HIGH_DEG = 25.0
+TILT_ANGLE_EPSILON_DEG = 1e-6
 
 
 def norm(name: str) -> str:
@@ -104,4 +107,17 @@ def validate_profile(d: dict) -> list[str]:
             gap = cfg.get("max_gap_m", DEFAULT_FLOATING_GAP_M)
             if not isinstance(gap, (int, float)) or isinstance(gap, bool) or not math.isfinite(gap) or gap < 0:
                 e.append("Khoảng hở tối đa phải là số không âm")
+    if "tilt" in d:
+        cfg = d["tilt"]
+        if not isinstance(cfg, dict):
+            e.append("tilt phải là object JSON")
+        else:
+            if "enabled" in cfg and not isinstance(cfg["enabled"], bool):
+                e.append("tilt.enabled phải là true hoặc false")
+            warning = cfg.get("warning_deg", DEFAULT_TILT_WARNING_DEG)
+            high = cfg.get("high_deg", DEFAULT_TILT_HIGH_DEG)
+            valid_warning = isinstance(warning, (int, float)) and not isinstance(warning, bool) and math.isfinite(warning)
+            valid_high = isinstance(high, (int, float)) and not isinstance(high, bool) and math.isfinite(high)
+            if not valid_warning or not valid_high or not (0 <= warning < high <= 180):
+                e.append("tilt.warning_deg và tilt.high_deg phải thỏa 0 ≤ warning < high ≤ 180")
     return e
