@@ -35,24 +35,29 @@
    python -m qccuboid profiles
    ```
 
-### Bước 2: Bộ dữ liệu cần import & Chạy Benchmark với Profile `default`
-- **Bộ dữ liệu đã lọc sẵn (10 class chuẩn `default`):** Xem hướng dẫn import tại `data/cvat_ready/README_IMPORT_CVAT.md`. Bạn dùng 3 scene sau trên CVAT local:
+### Bước 2: Bộ dữ liệu cần import & Chạy Benchmark với Profile mặc định `default(nuscene)`
+- **Bộ dữ liệu đã lọc sẵn (10 class chuẩn nuScenes):** Xem hướng dẫn import tại `data/cvat_ready/README_IMPORT_CVAT.md`. Bạn dùng 3 scene sau trên CVAT local:
   - **`scene-0796`** (`data/cvat_ready/scene-0796/` — 40 frame, 513 cuboid)
   - **`scene-1077`** (`data/cvat_ready/scene-1077/` — 41 frame, 609 cuboid)
   - **`scene-0553`** (`data/cvat_ready/scene-0553/` — 41 frame, 1288 cuboid, mật độ dày để stress test)
+- **Lưu ý CLI bản mới:**
+  - Profile mặc định của CLI đã là `rules/default(nuscene).json` (không bắt buộc gõ `--rules`).
+  - Cả `check` và `benchmark` đều **tự động tìm và nạp file `<scene>_pose.json`** trong `data/cvat_ready/` theo tên Task trên CVAT (in `[Auto-pose] Tự động nạp: ...`). Nếu tên Task không chứa `scene-XXXX` thì truyền tay `--pose data/cvat_ready/<scene>/<scene>_pose.json`; muốn cố tình tắt pose để so sánh thì thêm `--no-pose`.
 1. Chạy thử trên cảnh tổng hợp trước để làm quen với output:
    ```powershell
-   python -m qccuboid benchmark --demo
+   python -m qccuboid benchmark --demo --seeds 2
    ```
-2. Chạy kiểm tra sơ bộ từng job nuScenes sạch với profile **`default`** để xem có lỗi sẵn trong GT (`gt_preexisting_issues`) không:
+2. Chạy kiểm tra sơ bộ từng job nuScenes sạch để xem `gt_preexisting_issues` (tự sinh `reports/job<ID>_report.md`, `.json`, `.csv`):
    ```powershell
-   python -m qccuboid check --job <ID> --pcd --rules default
+   python -m qccuboid check --job <ID> --pcd
    ```
-3. Chạy Benchmark chính thức với 10 seed ngẫu nhiên:
+3. Chạy Benchmark chính thức (Giai đoạn 3 — `T3.4`, `T3.5`) với 10 seed ngẫu nhiên, tách riêng thư mục `--out` cho từng job để không ghi đè file báo cáo của nhau:
    ```powershell
-   python -m qccuboid benchmark --job <ID> --pcd --rules default --seeds 10
+   python -m qccuboid benchmark --job <ID_0796> --pcd --seeds 10 --out reports/bench_job_0796
+   python -m qccuboid benchmark --job <ID_1077> --pcd --seeds 10 --out reports/bench_job_1077
+   python -m qccuboid benchmark --job <ID_0553> --pcd --seeds 10 --out reports/bench_job_0553
    ```
-4. Mở file kết quả `reports/benchmark.json` (và `reports/job*.json` / `.csv`) để đọc chi tiết Precision, Recall, IoU 3D trước/sau, `heading_accuracy` và `gt_preexisting_issues`.
+4. Mở thẳng file **`benchmark_report.md`** (và `benchmark.json`) trong từng thư mục `reports/bench_job_*/`: CLI đã tự định dạng sẵn bảng Precision/Recall/F1, IoU 3D trước–sau, `Heading Accuracy`, `gt_preexisting_issues` và mô phỏng Rework để dán trực tiếp vào Mục 2 của `docs/report/03_trung_hieu_benchmark_tuning_report.md`.
 
 ### Bước 3: Phân tích & Đề xuất tinh chỉnh ngưỡng (`Threshold Tuning`)
 1. Xem bảng `gt_preexisting_issues` trên job nuScenes sạch: nếu thấy một loại lỗi bị báo quá nhiều dù mắt thường thấy hộp đã vẽ đúng (ví dụ `few_points` ở xe xa hoặc `floating_box` trên đường gồ ghề), ghi lại giá trị thực tế của các hộp đó.

@@ -45,6 +45,9 @@ class CvatClient:
     def job(self, job_id: int) -> dict:
         return self._get(f"/api/jobs/{job_id}").json()
 
+    def task(self, task_id: int) -> dict:
+        return self._get(f"/api/tasks/{task_id}").json()
+
     def annotations(self, job_id: int) -> dict:
         return self._get(f"/api/jobs/{job_id}/annotations").json()
 

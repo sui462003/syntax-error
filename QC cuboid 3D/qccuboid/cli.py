@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -10,10 +11,35 @@ from .benchmark import make_demo_scene, run_benchmark
 from .checkers import parse_frame_poses, run_checks
 from .cvat_client import CvatClient
 from .loader import load_annotations
-from .report import print_summary, write_report
+from .report import print_summary, write_benchmark_markdown, write_check_markdown, write_report
 from .rules import RULES_DIR, Rules, list_profiles
 
 DEFAULT_RULES = RULES_DIR / "default(nuscene).json"
+
+
+def _auto_find_pose(meta: dict) -> Path | None:
+    """Tự động tìm file `<scene>_pose.json` trong `data/cvat_ready/` theo tên task CVAT."""
+    text = f"{meta.get('task_name', '')} {meta.get('source', '')}"
+    m = re.search(r"(scene-\d{4})", text, flags=re.IGNORECASE)
+    if not m:
+        return None
+    scene = m.group(1).lower()
+    for base in (Path.cwd(), RULES_DIR.parent):
+        cand = base / "data" / "cvat_ready" / scene / f"{scene}_pose.json"
+        if cand.is_file():
+            return cand
+    return None
+
+
+def _resolve_poses(a, meta: dict):
+    if getattr(a, "no_pose", False):
+        return None, None
+    pose_path = Path(a.pose) if a.pose else _auto_find_pose(meta)
+    if not pose_path:
+        return None, None
+    if not a.pose:
+        print(f"[Auto-pose] Tự động nạp: {pose_path}")
+    return parse_frame_poses(json.loads(pose_path.read_text(encoding="utf-8"))), str(pose_path)
 
 
 def _load_input(a):
@@ -21,10 +47,20 @@ def _load_input(a):
     if a.job:
         c = CvatClient.from_env(a.host, a.org)
         job = c.job(a.job)
+        task_id = job.get("task_id")
+        task_name = ""
+        if task_id is not None:
+            try:
+                task_name = c.task(task_id).get("name", "")
+            except Exception:
+                task_name = ""
         ann, labels = c.annotations(a.job), c.labels(a.job)
         boxes = load_annotations(ann, labels, job.get("stop_frame"))
         pts = c.point_clouds(a.job) if a.pcd else None
-        return boxes, pts, ann, labels, {"source": f"{c.host} job {a.job}", "task": job.get("task_id")}
+        meta = {"source": f"{c.host} job {a.job}", "task": task_id}
+        if task_name:
+            meta["task_name"] = task_name
+        return boxes, pts, ann, labels, meta
     if a.annotations:
         ann = json.loads(Path(a.annotations).read_text(encoding="utf-8"))
         labels = json.loads(Path(a.labels).read_text(encoding="utf-8")) if a.labels else {}
@@ -38,18 +74,21 @@ def cmd_check(a):
     if not boxes:
         print(f"Không có cuboid nào trong {meta['source']} (0 lỗi).")
         return
-    frame_poses = parse_frame_poses(json.loads(Path(a.pose).read_text(encoding="utf-8"))) if a.pose else None
+    frame_poses, pose_file = _resolve_poses(a, meta)
     issues = run_checks(boxes, rules, pts, raw_ann=ann, labels=labels, frame_poses=frame_poses)
     if a.frame is not None:
         issues = [i for i in issues if i.frame == a.frame]
         meta["filter_frame"] = a.frame
-    meta |= {"profile": rules["profile"], "n_cuboids": len(boxes), "points_checked": pts is not None}
+    meta |= {"profile": rules["profile"], "n_cuboids": len(boxes), "points_checked": pts is not None, "pose_used": frame_poses is not None}
+    if pose_file:
+        meta["pose_file"] = pose_file
     frame_note = f", lọc frame {a.frame}" if a.frame is not None else ""
     print(f"Đã kiểm tra {len(boxes)} cuboid (profile '{rules['profile']}', đếm điểm LiDAR: {'có' if pts else 'không'}{frame_note})")
     print_summary(issues)
     name = a.name or (f"job{a.job}" if a.job else Path(a.annotations).stem)
     jp, cp = write_report(issues, a.out, name, meta)
-    print(f"Báo cáo: {jp}\n         {cp}")
+    mp = write_check_markdown(issues, a.out, name, meta)
+    print(f"Báo cáo: {jp}\n         {cp}\n         {mp}")
 
 
 def cmd_benchmark(a):
@@ -64,13 +103,16 @@ def cmd_benchmark(a):
         sys.exit(f"Job ({meta['source']}) chưa có cuboid nào nên không thể chạy benchmark. Hãy chọn job đã gán nhãn hoặc dùng --demo.")
     if len(gt) < 20:
         print(f"[Cảnh báo] Chỉ có {len(gt)} cuboid trong GT: số liệu benchmark có thể không ổn định (nên dùng job ≥ 50 cuboid).")
-    frame_poses = parse_frame_poses(json.loads(Path(a.pose).read_text(encoding="utf-8"))) if a.pose else None
+    frame_poses, pose_file = _resolve_poses(a, meta)
     res = run_benchmark(gt, pts, rules, seeds=a.seeds, rate=a.rate, p_review=a.p_review, errors_per_job=a.errors_per_job, frame_poses=frame_poses)
     res["meta"] = meta | {"profile": rules["profile"], "n_gt_cuboids": len(gt), "pose_used": frame_poses is not None}
+    if pose_file:
+        res["meta"]["pose_file"] = pose_file
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
     p = out / "benchmark.json"
     p.write_text(json.dumps(res, ensure_ascii=False, indent=2), encoding="utf-8")
+    mp = write_benchmark_markdown(res, out, name="benchmark_report")
     d, i, h, r = res["detection"], res["iou3d"], res["heading_accuracy"], res["rework_simulation"]
     f = lambda x: "n/a" if x is None else f"{x:.3f}"
     print(f"Benchmark ({a.seeds} lần, tỉ lệ chèn lỗi {a.rate:.0%}, {len(gt)} cuboid, profile '{rules['profile']}')")
@@ -83,7 +125,7 @@ def cmd_benchmark(a):
     print(f"  IoU trên hộp bị lỗi: trước={f(i['affected_before'])} sau-tự-sửa={f(i['affected_after_auto_fix'])} sau-sửa-tay={f(i['affected_after_manual_fix_upper_bound'])}")
     print(f"  Độ chính xác hướng: trước={f(h['before'])} sau-tự-sửa={f(h['after_auto_fix'])}")
     print(f"  [Mô phỏng] vòng bị trả lại: baseline={r['baseline']['mean_returned_rounds']:.2f} -> có tool={r['with_tool']['mean_returned_rounds']:.2f}")
-    print(f"Kết quả: {p}")
+    print(f"Kết quả: {p}\n         {mp}")
 
 
 def cmd_profiles(a):
@@ -112,7 +154,8 @@ def main(argv=None):
         p.add_argument("--labels", help="file JSON {label_id: tên} đi kèm --annotations")
         p.add_argument("--stop-frame", type=int, help="frame cuối của job (để nội suy track)")
         p.add_argument("--rules", default=str(DEFAULT_RULES), help="file JSON hoặc tên profile trong rules/ (mặc định: default(nuscene))")
-        p.add_argument("--pose", help="file JSON pose cảm biến LiDAR theo frame để kiểm hướng trong hệ tọa độ cố định")
+        p.add_argument("--pose", help="file JSON pose cảm biến LiDAR theo frame (mặc định tự tìm theo tên scene trong data/cvat_ready/)")
+        p.add_argument("--no-pose", action="store_true", help="tắt tự động nạp pose JSON")
         p.add_argument("--out", default="reports")
 
     c = sub.add_parser("check", help="kiểm tra lỗi một job")

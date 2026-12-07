@@ -95,3 +95,63 @@
 - **Lời dẫn chốt:**
   > "Tóm lại, QC Cuboid 3D giúp tự động hóa các kiểm tra lặp lại, phát hiện sớm các lỗi hình học 3D khó thấy bằng mắt thường, giữ đồng bộ quy chuẩn giữa Annotator và QC, từ đó hướng tới giảm số vòng trả lại (rework) và nâng cao chất lượng dữ liệu đầu ra (IoU 3D & Heading Accuracy)."
 - **Sẵn sàng cho phần hỏi đáp / review:** Mời mentor/người xem góp ý thêm về ngưỡng kiểm tra hoặc luồng thao tác thực tế.
+
+
+
+3. Lệnh qccuboid benchmark của Trung Hiếu thực chất chạy 4 bước gì?
+
+Để dễ hình dung, máy tính tự động làm một vòng khép kín (và lặp lại 10 lần ngẫu nhiên --seeds 10 để lấy trung bình cho khách quan):
+
+- Lấy đáp án chuẩn (Ground Truth): Dùng job nuScenes sạch (đã kiểm kỹ) làm đáp án đúng 100%.
+- Tự động "phá hỏng" (inject_errors): Giả lập một người gán nhãn vẽ lỗi (kéo méo kích thước, xoay ngược 180°, tạo box chồng nhau, dịch ra vùng ít điểm...) → đo IoU 3D & Heading Accuracy TRƯỚC khi dùng tool (lúc này tụt xuống thấp).
+- Chạy tool QC quét bản bị lỗi: Đối chiếu danh sách lỗi tool báo với danh sách lỗi máy vừa tiêm ở Bước 2 → tính ra Precision và Recall.
+- Sửa theo gợi ý của tool (apply_fixes): Áp dụng gợi ý sửa của tool (kẹp lại kích thước, xoay lại +180°, xóa box chồng dư...) → đo lại IoU 3D & Heading Accuracy SAU khi dùng tool để chứng minh chất lượng hộp 3D phục hồi tăng mạnh trở lại gần mức chuẩn.
+
+Tóm gọn 1 câu để trả lời Mentor về phần của Trung Hiếu:
+"Benchmark lấy dữ liệu nuScenes chuẩn, tự động tiêm lỗi ngẫu nhiên qua 10 lần chạy để đo độ tin cậy của tool (Precision/Recall), sau đó áp dụng gợi ý sửa của tool để chứng minh IoU 3D và Heading Accuracy tăng rõ rệt từ lúc bị lỗi lên sau khi sửa."
+
+---
+
+## Phụ lục Kỹ thuật — Giải thích lệnh `qccuboid check` & Báo cáo tự sinh (`<name>_report.md`)
+
+### 1. Lệnh `qccuboid check` làm gì? (Khác gì với `benchmark`?)
+- **Khác biệt cốt lõi:**
+  - **`check`** quét **dữ liệu thật nguyên trạng** trên CVAT để tìm ra các lỗi đang tồn tại (hoặc kiểm tra độ sạch của Ground Truth và phát hiện ngưỡng báo nhầm — đây là việc Trung Hiếu làm ở Giai đoạn 2).
+  - **`benchmark`** tự động **tiêm lỗi giả** vào dữ liệu sạch để chấm điểm chính công cụ (Precision/Recall, IoU 3D, Heading Accuracy).
+- **Quy trình 5 bước khi chạy `python -m qccuboid check --job <ID> --pcd --pose <pose.json>`:**
+  1. **Nạp bộ luật (`--rules`):** Đọc file JSON cấu hình (mặc định `rules/default(nuscene).json`).
+  2. **Tải dữ liệu chỉ đọc (`GET`) từ CVAT:** Lấy toàn bộ annotation (`tracks` + `shapes`), danh sách `labels`, và tải đám mây điểm LiDAR `.pcd` của từng frame (khi bật `--pcd`).
+  3. **Nội suy track giữa các keyframe:** Nội suy tuyến tính vị trí/kích thước/góc xoay giữa các keyframe cùng `track_id` để tính vận tốc và đếm điểm chính xác, nhưng mặc định chỉ báo lỗi tại keyframe.
+  4. **Quy đổi tọa độ thế giới (nếu có `--pose`):** Dùng `translation` và `rotation` trong `pose.json` để trừ chuyển động của xe ego, giúp kiểm tra `heading` chính xác mà không báo nhầm xe đứng yên/chậm thành đi lùi.
+  5. **Chạy toàn bộ bộ kiểm tra & xuất 3 file báo cáo** vào thư mục `--out` (mặc định `reports/`):
+     - `reports/<name>.json` — dữ liệu đầy đủ để máy/script đọc.
+     - `reports/<name>.csv` — mở bằng Excel/Google Sheets để lọc từng dòng lỗi.
+     - `reports/<name>_report.md` — bản tóm tắt Markdown gọn đẹp để đọc nhanh hoặc dán vào báo cáo Mentor.
+
+### 2. Giải thích từng số liệu trong file báo cáo `<name>_report.md` mà `check` tự sinh
+
+#### A. Phần thông tin cấu hình (đầu file)
+- **`Nguồn dữ liệu` / `Profile`:** Cho biết đang quét job nào trên CVAT và dùng bộ luật nào (`default(nuscene)` hay `guideline_3d_cuboid_v1`).
+- **`Tổng cuboid kiểm tra`:** Tổng số hộp 3D được đưa qua engine (gồm cả hộp nội suy dọc theo track nếu có).
+- **`Đếm điểm LiDAR (PCD)` (`Có` / `Không`):** Chỉ khi là `Có` (`--pcd`) thì 2 bộ kiểm tra phụ thuộc đám mây điểm là `few_points` và `floating_box` mới hoạt động.
+- **`Dùng Pose JSON` (`Có` / `Không`):** `Có` nghĩa là `heading` đang kiểm trong hệ tọa độ mặt đất cố định (chính xác nhất trên nuScenes); `Không` nghĩa là đang dùng phương án dự phòng bù ego-motion bằng `median`.
+- **`Tổng số cảnh báo`:** Tổng số lỗi phát hiện trên toàn job (hoặc trên 1 frame nếu dùng `--frame`). Khi chạy trên job GT sạch để kiểm định ngưỡng, con số này càng nhỏ thì tỷ lệ báo nhầm (False Positive) càng thấp.
+
+#### B. Mục 1 — Bảng tóm tắt theo loại lỗi (`by_type`)
+- Thống kê số lượng cảnh báo của từng mã lỗi (`few_points`, `bad_size`, `overlap`, `heading`, `floating_box`, ...), sắp xếp từ nhiều đến ít.
+- **Cách đọc khi demo/review:** Nhìn vào dòng nhiều nhất để biết ngay job đang dính nhóm lỗi nào (hoặc khi chạy trên GT sạch thì nhận ra ngay ngưỡng nào đang bị gắt — ví dụ `heading` tăng vọt khi thiếu `--pose`, hay `overlap` tăng do thiếu cặp ngoại lệ `["trailer", "truck"]`).
+
+#### C. Mục 2 — Phân bổ theo mức độ (`by_severity`) & theo class (`by_class`)
+- **Theo mức độ nghiêm trọng:**
+  - **`high` (Nghiêm trọng — ưu tiên sửa trước):** Hộp rỗng `0 điểm` LiDAR, kích thước lệch ≥ 50%, hai hộp chồng nặng `IoU ≥ 0.50`, ngược hướng 180°, sai `taxonomy`, hoặc tái sử dụng `track_id` sau `outside`.
+  - **`medium` (Cảnh báo vừa):** Thiếu điểm LiDAR (> 0 nhưng dưới ngưỡng), kích thước lệch nhẹ, chồng nhẹ (`0.05 < IoU < 0.50`), `floating_box` (> `0.35 m`), đảo hướng / nhảy yaw, `occluded` > 6 frame.
+  - **`low` (Nhẹ):** Vượt tầm xa `out_of_range` dưới 10% ngưỡng cho phép.
+- **Theo class (`by_class`):** Cho biết loại đối tượng nào bị cảnh báo nhiều nhất (`car`, `truck`, `trailer`, `pedestrian`...) để khoanh vùng nhanh nguyên nhân.
+
+#### D. Mục 3 — Bảng chi tiết cảnh báo (50 dòng đầu; đầy đủ xem `.csv` / `.json`)
+- **`Frame`:** Số khung hình trên CVAT để nhảy tới kiểm tra trực tiếp.
+- **`Shape / Track`:** Mã hộp (`#shape_id`) và mã chuỗi (`track #track_id`) để định vị đúng đối tượng trong sidebar Objects.
+- **`Class` / `Loại` / `Mức độ` / `Mô tả`:** Lý do cụ thể kèm con số đo thực tế từ thuật toán (ví dụ: số điểm đo được vs ngưỡng cần, giá trị `IoU 3D`, khoảng hở đáy `gap_m`, góc lệch `yaw`).
+
+> **Tóm gọn 1 câu để trả lời Mentor về lệnh `check`:**  
+> *"Lệnh `check` tải nguyên trạng nhãn 3D và LiDAR từ CVAT theo chế độ chỉ đọc, chạy toàn bộ bộ kiểm tra theo profile (có hỗ trợ `--pose` để chống báo nhầm hướng) rồi tự xuất báo cáo JSON, CSV và Markdown chỉ rõ lỗi gì, mức độ nào, nằm ở frame và track nào."*

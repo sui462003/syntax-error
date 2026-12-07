@@ -839,7 +839,7 @@ def run_checks(boxes, rules: Rules, points_by_frame=None, raw_ann=None, labels=N
     if heading_issues is None:
         heading_issues = (
             check_track_heading(boxes, rules, raw_ann=raw_ann, frame_poses=frame_poses)
-            if frame_poses is not None or (rules.get("heading") or {}).get("reference_frame") == "fixed"
+            if frame_poses is not None or (rules.get("heading") or {}).get("reference_frame") in ("fixed", "lidar")
             else check_heading(boxes, rules)
         )
     issues = (

@@ -223,5 +223,25 @@ class Loader(unittest.TestCase):
         self.assertEqual(out[0].label, "car")
 
 
+class Reports(unittest.TestCase):
+    def test_markdown_reports(self):
+        import tempfile
+        from qccuboid.report import write_benchmark_markdown, write_check_markdown
+
+        gt, pts = make_demo_scene(n_frames=6, seed=0)
+        issues = run_checks(gt, RULES_DEFAULT, pts)
+        res = run_benchmark(gt, pts, RULES_DEFAULT, seeds=2, rate=0.1)
+        res["meta"] = {"source": "demo", "profile": "default", "n_gt_cuboids": len(gt), "pose_used": False}
+        with tempfile.TemporaryDirectory() as td:
+            cmp = write_check_markdown(issues, td, "job_demo", {"source": "demo", "profile": "default", "n_cuboids": len(gt), "points_checked": True, "pose_used": False})
+            bmp = write_benchmark_markdown(res, td)
+            self.assertTrue(cmp.exists())
+            self.assertTrue(bmp.exists())
+            self.assertIn("Báo cáo QC Cuboid 3D", cmp.read_text(encoding="utf-8"))
+            bm_text = bmp.read_text(encoding="utf-8")
+            self.assertIn("IoU 3D trung bình", bm_text)
+            self.assertIn("Heading Accuracy", bm_text)
+
+
 if __name__ == "__main__":
     unittest.main()
