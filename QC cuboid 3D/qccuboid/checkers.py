@@ -8,14 +8,10 @@ from dataclasses import dataclass, field
 import numpy as np
 
 from .geometry import Cuboid, iou3d, points_in_box, wrap_angle
-from .rules import (
-    DEFAULT_FLOATING_GAP_M, DEFAULT_TILT_HIGH_DEG, DEFAULT_TILT_WARNING_DEG,
-    TILT_ANGLE_EPSILON_DEG, Rules,
-)
+from .rules import DEFAULT_FLOATING_GAP_M, Rules
 
 FEW_POINTS = "few_points"
 FLOATING_BOX = "floating_box"
-TILTED_BOX = "tilted_box"
 BAD_SIZE = "bad_size"
 OVERLAP = "overlap"
 HEADING = "heading"
@@ -26,7 +22,7 @@ TRAJECTORY = "trajectory"
 ATTRIBUTES = "attributes"
 
 ALL_TYPES = (
-    FEW_POINTS, BAD_SIZE, OVERLAP, HEADING, FLOATING_BOX, TILTED_BOX,
+    FEW_POINTS, BAD_SIZE, OVERLAP, HEADING, FLOATING_BOX,
     TAXONOMY, OUT_OF_RANGE, SIZE_CONSISTENCY, TRAJECTORY, ATTRIBUTES,
 )
 
@@ -197,204 +193,93 @@ def _floating_bottom_corners(box: Cuboid, c, s):
     return np.asarray(corners)
 
 
-def _box_corners(box: Cuboid, c, s):
-    """All cuboid corners in the horizontal, yaw-local coordinates used by the ground fit."""
-    hx, hy, hz = box.size / 2
-    rx, ry = box.rot[:2]
-    cx, sx, cy, sy = math.cos(rx), math.sin(rx), math.cos(ry), math.sin(ry)
-    corners = []
-    for x in (-hx, hx):
-        for y in (-hy, hy):
-            for z in (-hz, hz):
-                vx, vy = c * x - s * y, s * x + c * y
-                wx, wz = cy * vx + sy * z, -sy * vx + cy * z
-                wy = cx * vy - sx * wz
-                corners.append((c * wx + s * wy, -s * wx + c * wy, box.center[2] + sx * vy + cx * wz))
-    return np.asarray(corners)
-
-
-def _box_up_vector(box: Cuboid, c, s):
-    """Trục Z cục bộ của box trong hệ XY đã xoay yaw dùng để fit nền."""
-    rx, ry = box.rot[:2]
-    cx, sx, cy, sy = math.cos(rx), math.sin(rx), math.cos(ry), math.sin(ry)
-    # Cùng thứ tự Euler với _floating_bottom_corners: Ry, Rx, rồi đưa XY về hệ yaw-local.
-    wx, wz = sy, cy
-    wy, wz = -sx * wz, cx * wz
-    up = np.asarray((c * wx + s * wy, -s * wx + c * wy, wz), dtype=float)
-    norm = float(np.linalg.norm(up))
-    return up / norm if norm > 1e-12 and np.all(np.isfinite(up)) else None
-
-
-def _measure_local_ground(box: Cuboid, pts, frame_boxes, max_gap):
-    """Fit one local road plane and return measurements shared by ground checks."""
-    if pts is None:
-        return {"reason": "missing-pcd"}
-    if len(pts) < 8:
-        return {"reason": "no-ground"}
-    cx, cy = map(float, box.center[:2])
-    yaw = box.yaw
-    if not (np.all(np.isfinite(box.center)) and np.all(np.isfinite(box.rot)) and
-            np.all(np.isfinite(box.size) & (box.size > 0))):
-        return {"reason": "invalid-box"}
-
-    c, s = math.cos(yaw), math.sin(yaw)
-    corners = _floating_bottom_corners(box, c, s)
-    all_corners = _box_corners(box, c, s)
-    hx, hy = np.max(np.abs(all_corners[:, :2]), axis=0)
-    outer_x, outer_y = hx + 1.4, hy + 1.4
-    min_bottom, max_bottom = corners[:, 2].min(), corners[:, 2].max()
-    min_box_z, max_box_z = all_corners[:, 2].min(), all_corners[:, 2].max()
-    z_reach = MAX_GROUND_SLOPE * math.hypot(outer_x, outer_y)
-    # Use the whole cuboid volume: after 90° roll/pitch or inversion, the road-facing side
-    # is no longer represented by the four local-bottom corners.
-    low_z = min(float(min_bottom), float(min_box_z)) - max(3, max_gap + 1) - z_reach
-    high_z = max(float(max_bottom), float(max_box_z)) + z_reach
-    reach_x = abs(c) * outer_x + abs(s) * outer_y
-    reach_y = abs(s) * outer_x + abs(c) * outer_y
-    z = pts[:, 2]
-    near = (
-        (z >= low_z) & (z <= high_z)
-        & (pts[:, 0] >= cx - reach_x) & (pts[:, 0] <= cx + reach_x)
-        & (pts[:, 1] >= cy - reach_y) & (pts[:, 1] <= cy + reach_y)
-    )
-    if np.count_nonzero(near) < 8:
-        return {"reason": "no-ground"}
-    local = pts[near, :3].astype(float, copy=False)
-    for other in frame_boxes:
-        if other is box:
-            continue
-        ox, oy, oz = other.center
-        hw, hd, hh = other.size / 2
-        radius = math.hypot(hw, hd)
-        if abs(ox - cx) > reach_x + radius or abs(oy - cy) > reach_y + radius or oz + hh < low_z or oz - hh > high_z:
-            continue
-        dx, dy, dz = (local - other.center).T
-        oc, os = math.cos(other.yaw), math.sin(other.yaw)
-        inside = (np.abs(dz) <= hh) & (np.abs(oc * dx + os * dy) <= hw) & (np.abs(-os * dx + oc * dy) <= hd)
-        local = local[~inside]
-    local = local - (cx, cy, 0)
-    dx, dy = local[:, 0], local[:, 1]
-    x, y = c * dx + s * dy, -s * dx + c * dy
-    ax, ay = np.abs(x), np.abs(y)
-    samples = np.column_stack([x, y, local[:, 2]])
-    around = ((ax > hx) | (ay > hy)) & (ax <= outer_x) & (ay <= outer_y)
-    nearby = (ax <= hx + 0.8) & (ay <= hy + 0.8)
-    under = (ax <= hx) & (ay <= hy) & (samples[:, 2] <= min_bottom + GROUND_RESIDUAL_M)
-    reference = (
-        _estimate_ground(samples[around], hx, hy)
-        or _estimate_ground(samples[(around & nearby) | under], hx, hy)
-    )
-    if reference is None:
-        return {"reason": "no-ground"}
-    plane, count, cells = reference
-    gaps = corners[:, 2] - _road_z(plane, corners[:, 0], corners[:, 1])
-    closest = int(np.argmin(gaps))
-    gap, bottom = float(gaps[closest]), float(corners[closest, 2])
-    ground_normal = np.asarray((-plane[0], -plane[1], 1.0), dtype=float)
-    ground_normal /= np.linalg.norm(ground_normal)
-    box_up = _box_up_vector(box, c, s)
-    if box_up is None:
-        return {"reason": "invalid-box"}
-    angle = math.degrees(math.acos(float(np.clip(np.dot(box_up, ground_normal), -1.0, 1.0))))
-    return {
-        "plane": plane,
-        "count": count,
-        "cells": cells,
-        "gaps": gaps,
-        "gap": gap,
-        "bottom": bottom,
-        "ground": bottom - gap,
-        "slope_deg": math.degrees(math.atan(math.hypot(*plane[:2]))),
-        "tilt_angle_deg": angle,
-        "ground_normal": ground_normal,
-    }
-
-
-def _check_ground_geometry(boxes, points_by_frame, rules: Rules):
-    floating_cfg = rules.get("floating") or {}
-    tilt_cfg = rules.get("tilt") or {}
-    floating_enabled = floating_cfg.get("enabled") is not False
-    tilt_enabled = tilt_cfg.get("enabled") is not False
-    max_gap = floating_cfg.get("max_gap_m", DEFAULT_FLOATING_GAP_M)
-    warning_deg = tilt_cfg.get("warning_deg", DEFAULT_TILT_WARNING_DEG)
-    high_deg = tilt_cfg.get("high_deg", DEFAULT_TILT_HIGH_DEG)
-    floating_stats = {"enabled": floating_enabled, "total": 0, "checked": 0, "missingPcd": 0}
-    tilt_stats = {"enabled": tilt_enabled, "total": 0, "checked": 0, "missingPcd": 0, "noGround": 0, "invalidBox": 0}
-    floating_issues, tilt_issues = [], []
-    if not (floating_enabled or tilt_enabled):
-        return floating_issues, tilt_issues, {"floating": floating_stats, "tilt": tilt_stats}
-    points_by_frame = points_by_frame or {}
-
-    by_frame = defaultdict(list)
-    for box in boxes:
-        by_frame[box.frame].append(box)
-    for box in boxes:
-        if box.interpolated and not rules.get("report_interpolated", False):
-            continue
-        if floating_enabled:
-            floating_stats["total"] += 1
-        if tilt_enabled:
-            tilt_stats["total"] += 1
-        measurement = _measure_local_ground(box, points_by_frame.get(box.frame), by_frame[box.frame], max_gap)
-        reason = measurement.get("reason")
-        if reason:
-            if reason == "missing-pcd":
-                if floating_enabled:
-                    floating_stats["missingPcd"] += 1
-                if tilt_enabled:
-                    tilt_stats["missingPcd"] += 1
-            elif tilt_enabled and reason == "invalid-box":
-                tilt_stats["invalidBox"] += 1
-            elif tilt_enabled:
-                tilt_stats["noGround"] += 1
-            continue
-
-        if floating_enabled:
-            floating_stats["checked"] += 1
-            gap, bottom = measurement["gap"], measurement["bottom"]
-            if gap > max_gap + 1e-6:
-                floating_issues.append(Issue(
-                    FLOATING_BOX, "medium", box.frame, box.id, box.track_id, box.label,
-                    f"Khoảng hở nhỏ nhất ở bốn góc đáy là {gap:.2f} m (ngưỡng {max_gap:g} m).",
-                    details={
-                        "gap_m": round(gap, 3),
-                        "ground_z_m": round(measurement["ground"], 3),
-                        "bottom_z_m": round(bottom, 3),
-                        "ground_points": measurement["count"],
-                        "ground_cells": measurement["cells"],
-                        "ground_slope_deg": round(measurement["slope_deg"], 1),
-                        "corner_gaps_m": [round(float(v), 3) for v in measurement["gaps"]],
-                        "max_gap_m": max_gap,
-                    },
-                ))
-
-        if tilt_enabled:
-            tilt_stats["checked"] += 1
-            angle = measurement["tilt_angle_deg"]
-            if angle + TILT_ANGLE_EPSILON_DEG >= warning_deg:
-                severity = "high" if angle + TILT_ANGLE_EPSILON_DEG >= high_deg else "medium"
-                tilt_issues.append(Issue(
-                    TILTED_BOX, severity, box.frame, box.id, box.track_id, box.label,
-                    f"Box nghiêng {angle:.1f}° so với mặt đường ước lượng (cảnh báo từ {warning_deg:g}°, nghiêm trọng từ {high_deg:g}°).",
-                    details={
-                        "tilt_angle_deg": round(angle, 2),
-                        "ground_normal": [round(float(v), 5) for v in measurement["ground_normal"]],
-                        "ground_points": measurement["count"],
-                        "ground_cells": measurement["cells"],
-                        "ground_slope_deg": round(measurement["slope_deg"], 1),
-                        "warning_deg": warning_deg,
-                        "high_deg": high_deg,
-                    },
-                ))
-    return floating_issues, tilt_issues, {"floating": floating_stats, "tilt": tilt_stats}
-
-
 def check_floating(boxes, points_by_frame, rules: Rules) -> list[Issue]:
-    return _check_ground_geometry(boxes, points_by_frame, rules)[0]
+    cfg = rules.get("floating") or {}
+    if cfg.get("enabled") is False or not points_by_frame:
+        return []
+    max_gap = cfg.get("max_gap_m", DEFAULT_FLOATING_GAP_M)
+    min_ground_points = 8
+    issues = []
+    by_frame = defaultdict(list)
+    for b in boxes:
+        by_frame[b.frame].append(b)
+    for b in boxes:
+        if b.interpolated and not rules.get("report_interpolated", False):
+            continue
+        pts = points_by_frame.get(b.frame)
+        if pts is None or len(pts) < min_ground_points:
+            continue
+        cx, cy = map(float, b.center[:2])
+        yaw = b.yaw
+        if not (np.all(np.isfinite(b.center)) and np.all(np.isfinite(b.rot)) and
+                np.all(np.isfinite(b.size) & (b.size > 0))):
+            continue
 
-
-def check_tilted(boxes, points_by_frame, rules: Rules) -> list[Issue]:
-    return _check_ground_geometry(boxes, points_by_frame, rules)[1]
+        c, s = math.cos(yaw), math.sin(yaw)
+        corners = _floating_bottom_corners(b, c, s)
+        hx, hy = np.max(np.abs(corners[:, :2]), axis=0)
+        outer_x, outer_y = hx + 1.4, hy + 1.4
+        min_bottom, max_bottom = corners[:, 2].min(), corners[:, 2].max()
+        z_reach = MAX_GROUND_SLOPE * math.hypot(outer_x, outer_y)
+        low_z, high_z = min_bottom - max(3, max_gap + 1) - z_reach, max_bottom + z_reach
+        reach_x = abs(c) * outer_x + abs(s) * outer_y
+        reach_y = abs(s) * outer_x + abs(c) * outer_y
+        z = pts[:, 2]
+        near = (
+            (z >= low_z) & (z <= high_z)
+            & (pts[:, 0] >= cx - reach_x) & (pts[:, 0] <= cx + reach_x)
+            & (pts[:, 1] >= cy - reach_y) & (pts[:, 1] <= cy + reach_y)
+        )
+        if np.count_nonzero(near) < min_ground_points:
+            continue
+        local = pts[near, :3].astype(float, copy=False)
+        for other in by_frame[b.frame]:
+            if other is b:
+                continue
+            ox, oy, oz = other.center
+            hw, hd, hh = other.size / 2
+            radius = math.hypot(hw, hd)
+            if abs(ox - cx) > reach_x + radius or abs(oy - cy) > reach_y + radius or oz + hh < low_z or oz - hh > high_z:
+                continue
+            dx, dy, dz = (local - other.center).T
+            oc, os = math.cos(other.yaw), math.sin(other.yaw)
+            inside = (np.abs(dz) <= hh) & (np.abs(oc * dx + os * dy) <= hw) & (np.abs(-os * dx + oc * dy) <= hd)
+            local = local[~inside]
+        local = local - (cx, cy, 0)
+        dx, dy = local[:, 0], local[:, 1]
+        x, y = c * dx + s * dy, -s * dx + c * dy
+        ax, ay = np.abs(x), np.abs(y)
+        samples = np.column_stack([x, y, local[:, 2]])
+        around = ((ax > hx) | (ay > hy)) & (ax <= outer_x) & (ay <= outer_y)
+        nearby = (ax <= hx + 0.8) & (ay <= hy + 0.8)
+        under = (ax <= hx) & (ay <= hy) & (samples[:, 2] <= min_bottom + GROUND_RESIDUAL_M)
+        reference = (
+            _estimate_ground(samples[around], hx, hy)
+            or _estimate_ground(samples[(around & nearby) | under], hx, hy)
+        )
+        if reference is None:
+            continue
+        plane, count, cells = reference
+        gaps = corners[:, 2] - _road_z(plane, corners[:, 0], corners[:, 1])
+        closest = int(np.argmin(gaps))
+        gap, bottom = float(gaps[closest]), float(corners[closest, 2])
+        if gap <= max_gap + 1e-6:
+            continue
+        issues.append(Issue(
+            FLOATING_BOX, "medium", b.frame, b.id, b.track_id, b.label,
+            f"Khoảng hở nhỏ nhất ở bốn góc đáy là {gap:.2f} m (ngưỡng {max_gap:g} m).",
+            details={
+                "gap_m": round(gap, 3),
+                "ground_z_m": round(bottom - gap, 3),
+                "bottom_z_m": round(bottom, 3),
+                "ground_points": count,
+                "ground_cells": cells,
+                "ground_slope_deg": round(math.degrees(math.atan(math.hypot(*plane[:2]))), 1),
+                "corner_gaps_m": [round(float(v), 3) for v in gaps],
+                "max_gap_m": max_gap,
+            },
+        ))
+    return issues
 
 
 # --------------------------------------------------------------- 2. kích thước
@@ -950,21 +835,17 @@ def check_attributes(boxes, rules: Rules, raw_ann: dict | None = None, labels: d
 
 # ------------------------------------------------------------------- tổng hợp
 def run_checks(boxes, rules: Rules, points_by_frame=None, raw_ann=None, labels=None,
-               frame_poses=None, heading_issues=None, ground_stats=None) -> list[Issue]:
+               frame_poses=None, heading_issues=None) -> list[Issue]:
     if heading_issues is None:
         heading_issues = (
             check_track_heading(boxes, rules, raw_ann=raw_ann, frame_poses=frame_poses)
             if frame_poses is not None or (rules.get("heading") or {}).get("reference_frame") == "fixed"
             else check_heading(boxes, rules)
         )
-    floating_issues, tilt_issues, measured_ground_stats = _check_ground_geometry(boxes, points_by_frame, rules)
-    if ground_stats is not None:
-        ground_stats.update(measured_ground_stats)
     issues = (
         check_taxonomy(boxes, rules)
         + check_points(boxes, points_by_frame, rules)
-        + floating_issues
-        + tilt_issues
+        + check_floating(boxes, points_by_frame, rules)
         + check_size(boxes, rules)
         + check_range(boxes, rules)
         + check_size_consistency(boxes, rules)

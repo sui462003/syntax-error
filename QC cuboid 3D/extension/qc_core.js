@@ -5,9 +5,6 @@
   const deg = (r) => (r * 180) / Math.PI;
   const normName = (s) => (s || '').trim().toLowerCase().replace(/[ -]/g, '_');
   const DEFAULT_FLOATING_GAP_M = 0.35;
-  const DEFAULT_TILT_WARNING_DEG = 10;
-  const DEFAULT_TILT_HIGH_DEG = 25;
-  const TILT_ANGLE_EPSILON_DEG = 1e-6;
   const GROUND_CELL_M = 0.5;
   const GROUND_RESIDUAL_M = 0.1;
   const MAX_GROUND_SLOPE = 0.6;
@@ -15,7 +12,6 @@
   const ISSUE_META = {
     few_points: { label: 'Ít điểm LiDAR', color: '#e11d48', hint: 'Kiểm tra lại xem vật có tồn tại / có bị lệch hộp khỏi đám mây điểm hoặc cần bật occluded không.' },
     floating_box: { label: 'Box lơ lửng', color: '#0891b2', hint: 'Mở Side hoặc Front view để kiểm tra khoảng hở giữa đáy box và mặt đất.' },
-    tilted_box: { label: 'Box nghiêng', color: '#7c3aed', hint: 'So sánh trục đứng của box với pháp tuyến mặt đường LiDAR cục bộ; xem lại roll/pitch trong các màn hình 3D.' },
     bad_size: { label: 'Kích thước phi lý', color: '#ea580c', hint: 'Mở Top / Side / Front view chỉnh lại L × W × H cho khớp điểm và bảng tham chiếu.' },
     overlap: { label: 'Chồng nhau', color: '#9333ea', hint: 'Kiểm tra có vẽ trùng 2 box cho cùng vật thể hoặc gộp sai Pedestrian/Two_wheels không.' },
     heading: { label: 'Sai hướng / Yaw', color: '#dc2626', hint: 'Xem mũi tên hướng box và các keyframe bên cạnh. Dùng ảnh camera để phân biệt xe chạy lùi với box bị quay ngược.' },
@@ -194,19 +190,6 @@
         }
       }
     }
-    if ('tilt' in d) {
-      const t = d.tilt;
-      if (!t || typeof t !== 'object' || Array.isArray(t)) {
-        e.push('tilt phải là object JSON');
-      } else {
-        if ('enabled' in t && typeof t.enabled !== 'boolean') e.push('tilt.enabled phải là true hoặc false');
-        const warning = Object.prototype.hasOwnProperty.call(t, 'warning_deg') ? t.warning_deg : DEFAULT_TILT_WARNING_DEG;
-        const high = Object.prototype.hasOwnProperty.call(t, 'high_deg') ? t.high_deg : DEFAULT_TILT_HIGH_DEG;
-        if (!Number.isFinite(warning) || !Number.isFinite(high) || warning < 0 || high > 180 || warning >= high) {
-          e.push('tilt.warning_deg và tilt.high_deg phải thỏa 0 ≤ warning < high ≤ 180');
-        }
-      }
-    }
     return e;
   }
 
@@ -272,15 +255,6 @@
     return {
       enabled: profile?.floating?.enabled !== false,
       max_gap_m: profile?.floating?.max_gap_m ?? DEFAULT_FLOATING_GAP_M,
-    };
-  }
-
-  function tiltSettings(profile) {
-    const cfg = profile?.tilt || {};
-    return {
-      enabled: cfg.enabled !== false,
-      warning_deg: Object.prototype.hasOwnProperty.call(cfg, 'warning_deg') ? cfg.warning_deg : DEFAULT_TILT_WARNING_DEG,
-      high_deg: Object.prototype.hasOwnProperty.call(cfg, 'high_deg') ? cfg.high_deg : DEFAULT_TILT_HIGH_DEG,
     };
   }
 
@@ -377,32 +351,8 @@
     }));
   }
 
-  function floatingBoxCorners(box, c, s) {
-    const [hx, hy, hz] = box.size.map((v) => v / 2);
-    const [rx, ry] = box.rot;
-    const cx = Math.cos(rx), sx = Math.sin(rx), cy = Math.cos(ry), sy = Math.sin(ry);
-    return [-hx, hx].flatMap((x) => [-hy, hy].flatMap((y) => [-hz, hz].map((z) => {
-      const vx = c * x - s * y, vy = s * x + c * y;
-      const wx = cy * vx + sy * z, wz = -sy * vx + cy * z;
-      const wy = cx * vy - sx * wz;
-      return [c * wx + s * wy, -s * wx + c * wy, box.center[2] + sx * vy + cx * wz];
-    })));
-  }
-
-  function boxUpVector(box, c, s) {
-    const [rx, ry] = box.rot;
-    const cx = Math.cos(rx), sx = Math.sin(rx), cy = Math.cos(ry), sy = Math.sin(ry);
-    // Apply the same CVAT Euler transform as floatingBottomCorners to local +Z.
-    const wx = sy, wzAfterY = cy;
-    const wy = -sx * wzAfterY, wz = cx * wzAfterY;
-    const up = [c * wx + s * wy, -s * wx + c * wy, wz];
-    const norm = Math.hypot(...up);
-    return norm > 1e-12 && up.every(Number.isFinite) ? up.map((v) => v / norm) : null;
-  }
-
   function measureFloating(b, pts, maxGap, frameBoxes) {
-    if (pts == null) return { reason: 'missing-pcd' };
-    if (!pts.length) return { reason: 'no-ground' };
+    if (!pts?.length) return { reason: 'missing-pcd' };
     if (pts.length < 24) return { reason: 'no-ground' };
     const [cx, cy] = b.center;
     const yaw = yawOf(b);
@@ -412,18 +362,14 @@
 
     const c = Math.cos(yaw), s = Math.sin(yaw);
     const corners = floatingBottomCorners(b, c, s);
-    const allCorners = floatingBoxCorners(b, c, s);
-    const hx = Math.max(...allCorners.map((p) => Math.abs(p[0])));
-    const hy = Math.max(...allCorners.map((p) => Math.abs(p[1])));
+    const hx = Math.max(...corners.map((p) => Math.abs(p[0])));
+    const hy = Math.max(...corners.map((p) => Math.abs(p[1])));
     const outerX = hx + 1.4, outerY = hy + 1.4;
     const minBottom = Math.min(...corners.map((p) => p[2]));
     const maxBottom = Math.max(...corners.map((p) => p[2]));
-    const minBoxZ = Math.min(...allCorners.map((p) => p[2]));
-    const maxBoxZ = Math.max(...allCorners.map((p) => p[2]));
     const zReach = MAX_GROUND_SLOPE * Math.hypot(outerX, outerY);
-    // Use the whole cuboid volume because a near-90° box may meet the road on a side face.
-    const lowZ = Math.min(minBottom, minBoxZ) - Math.max(3, maxGap + 1) - zReach;
-    const highZ = Math.max(maxBottom, maxBoxZ) + zReach;
+    const lowZ = minBottom - Math.max(3, maxGap + 1) - zReach;
+    const highZ = maxBottom + zReach;
     const reachX = Math.abs(c) * outerX + Math.abs(s) * outerY;
     const reachY = Math.abs(s) * outerX + Math.abs(c) * outerY;
     const neighbors = [];
@@ -467,25 +413,17 @@
     const gaps = corners.map(([x, y, z]) => z - roadZ(reference, x, y));
     const gap = Math.min(...gaps);
     const bottom = corners[gaps.indexOf(gap)][2];
-    const groundNorm = Math.hypot(reference.a, reference.b, 1);
-    const groundNormal = [-reference.a / groundNorm, -reference.b / groundNorm, 1 / groundNorm];
-    const up = boxUpVector(b, c, s);
-    if (!up) return { reason: 'invalid-box' };
-    const dot = Math.max(-1, Math.min(1, up.reduce((sum, v, i) => sum + v * groundNormal[i], 0)));
     return {
       bottom, ground: bottom - gap, gap, gaps, count: reference.count, groundCells: reference.cells,
       slopeDeg: deg(Math.atan(Math.hypot(reference.a, reference.b))),
-      tiltAngleDeg: deg(Math.acos(dot)), groundNormal,
     };
   }
 
-  function checkGroundGeometry(boxes, pbf, R, stats = {}, tiltStatsOut = {}) {
-    const floating = floatingSettings(R.data), tilt = tiltSettings(R.data);
-    const { max_gap_m: maxGap } = floating;
-    const tiltStats = Object.assign(tiltStatsOut, { enabled: tilt.enabled, total: 0, checked: 0, missingPcd: 0, noGround: 0, invalidBox: 0 });
-    Object.assign(stats, { enabled: floating.enabled, total: 0, checked: 0, missingPcd: 0 });
-    const floatingIssues = [], tiltedIssues = [];
-    if (!floating.enabled && !tilt.enabled) return { floatingIssues, tiltedIssues, floating: stats, tiltStats };
+  function checkFloating(boxes, pbf, R, stats = {}) {
+    const { enabled, max_gap_m: maxGap } = floatingSettings(R.data);
+    Object.assign(stats, { enabled, total: 0, checked: 0, missingPcd: 0 });
+    const out = [];
+    if (!enabled) return out;
     const byFrame = new Map();
     for (const b of boxes) {
       if (!byFrame.has(b.frame)) byFrame.set(b.frame, []);
@@ -497,58 +435,25 @@
       const measurement = skipped ? { reason: 'interpolated' } : measureFloating(b, pbf?.[b.frame], maxGap, byFrame.get(b.frame));
       if (selected) stats.selected = { ...measurement, frame: b.frame, id: b.client_id };
       if (skipped) continue;
-      if (floating.enabled) stats.total++;
-      if (tilt.enabled) tiltStats.total++;
+      stats.total++;
       if (measurement.reason) {
-        if (measurement.reason === 'missing-pcd') {
-          if (floating.enabled) stats.missingPcd++;
-          if (tilt.enabled) tiltStats.missingPcd++;
-        }
-        else if (tilt.enabled && measurement.reason === 'invalid-box') tiltStats.invalidBox++;
-        else if (tilt.enabled) tiltStats.noGround++;
+        if (measurement.reason === 'missing-pcd') stats.missingPcd++;
         continue;
       }
+      stats.checked++;
       const { bottom, ground, gap, gaps, count, groundCells, slopeDeg } = measurement;
-      if (floating.enabled) {
-        stats.checked++;
-        if (gap > maxGap + 1e-6) {
-          floatingIssues.push(issue('floating_box', 'medium', b,
-            `Khoảng hở nhỏ nhất ở bốn góc đáy là ${gap.toFixed(2)} m (ngưỡng ${maxGap} m).`, {
-              details: {
-                gap_m: +gap.toFixed(3), ground_z_m: +ground.toFixed(3), bottom_z_m: +bottom.toFixed(3),
-                ground_points: count, ground_cells: groundCells, ground_slope_deg: +slopeDeg.toFixed(1),
-                corner_gaps_m: gaps.map((v) => +v.toFixed(3)),
-                max_gap_m: maxGap, ...(b.client_id == null ? {} : { client_id: b.client_id }),
-              },
-            }));
-        }
-      }
-      if (tilt.enabled) {
-        tiltStats.checked++;
-        const { tiltAngleDeg, groundNormal } = measurement;
-        if (tiltAngleDeg + TILT_ANGLE_EPSILON_DEG >= tilt.warning_deg) {
-          const severity = tiltAngleDeg + TILT_ANGLE_EPSILON_DEG >= tilt.high_deg ? 'high' : 'medium';
-          tiltedIssues.push(issue('tilted_box', severity, b,
-            `Box nghiêng ${tiltAngleDeg.toFixed(1)}° so với mặt đường ước lượng (cảnh báo từ ${tilt.warning_deg}°, nghiêm trọng từ ${tilt.high_deg}°).`, {
-              details: {
-                tilt_angle_deg: +tiltAngleDeg.toFixed(2), ground_normal: groundNormal.map((v) => +v.toFixed(5)),
-                ground_points: count, ground_cells: groundCells, ground_slope_deg: +slopeDeg.toFixed(1),
-                warning_deg: tilt.warning_deg, high_deg: tilt.high_deg,
-                ...(b.client_id == null ? {} : { client_id: b.client_id }),
-              },
-            }));
-        }
-      }
+      if (gap <= maxGap + 1e-6) continue;
+      out.push(issue('floating_box', 'medium', b,
+        `Khoảng hở nhỏ nhất ở bốn góc đáy là ${gap.toFixed(2)} m (ngưỡng ${maxGap} m).`, {
+          details: {
+            gap_m: +gap.toFixed(3), ground_z_m: +ground.toFixed(3), bottom_z_m: +bottom.toFixed(3),
+            ground_points: count, ground_cells: groundCells, ground_slope_deg: +slopeDeg.toFixed(1),
+            corner_gaps_m: gaps.map((v) => +v.toFixed(3)),
+            max_gap_m: maxGap, ...(b.client_id == null ? {} : { client_id: b.client_id }),
+          },
+        }));
     }
-    return { floatingIssues, tiltedIssues, floating: stats, tiltStats };
-  }
-
-  function checkFloating(boxes, pbf, R, stats = {}) {
-    return checkGroundGeometry(boxes, pbf, R, stats).floatingIssues;
-  }
-
-  function checkTilted(boxes, pbf, R, stats = {}) {
-    return checkGroundGeometry(boxes, pbf, R, stats).tiltedIssues;
+    return out;
   }
 
   // 2. kích thước
@@ -949,8 +854,8 @@
     const pbf = points ? { [frame]: points } : null;
     const floating = { selectedClientId };
     const pointIssues = checkPoints(boxes, pbf, R);
-    const ground = checkGroundGeometry(floatingBoxes, pbf, R, floating);
-    return { pointIssues, floatingIssues: ground.floatingIssues, tiltedIssues: ground.tiltedIssues, floating, tiltStats: ground.tiltStats };
+    const floatingIssues = checkFloating(floatingBoxes, pbf, R, floating);
+    return { pointIssues, floatingIssues, floating };
   }
 
   function keyframeIssueFilter(boxes, rawAnn) {
@@ -967,10 +872,7 @@
     return issues.sort((a, b) => a.frame - b.frame || ord[a.severity] - ord[b.severity] || (a.type < b.type ? -1 : a.type > b.type ? 1 : 0) || a.shape_id - b.shape_id);
   }
 
-  function runChecks(boxes, R, pbf, rawAnn, labels, { floating, floatingBoxes = boxes, lidar, tiltStats, includeIssue, headingIssues } = {}) {
-    const ground = Array.isArray(lidar?.floatingIssues) && Array.isArray(lidar?.tiltedIssues)
-      ? lidar
-      : checkGroundGeometry(floatingBoxes, pbf, R, floating, tiltStats);
+  function runChecks(boxes, R, pbf, rawAnn, labels, { floating, floatingBoxes = boxes, lidar, includeIssue, headingIssues } = {}) {
     let issues = [
       ...checkTaxonomy(boxes, R),
       ...(lidar?.pointIssues ?? checkPoints(boxes, pbf, R)),
@@ -985,8 +887,7 @@
     if (!R.data.report_interpolated) {
       issues = issues.filter(includeIssue ?? keyframeIssueFilter(boxes, rawAnn));
     }
-    for (const item of ground.floatingIssues) issues.push(item);
-    for (const item of ground.tiltedIssues) issues.push(item);
+    for (const item of (lidar?.floatingIssues ?? checkFloating(floatingBoxes, pbf, R, floating))) issues.push(item);
     return sortIssues(issues);
   }
 
@@ -1076,9 +977,9 @@
   }
 
   const api = {
-    ISSUE_META, floatingSettings, tiltSettings, loadAnnotations, withLiveFrame, iou3d, makeRules, validateProfile, runChecks, checkLidarFrame,
+    ISSUE_META, floatingSettings, loadAnnotations, withLiveFrame, iou3d, makeRules, validateProfile, runChecks, checkLidarFrame,
     keyframeIssueFilter, sortIssues, parseFramePoses, checkTrackHeading,
-    checkTaxonomy, checkPoints, checkFloating, checkTilted, checkGroundGeometry, checkSize, checkRange, checkSizeConsistency, checkOverlap, checkHeading, checkTrajectory, checkAttributes,
+    checkTaxonomy, checkPoints, checkFloating, checkSize, checkRange, checkSizeConsistency, checkOverlap, checkHeading, checkTrajectory, checkAttributes,
     parsePcd, readZip, pointsInBox,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.QC = api;

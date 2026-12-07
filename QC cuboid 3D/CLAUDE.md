@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-> File ngữ cảnh cho **Claude Code**. Toàn bộ bối cảnh dự án, kiến trúc hiện tại (Extension v0.3.0 + Python CLI), 11 bộ kiểm tra, giao thức CVAT 3D và quy ước phát triển được duy trì tập trung tại:
+> File ngữ cảnh cho **Claude Code**. Toàn bộ bối cảnh dự án, kiến trúc hiện tại (Extension v0.2.8 + Python CLI), 10 bộ kiểm tra, giao thức CVAT 3D và quy ước phát triển được duy trì tập trung tại:
 
 @AGENTS.md
 

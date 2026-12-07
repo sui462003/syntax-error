@@ -1,6 +1,6 @@
 # Tài liệu Thuật toán Kiểm tra Lỗi — QC Cuboid 3D (N2-04C)
 
-Tài liệu này mô tả chi tiết nguyên lý toán học và thuật toán của toàn bộ **11 bộ kiểm tra** đang chạy trong hệ thống (đồng bộ giữa Python `qccuboid/` và JavaScript `extension/qc_core.js`).
+Tài liệu này mô tả chi tiết nguyên lý toán học và thuật toán của toàn bộ **10 bộ kiểm tra** đang chạy trong hệ thống (đồng bộ giữa Python `qccuboid/` và JavaScript `extension/qc_core.js`).
 
 > **Quy ước dữ liệu đầu vào (CVAT 3D Cuboid):**
 > Mỗi cuboid trong CVAT lưu dưới dạng mảng 16 số thực: tâm $c = (c_x, c_y, c_z)$, góc xoay $(r_x, r_y, \text{yaw})$ (rad), và kích thước cục bộ $(d_x, d_y, d_z)$ trước khi xoay. Với track có nhiều keyframe, hệ thống nội suy tuyến tính vị trí, kích thước và góc xoay (theo góc ngắn nhất `wrap_angle`) cho các frame ở giữa để tính vận tốc và đếm điểm chính xác, nhưng mặc định chỉ báo lỗi trên keyframe.
@@ -89,22 +89,14 @@ Tài liệu này mô tả chi tiết nguyên lý toán học và thuật toán c
      - Ưu tiên dùng vòng điểm *quanh box*; nếu không đủ điểm mới kết hợp thêm điểm *dưới đáy box*.
   5. **Đo khoảng hở 4 góc đáy:** Tính $\text{gap}_k = z_{\text{corner}, k} - z_{\text{road}}(x_k, y_k)$ cho cả 4 góc đáy. Nếu **khoảng hở nhỏ nhất** $\min_k(\text{gap}_k) > \text{max\_gap\_m}$ (mặc định `0.35 m`) — tức cả 4 góc đều lơ lửng — báo **`medium`**.
 
-### 6. Box nghiêng so với mặt đường (`tilted_box`)
-- **Mục đích:** Phát hiện box bị nghiêng hoặc lật so với nền tại vị trí đó, kể cả khi mặt đường dốc.
-- **Đo cùng nền với `floating_box`:** Dùng chung kết quả fit mặt đường LiDAR cục bộ, không chạy RANSAC lần thứ hai cho cùng box. Với mặt phẳng $z = ax + by + c$, pháp tuyến đơn vị là $n = (-a, -b, 1) / \sqrt{a^2 + b^2 + 1}$.
-- **Đo hướng đứng của box:** Biến đổi trục Z cục bộ của box bằng đầy đủ góc Euler CVAT $(r_x, r_y, yaw)$ theo cùng quy ước với phép tính góc đáy. Sau đó tính $\theta = \cos^{-1}(\operatorname{clamp}(u_{box} \cdot n, -1, 1))$ theo độ. Không lấy trị tuyệt đối tích vô hướng để giữ khả năng phát hiện box lộn ngược.
-- **Ngưỡng mặc định:** $\theta \ge 10^\circ$ báo **`medium`**; $\theta \ge 25^\circ$ báo **`high`**. Hai ngưỡng cấu hình riêng trong profile (`tilt.warning_deg`, `tilt.high_deg`).
-- **Phân biệt với yaw:** Quay 180° quanh trục đứng không đổi độ nghiêng và tiếp tục thuộc check `heading`; nghiêng 90° hoặc lật ngược 180° quanh trục ngang sẽ có góc lớn và báo `high`.
-- **Thiếu nền tin cậy:** Bỏ qua box và không tính là đã qua kiểm tra. Báo cáo tách riêng `tiltStats.missingPcd` (không có PCD), `tiltStats.noGround` (có PCD nhưng không fit được nền đủ tin cậy) và `tiltStats.invalidBox` (hình học box không hợp lệ). Extension đưa số này vào dòng trạng thái QC hiện có và JSON export; Python CLI ghi trong `meta.ground_checks.tilt`.
-
 ---
 
 ## Phần C — 5 Bộ Kiểm tra theo 3D Cuboid Annotation Guideline V1
 
 | # | Mã lỗi | Thuật toán chi tiết |
 |---|---|---|
-| 7 | **`taxonomy`** | Chuẩn hóa tên label (`norm()` — chữ thường, đổi khoảng trắng/gạch ngang thành `_`) rồi tra bảng alias trong `rules/*.json`. Nếu không khớp class chuẩn nào → báo **`high`**. |
-| 8 | **`out_of_range`** | Tính khoảng cách ngang $d = \sqrt{c_x^2 + c_y^2}$ từ gốc LiDAR đến tâm hộp. So với `max_range_m` của nhóm (`Vehicle` ≤ 50 m, `VRU` ≤ 40 m, `Static` ≤ 30 m). Báo **`medium`** nếu vượt quá 10% ngưỡng, ngược lại **`low`**. |
-| 9 | **`size_consistency`** | Gom tất cả keyframe thuộc cùng `track_id` (từ 2 keyframe trở lên), tính kích thước **trung vị (median)** $(\tilde{L}, \tilde{W}, \tilde{H})$ của track. Với mỗi keyframe, nếu bất kỳ chiều nào lệch quá `max_deviation` (±5%) so với trung vị → báo **`medium`** (hoặc **`high`** nếu lệch ≥ 3× ngưỡng, tức ≥ 15%). |
-| 10 | **`trajectory`** | Dùng vận tốc đã bù ego từ `track_velocities`. Nếu tốc độ $\|v\| > \text{max\_speed\_mps}$ của class (vd `Car` > 40 m/s, `Pedestrian` > 4 m/s, `Barrier` > 1.5 m/s) → báo **`high`** nếu vượt 1.5× giới hạn, ngược lại **`medium`**. |
-| 11 | **`attributes`** | Kiểm tra 3 luật trên dữ liệu thô & track đã nội suy: (1) Bật đồng thời `occluded` và `outside` trên cùng 1 shape → `medium`; (2) Chuỗi frame `occluded` liên tiếp dài hơn `max_occluded_frames` (`6` frame) → `medium`; (3) Cùng `track_id` đã bật `outside` ở frame trước nhưng lại xuất hiện lại ở frame sau (tái sử dụng ID) → **`high`**. |
+| 6 | **`taxonomy`** | Chuẩn hóa tên label (`norm()` — chữ thường, đổi khoảng trắng/gạch ngang thành `_`) rồi tra bảng alias trong `rules/*.json`. Nếu không khớp class chuẩn nào → báo **`high`**. |
+| 7 | **`out_of_range`** | Tính khoảng cách ngang $d = \sqrt{c_x^2 + c_y^2}$ từ gốc LiDAR đến tâm hộp. So với `max_range_m` của nhóm (`Vehicle` ≤ 50 m, `VRU` ≤ 40 m, `Static` ≤ 30 m). Báo **`medium`** nếu vượt quá 10% ngưỡng, ngược lại **`low`**. |
+| 8 | **`size_consistency`** | Gom tất cả keyframe thuộc cùng `track_id` (từ 2 keyframe trở lên), tính kích thước **trung vị (median)** $(\tilde{L}, \tilde{W}, \tilde{H})$ của track. Với mỗi keyframe, nếu bất kỳ chiều nào lệch quá `max_deviation` (±5%) so với trung vị → báo **`medium`** (hoặc **`high`** nếu lệch ≥ 3× ngưỡng, tức ≥ 15%). |
+| 9 | **`trajectory`** | Dùng vận tốc đã bù ego từ `track_velocities`. Nếu tốc độ $\|v\| > \text{max\_speed\_mps}$ của class (vd `Car` > 40 m/s, `Pedestrian` > 4 m/s, `Barrier` > 1.5 m/s) → báo **`high`** nếu vượt 1.5× giới hạn, ngược lại **`medium`**. |
+| 10 | **`attributes`** | Kiểm tra 3 luật trên dữ liệu thô & track đã nội suy: (1) Bật đồng thời `occluded` và `outside` trên cùng 1 shape → `medium`; (2) Chuỗi frame `occluded` liên tiếp dài hơn `max_occluded_frames` (`6` frame) → `medium`; (3) Cùng `track_id` đã bật `outside` ở frame trước nhưng lại xuất hiện lại ở frame sau (tái sử dụng ID) → **`high`**. |

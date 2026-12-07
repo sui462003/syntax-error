@@ -2,7 +2,7 @@
 
 > **Thời lượng dự kiến:** 5 – 7 phút  
 > **Đối tượng:** Mentor, Reviewer, Đội gán nhãn 3D (Annotator & QC)  
-> **Môi trường demo:** CVAT (`localhost:8080` hoặc `cvat.edufun.ai`) đã cài Chrome Extension **QC Cuboid 3D (v0.3.0)** và mở sẵn 1 job 3D LiDAR có dữ liệu PCD + một số lỗi điển hình.
+> **Môi trường demo:** CVAT (`localhost:8080` hoặc `cvat.edufun.ai`) đã cài Chrome Extension **QC Cuboid 3D (v0.2.8)** và mở sẵn 1 job 3D LiDAR có dữ liệu PCD + một số lỗi điển hình.
 
 ---
 
@@ -33,9 +33,9 @@
 
 - **Chạy trực tiếp trên CVAT:** Tích hợp nút **QC 3D** ở góc phải dưới và nút **QC job** ngay trong menu `⋯` của trang `/jobs`.
 - **An toàn tuyệt đối:** Extension hoạt động ở chế độ **chỉ đọc (`GET`)**, xử lý hoàn toàn trên trình duyệt của người dùng.
-- **11 bộ kiểm tra đồng bộ:**
+- **10 bộ kiểm tra đồng bộ:**
   - **4 lỗi lõi (N2-04C):** `few_points`, `bad_size`, `overlap`, `heading`.
-  - **2 lỗi hình học LiDAR mở rộng:** `floating_box` (box lơ lửng) và `tilted_box` (so trục đứng của box với pháp tuyến mặt đường cục bộ).
+  - **1 lỗi hình học LiDAR mở rộng:** `floating_box` (ước lượng mặt phẳng đường từ đám mây điểm).
   - **5 lỗi theo Guideline V1:** `taxonomy`, `out_of_range`, `size_consistency`, `trajectory`, `attributes`.
 
 ---
@@ -49,20 +49,20 @@
 - **Lời dẫn:**
   > "Panel QC 3D mở nổi ngay trên màn hình làm việc, có thể kéo góc trên-trái để phóng to/thu nhỏ tùy màn hình."
 
-### Cảnh 2: Chạy QC toàn job với 11 bộ kiểm tra & 4 Web Worker LiDAR
+### Cảnh 2: Chạy QC toàn job với 10 bộ kiểm tra & 4 Web Worker LiDAR
 - **Thao tác:**
   - Chọn profile mặc định **`guideline_3d_cuboid_v1`**.
   - Bật tùy chọn **Dùng dữ liệu LiDAR (tải PCD)**.
   - Bấm **▶ Chạy QC**.
 - **Điểm nhấn cần chỉ trên màn hình:**
   - Thanh tiến độ hiển thị kết quả từng frame theo thời gian thực (nhờ pool **4 Web Worker** xử lý song song đám mây điểm PCD mà không làm đơ giao diện CVAT).
-  - Chip lọc lỗi, gồm **Box nghiêng**; xem dòng trạng thái QC để biết box nào chưa kiểm được do thiếu PCD hoặc nền không tin cậy.
+  - Bảng tổng hợp số lượng lỗi theo từng loại (chip màu lọc nhanh) và dòng thống kê **Box lơ lửng**.
 - **Lời dẫn:**
-  > "Dữ liệu LiDAR được tải theo chunk và giải mã song song trên 4 Web Worker. QC dùng mặt đường cục bộ để tìm cả box lơ lửng lẫn box nghiêng, bên cạnh các bộ kiểm tra nhãn còn lại."
+  > "Dữ liệu LiDAR được tải theo chunk và giải mã song song trên 4 Web Worker. Chỉ mất vài giây để quét toàn bộ job theo đủ 10 bộ kiểm tra."
 
 ### Cảnh 3: Lọc lỗi & "Soi 3D" không reload trang
 - **Thao tác:**
-  - Bấm vào một chip loại lỗi (ví dụ `heading`, `bad_size`, `floating_box` hoặc `tilted_box`) để lọc.
+  - Bấm vào một chip loại lỗi (ví dụ `heading` hoặc `bad_size` hoặc `floating_box`) để lọc.
   - **Ấn đúp vào một thẻ lỗi** (hoặc bấm nút **Soi 3D**).
 - **Điểm nhấn cần chỉ trên màn hình:**
   - CVAT tự động nhảy tới đúng frame chứa lỗi, kích hoạt cuboid trên canvas 3D, đồng thời cuộn và **nháy đỏ** mục tương ứng ở sidebar Objects — **toàn bộ diễn ra tức thì, không reload trang**.

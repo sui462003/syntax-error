@@ -60,9 +60,6 @@ Tài liệu tra cứu nhanh ý nghĩa và cách dùng các nút bấm, tùy ch�
 | **KC tham chiếu (m)** (`ref_distance`) | Khoảng cách chuẩn (mặc định `20 m`) mà tại đó hộp cần đủ `min_points` điểm LiDAR. Vật ở xa hơn `20 m` sẽ tự động giảm ngưỡng điểm theo tỉ lệ bình phương khoảng cách (`(ref / d)²`), nhưng không thấp hơn **Điểm sàn tối thiểu** (`min_floor`). |
 | **Bỏ qua khi occluded** (`skip_occluded`) | Không báo lỗi ít điểm LiDAR cho các hộp đang được đánh dấu bị che khuất (`occluded = true`). |
 | **Khoảng hở tối đa (m)** (`floating.max_gap_m`) | Khoảng cách tối đa cho phép giữa đáy hộp và mặt đường LiDAR ước lượng (mặc định `0.35 m`). Chỉ báo **`floating_box`** khi **cả 4 góc đáy** đều cao hơn mặt đường vượt ngưỡng này. |
-| **Kiểm box nghiêng** (`tilt.enabled`) | Bật check góc giữa trục đứng của cuboid và pháp tuyến mặt đường LiDAR cục bộ; hỗ trợ đường dốc và không thay thế check yaw. |
-| **Cảnh báo nghiêng (°)** (`tilt.warning_deg`) | Góc bắt đầu báo `tilted_box` mức `medium` (mặc định `10°`). |
-| **Nghiêm trọng nghiêng (°)** (`tilt.high_deg`) | Góc từ đây trở lên báo `tilted_box` mức `high` (mặc định `25°`; phải lớn hơn ngưỡng cảnh báo và không quá `180°`). |
 | **Tự do trục** (`axis_free`) | Bật cho vật thể không phân biệt đầu/đuôi hay trục dài/ngắn cố định theo hướng mũi tên (ví dụ `Barrier` — guideline lấy hướng theo bề ngang). |
 | **Lệch track tối đa (%)** (`size_consistency.max_deviation`) | Cho phép kích thước L/W/H của cùng một `track_id` dao động tối đa bao nhiêu % so với trung vị của track (Guideline V1 là `5%`). |
 | **Trục đầu xe (mũi tên đỏ)** (`front_axis`) | Quy ước mũi tên đỏ chỉ hướng đầu xe trong CVAT nằm dọc trục cục bộ nào (`+x`, `-x`, `+y`, `-y`). Mặc định CVAT 3D là `+x`. |

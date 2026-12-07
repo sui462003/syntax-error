@@ -1,7 +1,7 @@
 # AGENTS.md — Ngữ cảnh & Quy ước dự án QC Cuboid 3D (N2-04C)
 
 > **File ngữ cảnh chính (Single Source of Truth)** dùng chung cho **OpenAI Codex**, **Antigravity**, **Claude Code** (qua `CLAUDE.md`) và **Gemini CLI / Gemini** (qua `GEMINI.md`).
-> Đọc file này trước khi sửa code để nắm toàn bộ bối cảnh, kiến trúc hiện tại, 11 bộ kiểm tra, giao thức Extension ↔ CVAT, quy tắc đồng bộ Python ↔ JS và bộ kiểm thử bắt buộc mà không cần quét lại toàn bộ repo.
+> Đọc file này trước khi sửa code để nắm toàn bộ bối cảnh, kiến trúc hiện tại, 10 bộ kiểm tra, giao thức Extension ↔ CVAT, quy tắc đồng bộ Python ↔ JS và bộ kiểm thử bắt buộc mà không cần quét lại toàn bộ repo.
 
 ---
 
@@ -13,7 +13,7 @@
   2. `bad_size`: Kích thước L × W × H phi lý theo class.
   3. `overlap`: Hai cuboid chồng nhau quá ngưỡng IoU 3D (có danh sách cặp ngoại lệ theo profile).
   4. `heading`: Hướng (yaw / mũi tên đỏ) ngược chiều di chuyển hoặc nhảy góc bất thường.
-- **Mở rộng:** `floating_box` (box lơ lửng) + `tilted_box` (box nghiêng so với pháp tuyến mặt đường LiDAR cục bộ) + 5 bộ kiểm tra theo *3D Cuboid Annotation Guideline V1* (`taxonomy`, `out_of_range`, `size_consistency`, `trajectory`, `attributes`). Tổng cộng **11 bộ kiểm tra**.
+- **Mở rộng đã hoàn thiện:** `floating_box` (box lơ lửng so với mặt đường LiDAR) + 5 bộ kiểm tra theo *3D Cuboid Annotation Guideline V1* (`taxonomy`, `out_of_range`, `size_consistency`, `trajectory`, `attributes`). Tổng cộng **10 bộ kiểm tra**.
 - **Chỉ số đầu ra cần đo (baseline → pilot):**
   - **Số vòng bị trả lại (rework rounds)** trước/sau khi dùng tool.
   - **IoU 3D** trước/sau khi dùng tool (lưu ý: IoU không nhạy với xoay 180° nên đo thêm `heading_accuracy`).
@@ -88,17 +88,17 @@ Nguyên tắc cốt lõi: **Python là bản tham chiếu chuẩn + benchmark; J
 │   ├── __init__.py / __main__.py     # Entrypoint module `python -m qccuboid`
 │   ├── geometry.py                   # Cuboid, parse 16-float points, IoU 3D xoay (Sutherland-Hodgman), points_in_box
 │   ├── pcd.py                        # Parse PCD binary/ascii & giải nén chunk zip CVAT
-│   ├── rules.py                      # Nạp profile (path hoặc tên ngắn), validate_profile(), list_profiles(), default gap 0.35 m và tilt 10°/25°
+│   ├── rules.py                      # Nạp profile (path hoặc tên ngắn), validate_profile(), list_profiles(), DEFAULT_FLOATING_GAP_M=0.35
 │   ├── loader.py                     # Đọc JSON CVAT (shapes + tracks + nội suy tuyến tính + giữ occluded)
-│   ├── checkers.py                   # 11 checker (4 lõi + 2 hình học nền + 5 guideline), run_checks()
+│   ├── checkers.py                   # 10 checker (4 lõi + floating_box + 5 guideline), run_checks()
 │   ├── cvat_client.py                # Client REST chỉ đọc (Token/Bearer hoặc Basic auth từ .env)
 │   ├── benchmark.py                  # Cảnh demo sạch, inject_errors(), apply_fixes(), IoU 3D, rework_simulation()
 │   ├── report.py                     # Xuất reports/*.json, reports/*.csv, tóm tắt console nhóm theo frame
 │   └── cli.py                        # CLI: python -m qccuboid <check | benchmark | profiles>
-├── extension/                        # Chrome Extension Manifest V3 (v0.3.0)
+├── extension/                        # Chrome Extension Manifest V3 (v0.2.8)
 │   ├── manifest.json                 # COEP/COOP, icons, cvat_bridge.js (MAIN), content scripts, web_accessible_resources
 │   ├── cvat_bridge.js                # MAIN-world bridge: GET_STATE, GET_FRAME_CUBOIDS, GO_FRAME, INSPECT không reload
-│   ├── qc_core.js                    # Port JS 1-1 của qccuboid (11 checker + checkLidarFrame + withLiveFrame + PCD/Zip + validateProfile)
+│   ├── qc_core.js                    # Port JS 1-1 của qccuboid (10 checker + checkLidarFrame + withLiveFrame + PCD/Zip + validateProfile)
 │   ├── qc_job.js                     # Điều phối tải API CVAT (GET only, retry 202, chunk + frame fallback) & chạy worker pool
 │   ├── qc_lidar_workers.js           # Quản lý pool 4 Web Worker qua iframe + MessagePort (tuần tự hóa giữa các job cùng tab)
 │   ├── qc_lidar_host.html / .js      # Trang host cùng origin extension để tạo 4 Worker `qc_lidar_worker.js`
@@ -112,7 +112,7 @@ Nguyên tắc cốt lõi: **Python là bản tham chiếu chuẩn + benchmark; J
 │   ├── test_job.js                   # Test Node (`node --test`) cho `qc_job.js` (7 test: chunk/frame fallback, worker pool, preview, lỗi mạng)
 │   └── test_heading.js               # Test Node riêng cho kiểm hướng track / pose
 ├── docs/                             # Tài liệu kỹ thuật, thiết kế, kế hoạch & báo cáo nhóm (ĐƯỢC track trên Git)
-│   ├── ALGORITHMS.md                 # Nguyên lý toán học chi tiết của 11 bộ kiểm tra
+│   ├── ALGORITHMS.md                 # Nguyên lý toán học chi tiết của 10 bộ kiểm tra
 │   ├── PARAMETERS_GLOSSARY.md        # Giải thích toàn bộ tham số trong rules/*.json
 │   ├── PROBLEM_OVERVIEW.md           # Tổng quan bài toán N2-04C
 │   ├── GUIDELINE_TO_PROFILE_ARCHITECTURE.md # Kiến trúc dự kiến sinh profile từ Guideline .docx/.pdf
@@ -140,7 +140,7 @@ Nguyên tắc cốt lõi: **Python là bản tham chiếu chuẩn + benchmark; J
 └── README.md                         # Hướng dẫn cài đặt & sử dụng cho người dùng
 ```
 
-### Danh sách 11 bộ kiểm tra hiện có (đồng bộ 1-1 ở Python & JS)
+### Danh sách 10 bộ kiểm tra hiện có (đồng bộ 1-1 ở Python & JS)
 
 | Mã lỗi (`type`) | Nhóm | Mô tả ngắn |
 |---|---|---|
@@ -149,7 +149,6 @@ Nguyên tắc cốt lõi: **Python là bản tham chiếu chuẩn + benchmark; J
 | `overlap` | Lõi N2-04C | Chồng nhau vượt `max_iou`, bỏ qua `allowed_pairs` (`[]` ở Guideline V1 vì `Two_wheels` đã gồm người lái). |
 | `heading` | Lõi N2-04C | Ngược chiều vận tốc (có bù ego-motion bằng `median`), đảo 180° giữa keyframe, hoặc yaw nhảy vượt `max_yaw_rate_deg_s`. |
 | `floating_box` | Hình học 3D | Ước lượng mặt phẳng đường quanh box bằng ô lưới `0.5 m` (loại điểm trong các box khác và điểm nhiễu/ổ gà, độ dốc ≤ `0.6`); báo `medium` khi cả 4 góc đáy đều cao hơn mặt đường quá `max_gap_m` (mặc định `0.35 m`). Trên Extension hỗ trợ đọc box chưa lưu ở frame hiện tại. |
-| `tilted_box` | Hình học 3D | Dùng chung mặt đường LiDAR cục bộ với `floating_box`; so góc giữa trục Z box và pháp tuyến nền. Mặc định báo `medium` từ `10°`, `high` từ `25°`; xoay yaw 180° thuộc check `heading`, box lật ngược 180° thuộc check nghiêng. Extension hỗ trợ đọc box chưa lưu ở frame hiện tại. |
 | `taxonomy` | Guideline V1 | Class không nằm trong danh sách chuẩn (8 class). |
 | `out_of_range` | Guideline V1 | Khoảng cách vượt phạm vi nhóm (Vehicle ≤ 50 m, VRU ≤ 40 m, Static ≤ 30 m). |
 | `size_consistency` | Guideline V1 | L/W/H của keyframe trong cùng `track_id` lệch quá `±max_deviation` (±5%) so với trung vị track. |
@@ -163,12 +162,12 @@ Nguyên tắc cốt lõi: **Python là bản tham chiếu chuẩn + benchmark; J
   - `classes` (bắt buộc): `{ <class_id>: { aliases, group, is_vehicle, axis_free?, size: { length:[lo,hi], width:[lo,hi], height:[lo,hi] }, min_points, max_speed_mps? } }`
 - **Cấu hình bộ kiểm tra:**
   - Bắt buộc có: `size`, `points`, `overlap`, `heading` (`front_axis` ∈ `+x|-x|+y|-y`, `ego_motion` ∈ `median|none`).
-  - Tùy chọn: `floating` (`enabled`, `max_gap_m` ≥ 0, mặc định `0.35`), `tilt` (`enabled`, `warning_deg` mặc định `10`, `high_deg` mặc định `25`, yêu cầu `0 ≤ warning < high ≤ 180`), `taxonomy`, `range`, `size_consistency`, `trajectory`, `attributes`.
+  - Tùy chọn: `floating` (`enabled`, `max_gap_m` ≥ 0, mặc định `0.35` — profile cũ không có mục này vẫn bật mặc định), `taxonomy`, `range`, `size_consistency`, `trajectory`, `attributes`.
 
 ### Tính năng UI chính của Extension (`extension/content.js`)
 - Lưu `localStorage`: `qc_custom_profiles_v1`, `qc_active_profile_v1`, `qc_panel_shortcut_v1` (phím tắt bật/tắt popup tùy chỉnh trong tab Quản lý Profile).
 - Phân trang danh sách lỗi (`FRAME_PAGE_SIZE = 50`, `ISSUE_PAGE_SIZE = 100`), lọc theo frame (`Tất cả frame` / `Frame hiện tại` / chọn 1 frame) & theo loại lỗi (chips).
-- Hỗ trợ kéo góc trên-trái để resize popup, nút **Bỏ qua lỗi** (ẩn tạm trong lượt QC hiện tại), hiển thị thông số `floating_box` riêng cho box đang chọn trên canvas, cấu hình ngưỡng nghiêng trong profile và xuất báo cáo JSON / CSV.
+- Hỗ trợ kéo góc trên-trái để resize popup, nút **Bỏ qua lỗi** (ẩn tạm trong lượt QC hiện tại), hiển thị thông số `floating_box` riêng cho box đang chọn trên canvas, và xuất báo cáo JSON / CSV.
 
 ---
 
@@ -206,12 +205,12 @@ Nguyên tắc cốt lõi: **Python là bản tham chiếu chuẩn + benchmark; J
 
 ## 6. Trạng thái hiện tại, điểm cần xác minh & Lộ trình
 
-### Trạng thái triển khai & kiểm thử gần nhất
+### Đã hoàn thành & đã pass test
 - Engine Python + CLI (`check`, `benchmark`, `profiles`), xử lý sạch job rỗng (0 cuboid) và cảnh báo GT nhỏ / sẵn có lỗi.
-- 11 bộ kiểm tra đồng bộ Python ↔ JS; `floating_box` và `tilted_box` dùng chung ước lượng mặt phẳng đường LiDAR.
+- 10 bộ kiểm tra đồng bộ Python ↔ JS, bao gồm `floating_box` (ước lượng mặt phẳng đường từ LiDAR).
 - Profile `guideline_3d_cuboid_v1` theo đúng *3D Cuboid Annotation Guideline V1*.
-- Chrome Extension **v0.3.0**: UI 3 tab, resize popup, phím tắt bật/tắt, phân trang lỗi, bỏ qua lỗi tạm thời, pool 4 Web Worker LiDAR có tiến độ live, chạy QC trực tiếp từ trang `/jobs`, inspect không reload trang qua `cvat_bridge.js`, đọc vị trí box chưa lưu trên canvas, quản lý/nhập/xuất profile JSON, kiểm tra `tilted_box`.
-- Lần kiểm thử xanh gần nhất trước khi thêm `tilted_box`: **13/13** unit test Python (`tests/test_core.py`), **102/102** lỗi khớp Python ↔ JS (`extension/test_parity.js` + `floating_box`/live canvas/PCD), **7/7** test điều phối job (`extension/test_job.js`). `tilted_box` chưa được kiểm thử tự động.
+- Chrome Extension **v0.2.8**: UI 3 tab, resize popup, phím tắt bật/tắt, phân trang lỗi, bỏ qua lỗi tạm thời, pool 4 Web Worker LiDAR có tiến độ live, chạy QC trực tiếp từ trang `/jobs`, inspect không reload trang qua `cvat_bridge.js`, đọc vị trí box chưa lưu trên canvas, quản lý/nhập/xuất profile JSON.
+- Kiểm thử xanh toàn bộ: **13/13** unit test Python (`tests/test_core.py`), **102/102** lỗi khớp Python ↔ JS (`extension/test_parity.js` + test `floating_box`/live canvas/PCD), **7/7** test điều phối job (`extension/test_job.js`).
 
 ### Cần tiếp tục xác minh trên CVAT thật
 1. **Inspect không reload (`cvat_bridge.js`) & menu `/jobs` (`jobs_menu.js`)** trên CVAT local `2.81.0` và `cvat.edufun.ai` sau các bản cập nhật UI CVAT.

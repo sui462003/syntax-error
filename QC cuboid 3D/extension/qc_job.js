@@ -108,7 +108,7 @@
   }
 
   async function checkJobLidar({
-    getBytes, meta, boxes, floatingBoxes, boxCount, rules, floatingStats, tiltStats,
+    getBytes, meta, boxes, floatingBoxes, boxCount, rules, floatingStats,
     createLidarPool, includeIssue, onProgress, onLidarFrame,
   }) {
     const { data: profile } = rules;
@@ -138,11 +138,10 @@
     const source = loadPointClouds(getBytes, meta, requested, (message) => {
       onProgress(activeWorkers ? `${message} · ${activeWorkers} worker` : message);
     }, failures);
-    const lidar = { pointIssues: [], floatingIssues: [], tiltedIssues: [] };
+    const lidar = { pointIssues: [], floatingIssues: [] };
     let hasPointCloud = false;
     let completed = 0;
     Object.assign(floatingStats, { enabled: QC.floatingSettings(profile).enabled, total: 0, checked: 0, missingPcd: 0 });
-    Object.assign(tiltStats, { enabled: QC.tiltSettings(profile).enabled, total: 0, checked: 0, missingPcd: 0, noGround: 0, invalidBox: 0 });
 
     const makeTask = ({ frame, points }) => ({
       frame, points, ...byFrame.get(frame), selectedClientId: floatingStats.selectedClientId,
@@ -150,17 +149,11 @@
     function addResult(result) {
       for (const issue of result.pointIssues) lidar.pointIssues.push(issue);
       for (const issue of result.floatingIssues) lidar.floatingIssues.push(issue);
-      for (const issue of result.tiltedIssues) lidar.tiltedIssues.push(issue);
       const { floating } = result;
       floatingStats.total += floating.total;
       floatingStats.checked += floating.checked;
       floatingStats.missingPcd += floating.missingPcd;
       if (floating.selected) floatingStats.selected = floating.selected;
-      tiltStats.total += result.tiltStats.total;
-      tiltStats.checked += result.tiltStats.checked;
-      tiltStats.missingPcd += result.tiltStats.missingPcd;
-      tiltStats.noGround += result.tiltStats.noGround;
-      tiltStats.invalidBox += result.tiltStats.invalidBox;
     }
 
     // Một nguồn PCD và tối đa một frame đang xử lý trên mỗi worker.
@@ -185,7 +178,7 @@
           onLidarFrame({
             frame: task.frame, completed: ++completed, total: requested.size,
             boxCount, hasPointCloud: Boolean(task.points),
-            issues: QC.sortIssues(pointIssues.concat(result.floatingIssues, result.tiltedIssues)),
+            issues: QC.sortIssues(pointIssues.concat(result.floatingIssues)),
           });
         }
       }
@@ -222,7 +215,6 @@
     const floatingBoxes = QC.withLiveFrame(boxes, snapshot);
     const boxCount = Math.max(boxes.length, floatingBoxes.length);
     const floatingStats = { selectedClientId: snapshot?.selectedClientId };
-    const tiltStats = { enabled: QC.tiltSettings(profile).enabled, total: 0, checked: 0, missingPcd: 0, noGround: 0, invalidBox: 0 };
     const rules = QC.makeRules(profile);
     let lidar;
     let includeIssue;
@@ -232,7 +224,7 @@
       if (onLidarFrame && !profile.report_interpolated) includeIssue = QC.keyframeIssueFilter(boxes, annotations);
       const getBytes = (query) => getCvatData(connection, `${endpoint}/data`, { query, binary: true });
       ({ lidar, hasPointCloud, failures } = await checkJobLidar({
-        getBytes, meta, boxes, floatingBoxes, boxCount, rules, floatingStats, tiltStats,
+        getBytes, meta, boxes, floatingBoxes, boxCount, rules, floatingStats,
         createLidarPool, includeIssue, onProgress, onLidarFrame,
       }));
     }
@@ -240,7 +232,6 @@
     onProgress('Đang tổng hợp kết quả QC…');
     const issues = QC.runChecks(boxes, rules, null, annotations, labels, {
       floating: floatingStats, floatingBoxes, lidar, includeIssue,
-      tiltStats,
       headingIssues: QC.checkTrackHeading(boxes, rules, annotations, framePoses),
     });
     const report = {
@@ -248,11 +239,10 @@
       profile: profile.profile,
       boxCount,
       hasPointCloud,
-      tiltStats,
       issues,
     };
     const canvasFrame = canvas?.ok ? canvas.frame : null;
-    return { report, snapshot, canvasFrame, floatingStats, tiltStats, pointCloudFailures: failures };
+    return { report, snapshot, canvasFrame, floatingStats, pointCloudFailures: failures };
   }
 
   if (inNode) module.exports = { runJobQc };
