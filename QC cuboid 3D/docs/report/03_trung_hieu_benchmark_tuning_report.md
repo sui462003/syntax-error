@@ -2,7 +2,7 @@
 
 - **Người thực hiện:** Lâm Trung Hiếu
 - **Ngày thực hiện:** `2026-12-06` (T2.3), `2026-12-07` (T3.4), `2026-12-08` (T3.5)
-- **Trạng thái:** T2.3 ✅ · T3.4 ✅ · T3.5 ✅ · T4.1 ⏳ chờ số Baseline vs Pilot của Thanh Tùng (T3.3)
+- **Trạng thái:** T2.3 ok · T3.4 ok· T3.5 ok· T4.1 ⏳ chờ số Baseline vs Pilot của Thanh Tùng (T3.3)
 - **Lệnh đã chạy:**
   ```bash
   # T2.3 — kiểm tra độ sạch GT
@@ -117,15 +117,15 @@ Chi tiết từng job:
 | Job | Profile | Cảnh báo trên GT | `few_points` P | `few_points` R | Recall tổng | Vòng trả lại mô phỏng (có tool) | IoU 3D cận trên sửa tay |
 |---|---|---:|---:|---:|---:|---:|---:|
 | Job 20 (scene-0796) | `default(nuscene)` | 115 | 0.226 | 0.766 | 0.902 | 0.48 | 0.983 |
-| | `ref15` ✅ | 63 | 0.346 | 0.727 | 0.883 | 0.57 | 0.980 |
+| | `ref15`  | 63 | 0.346 | 0.727 | 0.883 | 0.57 | 0.980 |
 | | `occ` | 77 | 0.240 | 0.490 | 0.837 | 0.81 | 0.962 |
 | | `both` | 48 | 0.353 | 0.461 | 0.824 | 0.86 | 0.960 |
 | Job 21 (scene-1077) | `default(nuscene)` | 82 | 0.287 | 0.779 | 0.904 | 0.47 | 0.983 |
-| | `ref15` ✅ | 37 | 0.418 | 0.744 | 0.894 | 0.52 | 0.981 |
+| | `ref15`| 37 | 0.418 | 0.744 | 0.894 | 0.52 | 0.981 |
 | | `occ` | 59 | 0.302 | 0.602 | 0.862 | 0.70 | 0.969 |
 | | `both` | 26 | 0.436 | 0.577 | 0.857 | 0.72 | 0.968 |
 | Job 22 (scene-0553) | `default(nuscene)` | 72 | 0.391 | 0.783 | 0.935 | 0.32 | 0.984 |
-| | `ref15` ✅ | 34 | 0.469 | 0.776 | 0.932 | 0.34 | 0.983 |
+| | `ref15`  | 34 | 0.469 | 0.776 | 0.932 | 0.34 | 0.983 |
 | | `occ` | 47 | 0.433 | 0.694 | 0.912 | 0.44 | 0.977 |
 | | `both` | 18 | 0.515 | 0.687 | 0.910 | 0.45 | 0.976 |
 
@@ -157,11 +157,11 @@ Từ commit `69446df`, profile mặc định của CLI là `default(nuscene)`. C
 
 ### 3.1. Đề xuất sửa code / quy trình (không phải ngưỡng)
 
-1. **Luôn chạy với pose trên nuScenes.** ✅ Đã có: từ commit `69446df`, `check` và `benchmark` tự nạp `<scene>_pose.json` (dùng `--no-pose` nếu muốn tắt để so sánh). Trên Extension: bật **Nhập pose JSON** với file `<scene>_pose.json`.
-2. **Thêm pose cho lệnh `benchmark`.** ✅ Đã có (commit `dd7432c`, `69446df` của Tiến); benchmark Mục 2 đã chạy có pose.
+1. **Luôn chạy với pose trên nuScenes.** Đã có: từ commit `69446df`, `check` và `benchmark` tự nạp `<scene>_pose.json` (dùng `--no-pose` nếu muốn tắt để so sánh). Trên Extension: bật **Nhập pose JSON** với file `<scene>_pose.json`.
+2. **Thêm pose cho lệnh `benchmark`.** Đã có (commit `dd7432c`, `69446df` của Tiến); benchmark Mục 2 đã chạy có pose.
 3. **Kiểm tra `points_in_box`**: 4 hộp đếm 0 điểm dù GT đảm bảo ≥ 1 điểm (job 20 với profile mới: 2 hộp).
 4. **Phân tích recall `heading` (0.60–0.72):** kiểm hướng theo pose cần dấu hiệu lệch ở ≥ 3 keyframe liên tiếp; cần xem các đoạn lật bị bỏ sót có phải đoạn ngắn / ở đầu-cuối track không.
-5. **Chạy lại benchmark với profile đã áp đề xuất.** ✅ Đã chạy (Mục 2.4): giữ `ref_distance` 15, bỏ `skip_occluded: true`.
+5. **Chạy lại benchmark với profile đã áp đề xuất.** Đã chạy (Mục 2.4): giữ `ref_distance` 15, bỏ `skip_occluded: true`.
 
 ### 3.2. Đoạn JSON thay đổi (`rules/default(nuscene).json`)
 
