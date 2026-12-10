@@ -23,7 +23,7 @@
         ],
         "width": [
           1.4,
-          2.6
+          2.8
         ],
         "height": [
           1,
@@ -270,7 +270,7 @@
   },
   "points": {
     "enabled": true,
-    "ref_distance": 20,
+    "ref_distance": 15,
     "min_floor": 1,
     "skip_occluded": false
   },
