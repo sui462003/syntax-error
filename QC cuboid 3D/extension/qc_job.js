@@ -138,7 +138,7 @@
     const source = loadPointClouds(getBytes, meta, requested, (message) => {
       onProgress(activeWorkers ? `${message} · ${activeWorkers} worker` : message);
     }, failures);
-    const lidar = { pointIssues: [], floatingIssues: [] };
+    const lidar = { pointIssues: [], floatingIssues: [], sunkenIssues: [] };
     let hasPointCloud = false;
     let completed = 0;
     Object.assign(floatingStats, { enabled: QC.floatingSettings(profile).enabled, total: 0, checked: 0, missingPcd: 0 });
@@ -149,6 +149,7 @@
     function addResult(result) {
       for (const issue of result.pointIssues) lidar.pointIssues.push(issue);
       for (const issue of result.floatingIssues) lidar.floatingIssues.push(issue);
+      for (const issue of result.sunkenIssues ?? []) lidar.sunkenIssues.push(issue);
       const { floating } = result;
       floatingStats.total += floating.total;
       floatingStats.checked += floating.checked;
@@ -178,7 +179,7 @@
           onLidarFrame({
             frame: task.frame, completed: ++completed, total: requested.size,
             boxCount, hasPointCloud: Boolean(task.points),
-            issues: QC.sortIssues(pointIssues.concat(result.floatingIssues)),
+            issues: QC.sortIssues(pointIssues.concat(result.floatingIssues, result.sunkenIssues ?? [])),
           });
         }
       }

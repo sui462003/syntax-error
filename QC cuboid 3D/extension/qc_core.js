@@ -5,6 +5,8 @@
   const deg = (r) => (r * 180) / Math.PI;
   const normName = (s) => (s || '').trim().toLowerCase().replace(/[ -]/g, '_');
   const DEFAULT_FLOATING_GAP_M = 0.35;
+  const DEFAULT_SUNKEN_DEPTH_M = 0.20;
+  const DEFAULT_SUNKEN_CORNERS = 3;
   const GROUND_CELL_M = 0.5;
   const GROUND_RESIDUAL_M = 0.1;
   const MAX_GROUND_SLOPE = 0.6;
@@ -12,6 +14,7 @@
   const ISSUE_META = {
     few_points: { label: 'Ít điểm LiDAR', color: '#e11d48', hint: 'Kiểm tra lại xem vật có tồn tại / có bị lệch hộp khỏi đám mây điểm hoặc cần bật occluded không.' },
     floating_box: { label: 'Box lơ lửng', color: '#0891b2', hint: 'Mở Side hoặc Front view để kiểm tra khoảng hở giữa đáy box và mặt đất.' },
+    sunken_box: { label: 'Box lún', color: '#7c3aed', hint: 'Mở Side hoặc Front view để kiểm tra đáy box có nằm thấp hơn mặt đường LiDAR hay không.' },
     bad_size: { label: 'Kích thước phi lý', color: '#ea580c', hint: 'Mở Top / Side / Front view chỉnh lại L × W × H cho khớp điểm và bảng tham chiếu.' },
     overlap: { label: 'Chồng nhau', color: '#9333ea', hint: 'Kiểm tra có vẽ trùng 2 box cho cùng vật thể hoặc gộp sai Pedestrian/Two_wheels không.' },
     heading: { label: 'Sai hướng / Yaw', color: '#dc2626', hint: 'Xem mũi tên hướng box và các keyframe bên cạnh. Dùng ảnh camera để phân biệt xe chạy lùi với box bị quay ngược.' },
@@ -190,6 +193,20 @@
         }
       }
     }
+    if ('sunken' in d) {
+      const s = d.sunken;
+      if (!s || typeof s !== 'object' || Array.isArray(s)) {
+        e.push('sunken phải là object JSON');
+      } else {
+        if ('enabled' in s && typeof s.enabled !== 'boolean') e.push('sunken.enabled phải là true hoặc false');
+        if ('min_depth_m' in s && (!Number.isFinite(s.min_depth_m) || s.min_depth_m < 0)) {
+          e.push('Độ lún tối thiểu phải là số không âm');
+        }
+        if ('min_corners' in s && (!Number.isInteger(s.min_corners) || s.min_corners < 1 || s.min_corners > 4)) {
+          e.push('sunken.min_corners phải là số nguyên từ 1 đến 4');
+        }
+      }
+    }
     return e;
   }
 
@@ -255,6 +272,14 @@
     return {
       enabled: profile?.floating?.enabled !== false,
       max_gap_m: profile?.floating?.max_gap_m ?? DEFAULT_FLOATING_GAP_M,
+    };
+  }
+
+  function sunkenSettings(profile) {
+    return {
+      enabled: profile?.sunken?.enabled === true,
+      min_depth_m: profile?.sunken?.min_depth_m ?? DEFAULT_SUNKEN_DEPTH_M,
+      min_corners: profile?.sunken?.min_corners ?? DEFAULT_SUNKEN_CORNERS,
     };
   }
 
@@ -351,7 +376,7 @@
     }));
   }
 
-  function measureFloating(b, pts, maxGap, frameBoxes) {
+  function measureBoxGround(b, pts, maxGap, minDepth, frameBoxes, floatingEnabled, sunkenEnabled) {
     if (!pts?.length) return { reason: 'missing-pcd' };
     if (pts.length < 24) return { reason: 'no-ground' };
     const [cx, cy] = b.center;
@@ -368,7 +393,8 @@
     const minBottom = Math.min(...corners.map((p) => p[2]));
     const maxBottom = Math.max(...corners.map((p) => p[2]));
     const zReach = MAX_GROUND_SLOPE * Math.hypot(outerX, outerY);
-    const lowZ = minBottom - Math.max(3, maxGap + 1) - zReach;
+    const groundBand = Math.max(3, floatingEnabled ? maxGap + 1 : 0, sunkenEnabled ? minDepth + 1 : 0);
+    const lowZ = minBottom - groundBand - zReach;
     const highZ = maxBottom + zReach;
     const reachX = Math.abs(c) * outerX + Math.abs(s) * outerY;
     const reachY = Math.abs(s) * outerX + Math.abs(c) * outerY;
@@ -411,19 +437,26 @@
     const reference = estimateGround(around, hx, hy) || estimateGround(nearby.concat(under), hx, hy);
     if (!reference) return { reason: 'no-ground' };
     const gaps = corners.map(([x, y, z]) => z - roadZ(reference, x, y));
+    const normalScale = Math.hypot(reference.a, reference.b, 1);
+    const penetrations = gaps.map((gap) => -gap / normalScale);
     const gap = Math.min(...gaps);
     const bottom = corners[gaps.indexOf(gap)][2];
     return {
-      bottom, ground: bottom - gap, gap, gaps, count: reference.count, groundCells: reference.cells,
+      bottom, ground: bottom - gap, gap, gaps, penetrations, count: reference.count, groundCells: reference.cells,
       slopeDeg: deg(Math.atan(Math.hypot(reference.a, reference.b))),
     };
   }
 
-  function checkFloating(boxes, pbf, R, stats = {}) {
-    const { enabled, max_gap_m: maxGap } = floatingSettings(R.data);
-    Object.assign(stats, { enabled, total: 0, checked: 0, missingPcd: 0 });
-    const out = [];
-    if (!enabled) return out;
+  function checkGroundGeometry(boxes, pbf, R, stats = {}) {
+    boxes ??= [];
+    const floating = floatingSettings(R.data);
+    const sunken = sunkenSettings(R.data);
+    const { enabled: floatingEnabled, max_gap_m: maxGap } = floating;
+    const { enabled: sunkenEnabled, min_depth_m: minDepth, min_corners: minCorners } = sunken;
+    Object.assign(stats, { enabled: floatingEnabled, total: 0, checked: 0, missingPcd: 0 });
+    const sunkenStats = { enabled: sunkenEnabled, total: 0, checked: 0, missingPcd: 0 };
+    const floatingIssues = [], sunkenIssues = [];
+    if (!floatingEnabled && !sunkenEnabled) return { floatingIssues, sunkenIssues };
     const byFrame = new Map();
     for (const b of boxes) {
       if (!byFrame.has(b.frame)) byFrame.set(b.frame, []);
@@ -432,28 +465,61 @@
     for (const b of boxes) {
       const selected = b.client_id != null && b.client_id === stats.selectedClientId;
       const skipped = b.interpolated && !R.data.report_interpolated;
-      const measurement = skipped ? { reason: 'interpolated' } : measureFloating(b, pbf?.[b.frame], maxGap, byFrame.get(b.frame));
-      if (selected) stats.selected = { ...measurement, frame: b.frame, id: b.client_id };
+      const measurement = skipped ? { reason: 'interpolated' } : measureBoxGround(
+        b, pbf?.[b.frame], maxGap, minDepth, byFrame.get(b.frame), floatingEnabled, sunkenEnabled,
+      );
+      if (selected && floatingEnabled) stats.selected = { ...measurement, frame: b.frame, id: b.client_id };
       if (skipped) continue;
-      stats.total++;
+      if (floatingEnabled) stats.total++;
+      if (sunkenEnabled) sunkenStats.total++;
       if (measurement.reason) {
-        if (measurement.reason === 'missing-pcd') stats.missingPcd++;
+        if (floatingEnabled && measurement.reason === 'missing-pcd') stats.missingPcd++;
+        if (sunkenEnabled && measurement.reason === 'missing-pcd') sunkenStats.missingPcd++;
         continue;
       }
-      stats.checked++;
-      const { bottom, ground, gap, gaps, count, groundCells, slopeDeg } = measurement;
-      if (gap <= maxGap + 1e-6) continue;
-      out.push(issue('floating_box', 'medium', b,
-        `Khoảng hở nhỏ nhất ở bốn góc đáy là ${gap.toFixed(2)} m (ngưỡng ${maxGap} m).`, {
-          details: {
-            gap_m: +gap.toFixed(3), ground_z_m: +ground.toFixed(3), bottom_z_m: +bottom.toFixed(3),
-            ground_points: count, ground_cells: groundCells, ground_slope_deg: +slopeDeg.toFixed(1),
-            corner_gaps_m: gaps.map((v) => +v.toFixed(3)),
-            max_gap_m: maxGap, ...(b.client_id == null ? {} : { client_id: b.client_id }),
-          },
-        }));
+      const { bottom, ground, gap, gaps, penetrations, count, groundCells, slopeDeg } = measurement;
+      if (floatingEnabled) {
+        stats.checked++;
+        if (gap > maxGap + 1e-6) {
+          floatingIssues.push(issue('floating_box', 'medium', b,
+            `Khoảng hở nhỏ nhất ở bốn góc đáy là ${gap.toFixed(2)} m (ngưỡng ${maxGap} m).`, {
+              details: {
+                gap_m: +gap.toFixed(3), ground_z_m: +ground.toFixed(3), bottom_z_m: +bottom.toFixed(3),
+                ground_points: count, ground_cells: groundCells, ground_slope_deg: +slopeDeg.toFixed(1),
+                corner_gaps_m: gaps.map((v) => +v.toFixed(3)),
+                max_gap_m: maxGap, ...(b.client_id == null ? {} : { client_id: b.client_id }),
+              },
+            }));
+        }
+      }
+      if (sunkenEnabled) {
+        sunkenStats.checked++;
+        const sunkCorners = penetrations.map((depth, index) => ({ depth, index })).filter(({ depth }) => depth >= minDepth - 1e-6);
+        if (sunkCorners.length >= minCorners) {
+          const maxPenetration = Math.max(...sunkCorners.map(({ depth }) => depth));
+          sunkenIssues.push(issue('sunken_box', 'medium', b,
+            `Đáy box nằm thấp hơn mặt đường ${maxPenetration.toFixed(2)} m tại ${sunkCorners.length}/4 góc (ngưỡng ${minDepth} m).`, {
+              details: {
+                max_penetration_m: +maxPenetration.toFixed(3), sunken_corners: sunkCorners.length,
+                min_corners: minCorners, min_depth_m: minDepth,
+                corner_penetrations_m: penetrations.map((v) => +v.toFixed(3)),
+                ground_points: count, ground_cells: groundCells, ground_slope_deg: +slopeDeg.toFixed(1),
+                ...(b.client_id == null ? {} : { client_id: b.client_id }),
+              },
+            }));
+        }
+      }
     }
-    return out;
+    stats.sunken = sunkenStats;
+    return { floatingIssues, sunkenIssues };
+  }
+
+  function checkFloating(boxes, pbf, R, stats = {}) {
+    return checkGroundGeometry(boxes, pbf, R, stats).floatingIssues;
+  }
+
+  function checkSunken(boxes, pbf, R, stats = {}) {
+    return checkGroundGeometry(boxes, pbf, R, stats).sunkenIssues;
   }
 
   // 2. kích thước
@@ -853,9 +919,10 @@
   function checkLidarFrame({ frame, points, boxes, floatingBoxes, selectedClientId }, R) {
     const pbf = points ? { [frame]: points } : null;
     const floating = { selectedClientId };
-    const pointIssues = checkPoints(boxes, pbf, R);
-    const floatingIssues = checkFloating(floatingBoxes, pbf, R, floating);
-    return { pointIssues, floatingIssues, floating };
+    const frameBoxes = boxes ?? [];
+    const pointIssues = checkPoints(frameBoxes, pbf, R);
+    const groundIssues = checkGroundGeometry(floatingBoxes ?? frameBoxes, pbf, R, floating);
+    return { pointIssues, ...groundIssues, floating };
   }
 
   function keyframeIssueFilter(boxes, rawAnn) {
@@ -873,6 +940,7 @@
   }
 
   function runChecks(boxes, R, pbf, rawAnn, labels, { floating, floatingBoxes = boxes, lidar, includeIssue, headingIssues } = {}) {
+    const ground = lidar ? null : checkGroundGeometry(floatingBoxes, pbf, R, floating);
     let issues = [
       ...checkTaxonomy(boxes, R),
       ...(lidar?.pointIssues ?? checkPoints(boxes, pbf, R)),
@@ -887,7 +955,8 @@
     if (!R.data.report_interpolated) {
       issues = issues.filter(includeIssue ?? keyframeIssueFilter(boxes, rawAnn));
     }
-    for (const item of (lidar?.floatingIssues ?? checkFloating(floatingBoxes, pbf, R, floating))) issues.push(item);
+    for (const item of (lidar?.floatingIssues ?? ground?.floatingIssues ?? [])) issues.push(item);
+    for (const item of (lidar?.sunkenIssues ?? ground?.sunkenIssues ?? [])) issues.push(item);
     return sortIssues(issues);
   }
 
@@ -977,9 +1046,9 @@
   }
 
   const api = {
-    ISSUE_META, floatingSettings, loadAnnotations, withLiveFrame, iou3d, makeRules, validateProfile, runChecks, checkLidarFrame,
+    ISSUE_META, floatingSettings, sunkenSettings, loadAnnotations, withLiveFrame, iou3d, makeRules, validateProfile, runChecks, checkLidarFrame,
     keyframeIssueFilter, sortIssues, parseFramePoses, checkTrackHeading,
-    checkTaxonomy, checkPoints, checkFloating, checkSize, checkRange, checkSizeConsistency, checkOverlap, checkHeading, checkTrajectory, checkAttributes,
+    checkTaxonomy, checkPoints, checkFloating, checkSunken, checkSize, checkRange, checkSizeConsistency, checkOverlap, checkHeading, checkTrajectory, checkAttributes,
     parsePcd, readZip, pointsInBox,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.QC = api;

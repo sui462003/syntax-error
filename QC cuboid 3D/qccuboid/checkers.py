@@ -8,10 +8,11 @@ from dataclasses import dataclass, field
 import numpy as np
 
 from .geometry import Cuboid, iou3d, points_in_box, wrap_angle
-from .rules import DEFAULT_FLOATING_GAP_M, Rules
+from .rules import DEFAULT_FLOATING_GAP_M, DEFAULT_SUNKEN_CORNERS, DEFAULT_SUNKEN_DEPTH_M, Rules
 
 FEW_POINTS = "few_points"
 FLOATING_BOX = "floating_box"
+SUNKEN_BOX = "sunken_box"
 BAD_SIZE = "bad_size"
 OVERLAP = "overlap"
 HEADING = "heading"
@@ -22,7 +23,7 @@ TRAJECTORY = "trajectory"
 ATTRIBUTES = "attributes"
 
 ALL_TYPES = (
-    FEW_POINTS, BAD_SIZE, OVERLAP, HEADING, FLOATING_BOX,
+    FEW_POINTS, BAD_SIZE, OVERLAP, HEADING, FLOATING_BOX, SUNKEN_BOX,
     TAXONOMY, OUT_OF_RANGE, SIZE_CONSISTENCY, TRAJECTORY, ATTRIBUTES,
 )
 
@@ -193,93 +194,156 @@ def _floating_bottom_corners(box: Cuboid, c, s):
     return np.asarray(corners)
 
 
-def check_floating(boxes, points_by_frame, rules: Rules) -> list[Issue]:
-    cfg = rules.get("floating") or {}
-    if cfg.get("enabled") is False or not points_by_frame:
-        return []
-    max_gap = cfg.get("max_gap_m", DEFAULT_FLOATING_GAP_M)
+def _measure_box_ground(b: Cuboid, pts, max_gap, min_depth, frame_boxes, floating_enabled, sunken_enabled):
     min_ground_points = 8
-    issues = []
+    if pts is None or len(pts) < min_ground_points:
+        return None
+    cx, cy = map(float, b.center[:2])
+    yaw = b.yaw
+    if not (np.all(np.isfinite(b.center)) and np.all(np.isfinite(b.rot)) and
+            np.all(np.isfinite(b.size) & (b.size > 0))):
+        return None
+
+    c, s = math.cos(yaw), math.sin(yaw)
+    corners = _floating_bottom_corners(b, c, s)
+    hx, hy = np.max(np.abs(corners[:, :2]), axis=0)
+    outer_x, outer_y = hx + 1.4, hy + 1.4
+    min_bottom, max_bottom = corners[:, 2].min(), corners[:, 2].max()
+    z_reach = MAX_GROUND_SLOPE * math.hypot(outer_x, outer_y)
+    ground_band = max(
+        3,
+        max_gap + 1 if floating_enabled else 0,
+        min_depth + 1 if sunken_enabled else 0,
+    )
+    low_z = min_bottom - ground_band - z_reach
+    high_z = max_bottom + z_reach
+    reach_x = abs(c) * outer_x + abs(s) * outer_y
+    reach_y = abs(s) * outer_x + abs(c) * outer_y
+    z = pts[:, 2]
+    near = (
+        (z >= low_z) & (z <= high_z)
+        & (pts[:, 0] >= cx - reach_x) & (pts[:, 0] <= cx + reach_x)
+        & (pts[:, 1] >= cy - reach_y) & (pts[:, 1] <= cy + reach_y)
+    )
+    if np.count_nonzero(near) < min_ground_points:
+        return None
+    local = pts[near, :3].astype(float, copy=False)
+    for other in frame_boxes:
+        if other is b:
+            continue
+        ox, oy, oz = other.center
+        hw, hd, hh = other.size / 2
+        radius = math.hypot(hw, hd)
+        if abs(ox - cx) > reach_x + radius or abs(oy - cy) > reach_y + radius or oz + hh < low_z or oz - hh > high_z:
+            continue
+        dx, dy, dz = (local - other.center).T
+        oc, os = math.cos(other.yaw), math.sin(other.yaw)
+        inside = (np.abs(dz) <= hh) & (np.abs(oc * dx + os * dy) <= hw) & (np.abs(-os * dx + oc * dy) <= hd)
+        local = local[~inside]
+    local = local - (cx, cy, 0)
+    dx, dy = local[:, 0], local[:, 1]
+    x, y = c * dx + s * dy, -s * dx + c * dy
+    ax, ay = np.abs(x), np.abs(y)
+    samples = np.column_stack([x, y, local[:, 2]])
+    around = ((ax > hx) | (ay > hy)) & (ax <= outer_x) & (ay <= outer_y)
+    nearby = (ax <= hx + 0.8) & (ay <= hy + 0.8)
+    under = (ax <= hx) & (ay <= hy) & (samples[:, 2] <= min_bottom + GROUND_RESIDUAL_M)
+    reference = (
+        _estimate_ground(samples[around], hx, hy)
+        or _estimate_ground(samples[(around & nearby) | under], hx, hy)
+    )
+    if reference is None:
+        return None
+    plane, count, cells = reference
+    gaps = corners[:, 2] - _road_z(plane, corners[:, 0], corners[:, 1])
+    normal_scale = math.sqrt(plane[0] ** 2 + plane[1] ** 2 + 1)
+    penetrations = -gaps / normal_scale
+    return {
+        "corners": corners,
+        "plane": plane,
+        "gaps": gaps,
+        "penetrations": penetrations,
+        "ground_points": count,
+        "ground_cells": cells,
+        "slope_deg": math.degrees(math.atan(math.hypot(*plane[:2]))),
+    }
+
+
+def _check_ground_geometry(boxes, points_by_frame, rules: Rules):
+    floating_cfg = rules.get("floating") or {}
+    sunken_cfg = rules.get("sunken") or {}
+    check_floating_enabled = floating_cfg.get("enabled") is not False
+    check_sunken_enabled = sunken_cfg.get("enabled", False) is True
+    if (not check_floating_enabled and not check_sunken_enabled) or not points_by_frame:
+        return [], []
+
+    max_gap = floating_cfg.get("max_gap_m", DEFAULT_FLOATING_GAP_M)
+    min_depth = sunken_cfg.get("min_depth_m", DEFAULT_SUNKEN_DEPTH_M)
+    min_corners = sunken_cfg.get("min_corners", DEFAULT_SUNKEN_CORNERS)
     by_frame = defaultdict(list)
     for b in boxes:
         by_frame[b.frame].append(b)
+
+    floating_issues, sunken_issues = [], []
     for b in boxes:
         if b.interpolated and not rules.get("report_interpolated", False):
             continue
-        pts = points_by_frame.get(b.frame)
-        if pts is None or len(pts) < min_ground_points:
+        measurement = _measure_box_ground(
+            b, points_by_frame.get(b.frame), max_gap, min_depth, by_frame[b.frame],
+            check_floating_enabled, check_sunken_enabled,
+        )
+        if measurement is None:
             continue
-        cx, cy = map(float, b.center[:2])
-        yaw = b.yaw
-        if not (np.all(np.isfinite(b.center)) and np.all(np.isfinite(b.rot)) and
-                np.all(np.isfinite(b.size) & (b.size > 0))):
-            continue
+        corners = measurement["corners"]
+        plane = measurement["plane"]
+        gaps = measurement["gaps"]
+        if check_floating_enabled:
+            closest = int(np.argmin(gaps))
+            gap, bottom = float(gaps[closest]), float(corners[closest, 2])
+            if gap > max_gap + 1e-6:
+                floating_issues.append(Issue(
+                    FLOATING_BOX, "medium", b.frame, b.id, b.track_id, b.label,
+                    f"Khoảng hở nhỏ nhất ở bốn góc đáy là {gap:.2f} m (ngưỡng {max_gap:g} m).",
+                    details={
+                        "gap_m": round(gap, 3),
+                        "ground_z_m": round(bottom - gap, 3),
+                        "bottom_z_m": round(bottom, 3),
+                        "ground_points": measurement["ground_points"],
+                        "ground_cells": measurement["ground_cells"],
+                        "ground_slope_deg": round(measurement["slope_deg"], 1),
+                        "corner_gaps_m": [round(float(v), 3) for v in gaps],
+                        "max_gap_m": max_gap,
+                    },
+                ))
 
-        c, s = math.cos(yaw), math.sin(yaw)
-        corners = _floating_bottom_corners(b, c, s)
-        hx, hy = np.max(np.abs(corners[:, :2]), axis=0)
-        outer_x, outer_y = hx + 1.4, hy + 1.4
-        min_bottom, max_bottom = corners[:, 2].min(), corners[:, 2].max()
-        z_reach = MAX_GROUND_SLOPE * math.hypot(outer_x, outer_y)
-        low_z, high_z = min_bottom - max(3, max_gap + 1) - z_reach, max_bottom + z_reach
-        reach_x = abs(c) * outer_x + abs(s) * outer_y
-        reach_y = abs(s) * outer_x + abs(c) * outer_y
-        z = pts[:, 2]
-        near = (
-            (z >= low_z) & (z <= high_z)
-            & (pts[:, 0] >= cx - reach_x) & (pts[:, 0] <= cx + reach_x)
-            & (pts[:, 1] >= cy - reach_y) & (pts[:, 1] <= cy + reach_y)
-        )
-        if np.count_nonzero(near) < min_ground_points:
-            continue
-        local = pts[near, :3].astype(float, copy=False)
-        for other in by_frame[b.frame]:
-            if other is b:
-                continue
-            ox, oy, oz = other.center
-            hw, hd, hh = other.size / 2
-            radius = math.hypot(hw, hd)
-            if abs(ox - cx) > reach_x + radius or abs(oy - cy) > reach_y + radius or oz + hh < low_z or oz - hh > high_z:
-                continue
-            dx, dy, dz = (local - other.center).T
-            oc, os = math.cos(other.yaw), math.sin(other.yaw)
-            inside = (np.abs(dz) <= hh) & (np.abs(oc * dx + os * dy) <= hw) & (np.abs(-os * dx + oc * dy) <= hd)
-            local = local[~inside]
-        local = local - (cx, cy, 0)
-        dx, dy = local[:, 0], local[:, 1]
-        x, y = c * dx + s * dy, -s * dx + c * dy
-        ax, ay = np.abs(x), np.abs(y)
-        samples = np.column_stack([x, y, local[:, 2]])
-        around = ((ax > hx) | (ay > hy)) & (ax <= outer_x) & (ay <= outer_y)
-        nearby = (ax <= hx + 0.8) & (ay <= hy + 0.8)
-        under = (ax <= hx) & (ay <= hy) & (samples[:, 2] <= min_bottom + GROUND_RESIDUAL_M)
-        reference = (
-            _estimate_ground(samples[around], hx, hy)
-            or _estimate_ground(samples[(around & nearby) | under], hx, hy)
-        )
-        if reference is None:
-            continue
-        plane, count, cells = reference
-        gaps = corners[:, 2] - _road_z(plane, corners[:, 0], corners[:, 1])
-        closest = int(np.argmin(gaps))
-        gap, bottom = float(gaps[closest]), float(corners[closest, 2])
-        if gap <= max_gap + 1e-6:
-            continue
-        issues.append(Issue(
-            FLOATING_BOX, "medium", b.frame, b.id, b.track_id, b.label,
-            f"Khoảng hở nhỏ nhất ở bốn góc đáy là {gap:.2f} m (ngưỡng {max_gap:g} m).",
-            details={
-                "gap_m": round(gap, 3),
-                "ground_z_m": round(bottom - gap, 3),
-                "bottom_z_m": round(bottom, 3),
-                "ground_points": count,
-                "ground_cells": cells,
-                "ground_slope_deg": round(math.degrees(math.atan(math.hypot(*plane[:2]))), 1),
-                "corner_gaps_m": [round(float(v), 3) for v in gaps],
-                "max_gap_m": max_gap,
-            },
-        ))
-    return issues
+        if check_sunken_enabled:
+            depths = measurement["penetrations"]
+            sunken_corners = [i for i, depth in enumerate(depths) if depth >= min_depth - 1e-6]
+            if len(sunken_corners) >= min_corners:
+                max_penetration = max(float(depths[i]) for i in sunken_corners)
+                sunken_issues.append(Issue(
+                    SUNKEN_BOX, "medium", b.frame, b.id, b.track_id, b.label,
+                    f"Đáy box nằm thấp hơn mặt đường {max_penetration:.2f} m tại {len(sunken_corners)}/4 góc (ngưỡng {min_depth:g} m).",
+                    details={
+                        "max_penetration_m": round(max_penetration, 3),
+                        "sunken_corners": len(sunken_corners),
+                        "min_corners": min_corners,
+                        "min_depth_m": min_depth,
+                        "corner_penetrations_m": [round(float(v), 3) for v in depths],
+                        "ground_points": measurement["ground_points"],
+                        "ground_cells": measurement["ground_cells"],
+                        "ground_slope_deg": round(measurement["slope_deg"], 1),
+                    },
+                ))
+    return floating_issues, sunken_issues
+
+
+def check_floating(boxes, points_by_frame, rules: Rules) -> list[Issue]:
+    return _check_ground_geometry(boxes, points_by_frame, rules)[0]
+
+
+def check_sunken(boxes, points_by_frame, rules: Rules) -> list[Issue]:
+    return _check_ground_geometry(boxes, points_by_frame, rules)[1]
 
 
 # --------------------------------------------------------------- 2. kích thước
@@ -842,10 +906,12 @@ def run_checks(boxes, rules: Rules, points_by_frame=None, raw_ann=None, labels=N
             if frame_poses is not None or (rules.get("heading") or {}).get("reference_frame") in ("fixed", "lidar")
             else check_heading(boxes, rules)
         )
+    floating_issues, sunken_issues = _check_ground_geometry(boxes, points_by_frame, rules)
     issues = (
         check_taxonomy(boxes, rules)
         + check_points(boxes, points_by_frame, rules)
-        + check_floating(boxes, points_by_frame, rules)
+        + floating_issues
+        + sunken_issues
         + check_size(boxes, rules)
         + check_range(boxes, rules)
         + check_size_consistency(boxes, rules)

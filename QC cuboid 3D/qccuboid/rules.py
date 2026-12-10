@@ -7,6 +7,8 @@ from pathlib import Path
 
 RULES_DIR = Path(__file__).resolve().parent.parent / "rules"
 DEFAULT_FLOATING_GAP_M = 0.35
+DEFAULT_SUNKEN_DEPTH_M = 0.20
+DEFAULT_SUNKEN_CORNERS = 3
 
 
 def norm(name: str) -> str:
@@ -104,4 +106,17 @@ def validate_profile(d: dict) -> list[str]:
             gap = cfg.get("max_gap_m", DEFAULT_FLOATING_GAP_M)
             if not isinstance(gap, (int, float)) or isinstance(gap, bool) or not math.isfinite(gap) or gap < 0:
                 e.append("Khoảng hở tối đa phải là số không âm")
+    if "sunken" in d:
+        cfg = d["sunken"]
+        if not isinstance(cfg, dict):
+            e.append("sunken phải là object JSON")
+        else:
+            if "enabled" in cfg and not isinstance(cfg["enabled"], bool):
+                e.append("sunken.enabled phải là true hoặc false")
+            depth = cfg.get("min_depth_m", DEFAULT_SUNKEN_DEPTH_M)
+            if not isinstance(depth, (int, float)) or isinstance(depth, bool) or not math.isfinite(depth) or depth < 0:
+                e.append("Độ lún tối thiểu phải là số không âm")
+            corners = cfg.get("min_corners", DEFAULT_SUNKEN_CORNERS)
+            if not isinstance(corners, int) or isinstance(corners, bool) or not 1 <= corners <= 4:
+                e.append("sunken.min_corners phải là số nguyên từ 1 đến 4")
     return e

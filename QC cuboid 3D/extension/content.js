@@ -240,6 +240,7 @@
             <div class="qc-grid2">
               <label class="qc-field"><input type="checkbox" id="pe-pts-on"> Kiểm điểm LiDAR</label>
               <label class="qc-field"><input type="checkbox" id="pe-floating-on"> Kiểm box lơ lửng</label>
+              <label class="qc-field" title="Mặc định tắt; cần bật Dùng dữ liệu LiDAR ở tab Kiểm tra QC."><input type="checkbox" id="pe-sunken-on"> Kiểm box lún</label>
               <label class="qc-field"><input type="checkbox" id="pe-size-on"> Kiểm kích thước</label>
               <label class="qc-field"><input type="checkbox" id="pe-cons-on"> Khóa kích thước track</label>
               <label class="qc-field"><input type="checkbox" id="pe-ov-on"> Kiểm chồng nhau</label>
@@ -247,6 +248,8 @@
               <label class="qc-field"><input type="checkbox" id="pe-traj-on"> Kiểm vận tốc quỹ đạo</label>
               <label class="qc-field"><input type="checkbox" id="pe-attr-on"> Kiểm thuộc tính & Track ID</label>
               <label class="qc-field" style="grid-column:1/-1">Khoảng hở box lơ lửng tối đa (m): <input class="qc-input" type="number" min="0" step="0.01" id="pe-floating-gap" style="width:65px"></label>
+              <label class="qc-field">Độ lún tối thiểu (m): <input class="qc-input" type="number" min="0" step="0.01" id="pe-sunken-depth" style="width:65px"></label>
+              <label class="qc-field">Số góc đáy cần lún (1–4): <input class="qc-input" type="number" min="1" max="4" step="1" id="pe-sunken-corners" style="width:55px"></label>
             </div>
             <details class="qc-advanced">
               <summary>Thông số kỹ thuật nâng cao (IoU, Ego, Yaw, LiDAR…)</summary>
@@ -891,10 +894,10 @@
 
       const org = jobUrl?.searchParams.get('org') || $('#qc-org').value.trim();
       if (org) localStorage.setItem('qc_org', org);
-      const useFloating = QC.floatingSettings(profile).enabled;
+      const useGroundGeometry = QC.floatingSettings(profile).enabled || QC.sunkenSettings(profile).enabled;
       const readCanvas = jobUrl
         ? undefined
-        : () => useFloating ? bridge('GET_FRAME_CUBOIDS', { jobId }) : bridge('GET_STATE');
+        : () => useGroundGeometry ? bridge('GET_FRAME_CUBOIDS', { jobId }) : bridge('GET_STATE');
       const frameAtStart = state.currentCvatFrame;
       const { report, snapshot, canvasFrame, floatingStats, pointCloudFailures } = await runJobQc({
         origin: location.origin,
@@ -1496,6 +1499,10 @@
     const floating = QC.floatingSettings(d);
     $('#pe-floating-on').checked = floating.enabled;
     $('#pe-floating-gap').value = floating.max_gap_m;
+    const sunken = QC.sunkenSettings(d);
+    $('#pe-sunken-on').checked = sunken.enabled;
+    $('#pe-sunken-depth').value = sunken.min_depth_m;
+    $('#pe-sunken-corners').value = sunken.min_corners;
 
     $('#pe-size-on').checked = d.size.enabled !== false;
     $('#pe-cons-on').checked = !!d.size_consistency.enabled;
@@ -1593,6 +1600,14 @@
     out.floating = {
       enabled: $('#pe-floating-on').checked,
       max_gap_m: $('#pe-floating-gap').valueAsNumber,
+    };
+    const sunken = QC.sunkenSettings(state.draft);
+    const minDepth = $('#pe-sunken-depth').valueAsNumber;
+    const minCorners = $('#pe-sunken-corners').valueAsNumber;
+    out.sunken = {
+      enabled: $('#pe-sunken-on').checked,
+      min_depth_m: Number.isFinite(minDepth) ? minDepth : sunken.min_depth_m,
+      min_corners: Number.isInteger(minCorners) && minCorners >= 1 && minCorners <= 4 ? minCorners : sunken.min_corners,
     };
     out.size = {
       enabled: $('#pe-size-on').checked,

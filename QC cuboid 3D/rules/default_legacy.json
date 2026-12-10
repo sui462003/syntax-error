@@ -28,6 +28,7 @@
   "size": {"enabled": true, "min_dim": 0.05, "high_if_off_by": 0.5},
   "points": {"enabled": true, "ref_distance": 20.0, "min_floor": 1},
   "floating": {"enabled": true, "max_gap_m": 0.35},
+  "sunken": {"enabled": false, "min_depth_m": 0.2, "min_corners": 3},
   "overlap": {
     "enabled": true,
     "max_iou": 0.05,
