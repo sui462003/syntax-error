@@ -7,6 +7,9 @@
   const DEFAULT_FLOATING_GAP_M = 0.35;
   const DEFAULT_SUNKEN_DEPTH_M = 0.20;
   const DEFAULT_SUNKEN_CORNERS = 3;
+  const DEFAULT_CAM2D_MIN_CONF = 0.30;
+  const DEFAULT_CAM2D_MIN_IOU = 0.25;
+  const DEFAULT_CAM2D_MIN_BOX_PX = 14;
   const GROUND_CELL_M = 0.5;
   const GROUND_RESIDUAL_M = 0.1;
   const MAX_GROUND_SLOPE = 0.6;
@@ -207,6 +210,26 @@
         }
       }
     }
+    if ('camera_2d_verify' in d) {
+      const c = d.camera_2d_verify;
+      if (!c || typeof c !== 'object' || Array.isArray(c)) {
+        e.push('camera_2d_verify phải là object JSON');
+      } else {
+        if ('enabled' in c && typeof c.enabled !== 'boolean') e.push('camera_2d_verify.enabled phải là true hoặc false');
+        if ('min_conf' in c && (!Number.isFinite(c.min_conf) || c.min_conf < 0.05 || c.min_conf > 1.0)) {
+          e.push('camera_2d_verify.min_conf phải nằm trong [0.05, 1.0]');
+        }
+        if ('min_iou_2d' in c && (!Number.isFinite(c.min_iou_2d) || c.min_iou_2d < 0 || c.min_iou_2d > 1.0)) {
+          e.push('camera_2d_verify.min_iou_2d phải nằm trong [0.0, 1.0]');
+        }
+        if ('min_box_px' in c && (!Number.isFinite(c.min_box_px) || c.min_box_px < 1)) {
+          e.push('camera_2d_verify.min_box_px phải là số ≥ 1');
+        }
+        if (c.verify_classes != null && !(Array.isArray(c.verify_classes) && c.verify_classes.every((x) => typeof x === 'string'))) {
+          e.push('camera_2d_verify.verify_classes phải là mảng tên class');
+        }
+      }
+    }
     return e;
   }
 
@@ -280,6 +303,17 @@
       enabled: profile?.sunken?.enabled === true,
       min_depth_m: profile?.sunken?.min_depth_m ?? DEFAULT_SUNKEN_DEPTH_M,
       min_corners: profile?.sunken?.min_corners ?? DEFAULT_SUNKEN_CORNERS,
+    };
+  }
+
+  function camera2dSettings(profile) {
+    const cfg = profile?.camera_2d_verify || {};
+    return {
+      enabled: cfg.enabled === true,
+      min_conf: cfg.min_conf ?? DEFAULT_CAM2D_MIN_CONF,
+      min_iou_2d: cfg.min_iou_2d ?? DEFAULT_CAM2D_MIN_IOU,
+      min_box_px: cfg.min_box_px ?? DEFAULT_CAM2D_MIN_BOX_PX,
+      verify_classes: Array.isArray(cfg.verify_classes) ? cfg.verify_classes.map(normName) : null,
     };
   }
 
@@ -1046,7 +1080,7 @@
   }
 
   const api = {
-    ISSUE_META, floatingSettings, sunkenSettings, loadAnnotations, withLiveFrame, iou3d, makeRules, validateProfile, runChecks, checkLidarFrame,
+    ISSUE_META, floatingSettings, sunkenSettings, camera2dSettings, loadAnnotations, withLiveFrame, iou3d, makeRules, validateProfile, runChecks, checkLidarFrame,
     keyframeIssueFilter, sortIssues, parseFramePoses, checkTrackHeading,
     checkTaxonomy, checkPoints, checkFloating, checkSunken, checkSize, checkRange, checkSizeConsistency, checkOverlap, checkHeading, checkTrajectory, checkAttributes,
     parsePcd, readZip, pointsInBox,

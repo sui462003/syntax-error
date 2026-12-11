@@ -4,9 +4,12 @@
   if (document.getElementById('qc-root')) return;
   const QC = self.QC;
   const { runJobQc } = self.QCJob;
+  const GuidelineAI = self.QCGuidelineAI;
   const STORAGE_KEY = 'qc_custom_profiles_v1';
   const ACTIVE_KEY = 'qc_active_profile_v2';
   const DEFAULT_PROFILE = 'default(nuscene)';
+  const GEMINI_KEY_STORAGE = 'qc_gemini_api_key_v1';
+  const GEMINI_MODEL_STORAGE = 'qc_gemini_model_v1';
   const PANEL_SHORTCUT_KEY = 'qc_panel_shortcut_v1';
   const PANEL_POS_KEY = 'qc_panel_pos_v1';
   const DISPLAY_PREFS_KEY = 'qc_cvat_display_v1';
@@ -70,6 +73,10 @@
     framePage: 0,
     expandedFrame: null,
     issuePage: 0,
+    calib: null,
+    calibSummary: '',
+    aiDoc: null,
+    aiResult: null,
   };
   const listChecks = new Map();
   let selectedListCheck = null;
@@ -135,6 +142,12 @@
                 <button class="qc-btn sm" id="qc-exp-csv" disabled>Xuất CSV</button>
               </div>
             </div>
+            <div class="qc-row qc-v2d-toggle-row">
+              <label class="qc-field" title="Mặc định tắt theo profile. Khi bật, dùng chung model YOLO11n ONNX với Python CLI để bỏ qua lỗi ít điểm LiDAR nếu ảnh Cam 2D thấy rõ vật thể.">
+                <input type="checkbox" id="qc-verify-2d"> Tham chiếu ảnh Cam 2D (bỏ qua lỗi ít điểm)
+              </label>
+              <button type="button" class="qc-btn sm" id="qc-calib-quick-btn" style="margin-left:auto">Nạp Calib</button>
+            </div>
             <details class="qc-advanced">
               <summary>Tùy chọn nâng cao (Org, nội suy, Pose JSON)</summary>
               <div class="qc-advanced-body">
@@ -177,6 +190,7 @@
             <div class="qc-chips" id="qc-type-chips"></div>
           </div>
 
+          <div id="qc-v2d-summary" hidden></div>
           <div id="qc-results"></div>
         </div>
 
@@ -198,6 +212,50 @@
               <button class="qc-btn sm" id="pe-export">Xuất file JSON</button>
               <button class="qc-btn danger sm" id="pe-del" style="margin-left:auto">Xóa profile này</button>
             </div>
+          </div>
+
+          <div class="qc-card">
+            <details class="qc-advanced" id="ai-generator-details">
+              <summary>Tạo Profile tự động từ tài liệu Guideline (AI · Gemini / Copy Prompt)</summary>
+              <div class="qc-advanced-body qc-ai-body">
+                <div class="qc-row">
+                  <button type="button" class="qc-btn sm" id="ai-doc-pick">Chọn file Guideline (.pdf/.docx/.md)</button>
+                  <input type="file" id="ai-doc-file" accept=".pdf,.docx,.md,.txt,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain,text/markdown" hidden>
+                  <span class="qc-field qc-ai-doc-status" id="ai-doc-status">Chưa chọn tài liệu</span>
+                </div>
+
+                <div class="qc-ai-section">
+                  <div class="qc-ai-subhead">Cách 1 · Sinh trực tiếp bằng Gemini API (BYOK — lưu key cục bộ trên máy)</div>
+                  <div class="qc-row">
+                    <input type="password" class="qc-input" id="ai-gemini-key" placeholder="Dán Gemini API Key (Google AI Studio)" style="flex:1;min-width:140px">
+                    <select class="qc-select" id="ai-gemini-model" style="width:165px">
+                      <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite</option>
+                      <option value="gemini-3.5-flash">gemini-3.5-flash</option>
+                      <option value="gemini-3-flash">gemini-3-flash</option>
+                      <option value="gemini-2.5-flash-lite">gemini-2.5-flash-lite</option>
+                    </select>
+                  </div>
+                  <div class="qc-row">
+                    <button type="button" class="qc-btn primary sm" id="ai-run-gemini">Sinh Profile bằng Gemini AI</button>
+                    <button type="button" class="qc-btn sm" id="ai-key-clear" title="Xóa API key đã lưu">Xóa key</button>
+                  </div>
+                </div>
+
+                <div class="qc-ai-section">
+                  <div class="qc-ai-subhead">Cách 2 · Không cần API Key (Copy Prompt → ChatGPT / Gemini Web → Dán JSON)</div>
+                  <div class="qc-row">
+                    <button type="button" class="qc-btn sm" id="ai-copy-prompt">Copy Prompt chuẩn</button>
+                    <span class="qc-ai-hint">Dán sang AI web miễn phí (đính kèm file PDF nếu là PDF)</span>
+                  </div>
+                  <textarea class="qc-input qc-ai-textarea" id="ai-paste-json" rows="4" placeholder="Dán khối JSON kết quả từ AI web vào đây…"></textarea>
+                  <div class="qc-row">
+                    <button type="button" class="qc-btn sm" id="ai-parse-paste">Phân tích &amp; Xem trước JSON</button>
+                  </div>
+                </div>
+
+                <div id="ai-review-box" class="qc-ai-review" hidden></div>
+              </div>
+            </details>
           </div>
 
           <div class="qc-card">
@@ -247,6 +305,7 @@
               <label class="qc-field"><input type="checkbox" id="pe-hd-on"> Kiểm hướng & Yaw</label>
               <label class="qc-field"><input type="checkbox" id="pe-traj-on"> Kiểm vận tốc quỹ đạo</label>
               <label class="qc-field"><input type="checkbox" id="pe-attr-on"> Kiểm thuộc tính & Track ID</label>
+              <label class="qc-field" style="grid-column:1/-1" title="Mặc định tắt. Khi bật, tự kiểm chứng lỗi ít điểm LiDAR bằng ảnh camera 2D (ONNX)."><input type="checkbox" id="pe-cam2d-on"> Tham chiếu ảnh Cam 2D (bỏ qua lỗi ít điểm khi thấy rõ vật thể)</label>
               <label class="qc-field" style="grid-column:1/-1">Khoảng hở box lơ lửng tối đa (m): <input class="qc-input" type="number" min="0" step="0.01" id="pe-floating-gap" style="width:65px"></label>
               <label class="qc-field">Độ lún tối thiểu (m): <input class="qc-input" type="number" min="0" step="0.01" id="pe-sunken-depth" style="width:65px"></label>
               <label class="qc-field">Số góc đáy cần lún (1–4): <input class="qc-input" type="number" min="1" max="4" step="1" id="pe-sunken-corners" style="width:55px"></label>
@@ -284,6 +343,8 @@
                   <label class="qc-field">Occluded tối đa (frame): <input class="qc-input" type="number" id="pe-attr-occ" style="width:65px"></label>
                   <label class="qc-field"><input type="checkbox" id="pe-attr-both"> Cấm occluded + outside</label>
                   <label class="qc-field" style="grid-column:1/-1"><input type="checkbox" id="pe-attr-reuse"> Cấm tái sử dụng track_id sau khi outside</label>
+                  <label class="qc-field">Cam 2D min conf: <input class="qc-input" type="number" min="0.05" max="1" step="0.05" id="pe-cam2d-conf" style="width:65px"></label>
+                  <label class="qc-field">Cam 2D min IoU: <input class="qc-input" type="number" min="0" max="1" step="0.05" id="pe-cam2d-iou" style="width:65px"></label>
                 </div>
               </div>
             </details>
@@ -474,6 +535,57 @@
       <span>QC 3D</span>
       <span class="qc-fab-badge" id="qc-fab-count" style="display:none">0</span>
     </button>
+    <div id="qc-compare-modal" class="qc-compare-modal" hidden role="dialog" aria-modal="true" aria-label="Đối chiếu 3D LiDAR và Ảnh 2D">
+      <div class="qc-compare-dialog">
+        <div class="qc-compare-head">
+          <div class="qc-compare-title-wrap">
+            <strong id="qc-cmp-title">Đối chiếu 3D LiDAR ↔ Ảnh Camera 2D</strong>
+            <span class="qc-pill" id="qc-cmp-sub"></span>
+          </div>
+          <div class="qc-compare-head-actions">
+            <button type="button" class="qc-btn sm" id="qc-cmp-prev" title="Mục trước">‹ Trước</button>
+            <span class="qc-cmp-counter" id="qc-cmp-counter"></span>
+            <button type="button" class="qc-btn sm" id="qc-cmp-next" title="Mục sau">Sau ›</button>
+            <button type="button" class="qc-close" id="qc-cmp-close" aria-label="Đóng">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+            </button>
+          </div>
+        </div>
+        <div class="qc-compare-grid">
+          <div class="qc-compare-pane">
+            <div class="qc-compare-pane-head">
+              <span>1. Đám mây điểm LiDAR 3D &amp; Cuboid</span>
+              <div class="qc-compare-view-btns">
+                <button type="button" class="qc-btn sm active" id="qc-cmp-view-3d">Góc 3D</button>
+                <button type="button" class="qc-btn sm" id="qc-cmp-view-bev">Từ trên (BEV)</button>
+              </div>
+            </div>
+            <div class="qc-compare-stage">
+              <canvas id="qc-cmp-3d-canvas" width="520" height="330" title="Kéo chuột ngang để xoay góc nhìn 3D"></canvas>
+            </div>
+            <div class="qc-compare-legend" id="qc-cmp-3d-meta"></div>
+          </div>
+          <div class="qc-compare-pane">
+            <div class="qc-compare-pane-head">
+              <span id="qc-cmp-2d-head">2. Ảnh Camera 2D</span>
+              <span class="qc-pill" id="qc-cmp-iou-pill"></span>
+            </div>
+            <div class="qc-compare-stage">
+              <img id="qc-cmp-2d-img" alt="Ảnh đối chiếu Camera 2D">
+            </div>
+            <div class="qc-compare-legend" id="qc-cmp-2d-legend"></div>
+          </div>
+        </div>
+        <div class="qc-compare-foot">
+          <div class="qc-compare-explain" id="qc-cmp-explain"></div>
+          <div class="qc-compare-foot-btns">
+            <button type="button" class="qc-btn sm" id="qc-cmp-inspect">Soi trực tiếp trên CVAT 3D</button>
+            <button type="button" class="qc-btn sm" id="qc-cmp-restore">Khôi phục lỗi này</button>
+            <button type="button" class="qc-btn primary sm" id="qc-cmp-ok">Đóng</button>
+          </div>
+        </div>
+      </div>
+    </div>
   `;
   document.body.appendChild(root);
 
@@ -899,6 +1011,7 @@
         ? undefined
         : () => useGroundGeometry ? bridge('GET_FRAME_CUBOIDS', { jobId }) : bridge('GET_STATE');
       const frameAtStart = state.currentCvatFrame;
+      const useVision2d = $('#qc-verify-2d').checked;
       const { report, snapshot, canvasFrame, floatingStats, pointCloudFailures } = await runJobQc({
         origin: location.origin,
         jobId,
@@ -906,6 +1019,8 @@
         profile,
         framePoses: check.framePoses,
         useLidar: $('#qc-pcd').checked,
+        calib: state.calib,
+        useVision2d,
         readCanvas,
         onProgress: (message) => {
           if (runActive) setCheckStatus(check, message);
@@ -932,11 +1047,14 @@
         warning = ` (thiếu PCD ở frame ${first.frame}: ${first.error.message})`;
         console.warn(`[QC] Job #${jobId} thiếu PCD ở ${pointCloudFailures.length} frame`, pointCloudFailures);
       }
+      const v2dNote = report.vision2dStats?.suppressed
+        ? ` · Cam 2D bỏ qua ${report.vision2dStats.suppressed} lỗi ít điểm`
+        : '';
       setCheckStatus(
         check,
         report.boxCount === 0
           ? `Job #${jobId} chưa có cuboid nào.`
-          : `Đã kiểm tra ${report.boxCount} cuboid (profile '${report.profile}')${warning}`,
+          : `Đã kiểm tra ${report.boxCount} cuboid (profile '${report.profile}')${v2dNote}${warning}`,
         report.issues.length || pointCloudFailures.length ? '' : 'ok',
       );
     } catch (e) {
@@ -1067,11 +1185,19 @@
     const report = check?.report;
     const result = preview ?? report;
     const box = $('#qc-results');
+    const v2dBox = $('#qc-v2d-summary');
     const progress = $('#qc-lidar-preview');
     progress.hidden = !preview;
     if (preview) {
       const missing = preview.missing ? ` · Thiếu PCD ở ${preview.missing} frame` : '';
       progress.textContent = `Kết quả tạm thời · LiDAR ${preview.completed}/${preview.total} frame${missing}`;
+    }
+    if (!preview && report && (report.suppressedBy2d?.length || report.vision2dWarning)) {
+      v2dBox.hidden = false;
+      renderVision2dSummary(check, report, v2dBox);
+    } else {
+      v2dBox.hidden = true;
+      v2dBox.replaceChildren();
     }
     $('#qc-metrics').style.display = result ? 'grid' : 'none';
     if (!result) {
@@ -1167,6 +1293,342 @@
       return;
     }
     renderFramePage(check, groups);
+  }
+
+  // ---------------- MÀN HÌNH RỘNG ĐỐI CHIẾU 3D LIDAR <-> ẢNH 2D
+  const cmpState = { check: null, report: null, idx: 0, mode: '3d', azim: -0.65, elev: 0.48, dragging: false, lastX: 0 };
+
+  function drawLidar3dProofCanvas(canvas, item) {
+    const ctx = canvas.getContext('2d');
+    const W = canvas.width, H = canvas.height;
+    ctx.fillStyle = '#0b0f17';
+    ctx.fillRect(0, 0, W, H);
+
+    const v = item?.verification_2d || {};
+    const cub = v.cuboid_3d;
+    const patch = v.lidar_patch;
+    if (!cub) {
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = '13px ui-monospace, Consolas, monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText('Không có tọa độ cuboid 3D cho mục này.', W / 2, H / 2);
+      return;
+    }
+
+    const yaw = cub.rot?.[2] || 0;
+    const [dx, dy, dz] = cub.size || [4, 2, 1.5];
+    const maxDim = Math.max(dx, dy, dz, 3.5);
+    const radius = Math.max(maxDim * 1.45, 7.5);
+    const isBev = cmpState.mode === 'bev';
+    const az = isBev ? -yaw : cmpState.azim - yaw;
+    const el = isBev ? Math.PI / 2 - 0.001 : cmpState.elev;
+
+    const ca = Math.cos(az), sa = Math.sin(az);
+    const ce = Math.cos(el), se = Math.sin(el);
+    const scale = Math.min(W, H) / (radius * 2.15);
+
+    const proj = (x, y, z) => {
+      // Xoay quanh trục Z bằng az, rồi nghiêng theo góc nâng el
+      const rx = ca * x - sa * y;
+      const ry = sa * x + ca * y;
+      const sx = W / 2 + rx * scale;
+      const sy = H / 2 - (ry * se + z * ce) * scale;
+      return [sx, sy, ry * ce - z * se];
+    };
+
+    // Lưới nền 2m quanh cuboid
+    ctx.strokeStyle = 'rgba(148, 163, 184, 0.14)';
+    ctx.lineWidth = 1;
+    const gridR = 8;
+    const zFloor = -dz / 2;
+    ctx.beginPath();
+    for (let g = -gridR; g <= gridR; g += 2) {
+      const a = proj(g, -gridR, zFloor), b = proj(g, gridR, zFloor);
+      ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]);
+      const c = proj(-gridR, g, zFloor), d = proj(gridR, g, zFloor);
+      ctx.moveTo(c[0], c[1]); ctx.lineTo(d[0], d[1]);
+    }
+    ctx.stroke();
+
+    // Điểm LiDAR xung quanh
+    if (patch?.aroundPts?.length) {
+      ctx.fillStyle = 'rgba(148, 163, 184, 0.48)';
+      for (let i = 0; i < patch.aroundPts.length; i += 3) {
+        const [sx, sy] = proj(patch.aroundPts[i], patch.aroundPts[i + 1], patch.aroundPts[i + 2]);
+        if (sx >= 0 && sx <= W && sy >= 0 && sy <= H) ctx.fillRect(sx - 1, sy - 1, 2, 2);
+      }
+    }
+
+    // 8 đỉnh cuboid (tọa độ cục bộ quanh tâm cuboid, xoay theo yaw)
+    const cyaw = Math.cos(yaw), syaw = Math.sin(yaw);
+    const hx = dx / 2, hy = dy / 2, hz = dz / 2;
+    const localCorners = [
+      [hx, hy, -hz], [-hx, hy, -hz], [-hx, -hy, -hz], [hx, -hy, -hz],
+      [hx, hy, hz], [-hx, hy, hz], [-hx, -hy, hz], [hx, -hy, hz],
+    ];
+    const pts2d = localCorners.map(([lx, ly, lz]) => proj(cyaw * lx - syaw * ly, syaw * lx + cyaw * ly, lz));
+    const otherEdges = [[1, 2], [2, 3], [5, 6], [6, 7], [1, 5], [2, 6], [0, 1], [3, 2], [4, 5], [7, 6]];
+    const frontEdges = [[0, 3], [3, 7], [7, 4], [4, 0]];
+
+    ctx.strokeStyle = '#f97316';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    for (const [i, j] of otherEdges) {
+      ctx.moveTo(pts2d[i][0], pts2d[i][1]);
+      ctx.lineTo(pts2d[j][0], pts2d[j][1]);
+    }
+    ctx.stroke();
+
+    // Mặt đầu xe (đỏ) + mũi tên hướng đầu xe (+x)
+    ctx.strokeStyle = '#ef4444';
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    for (const [i, j] of frontEdges) {
+      ctx.moveTo(pts2d[i][0], pts2d[i][1]);
+      ctx.lineTo(pts2d[j][0], pts2d[j][1]);
+    }
+    ctx.stroke();
+    const o0 = proj(0, 0, 0);
+    const tip = proj(cyaw * (hx + 1.2), syaw * (hx + 1.2), 0);
+    ctx.beginPath();
+    ctx.moveTo(o0[0], o0[1]);
+    ctx.lineTo(tip[0], tip[1]);
+    ctx.stroke();
+
+    // Điểm LiDAR NẰM TRONG cuboid (nổi bật màu xanh ngọc sáng)
+    if (patch?.insidePts?.length) {
+      for (let i = 0; i < patch.insidePts.length; i += 3) {
+        const [sx, sy] = proj(patch.insidePts[i], patch.insidePts[i + 1], patch.insidePts[i + 2]);
+        ctx.fillStyle = '#38bdf8';
+        ctx.beginPath();
+        ctx.arc(sx, sy, 3.6, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#f8fafc';
+        ctx.fillRect(sx - 1, sy - 1, 2, 2);
+      }
+    }
+
+    // Nhãn góc trên
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.82)';
+    ctx.fillRect(10, 10, 215, 24);
+    ctx.strokeStyle = 'rgba(249, 115, 22, 0.55)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(10, 10, 215, 24);
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = 'bold 11px ui-monospace, Consolas, monospace';
+    ctx.textAlign = 'left';
+    const nIn = patch?.insideCount ?? item.details?.points ?? '?';
+    ctx.fillText(`Trong box: ${nIn} điểm · ${isBev ? 'BEV' : 'Kéo để xoay 3D'}`, 18, 26);
+  }
+
+  function closeCompareModal() {
+    $('#qc-compare-modal').hidden = true;
+  }
+
+  function renderCompareModal() {
+    const modal = $('#qc-compare-modal');
+    const sup = cmpState.report?.suppressedBy2d || [];
+    if (!sup.length) { closeCompareModal(); return; }
+    cmpState.idx = Math.max(0, Math.min(cmpState.idx, sup.length - 1));
+    const item = sup[cmpState.idx];
+    const v = item.verification_2d || {};
+    const cub = v.cuboid_3d;
+    const idTxt = item.track_id != null ? `Track #${item.track_id} · Shape #${item.shape_id}` : `Shape #${item.shape_id}`;
+    const confPct = Math.round(Number(v.conf || 0) * 100);
+    const iouStr = Number(v.iou_2d || 0).toFixed(2);
+
+    $('#qc-cmp-sub').textContent = `Frame ${item.frame} · ${item.label} · ${idTxt}`;
+    $('#qc-cmp-counter').textContent = `${cmpState.idx + 1} / ${sup.length}`;
+    $('#qc-cmp-prev').disabled = cmpState.idx === 0;
+    $('#qc-cmp-next').disabled = cmpState.idx >= sup.length - 1;
+    $('#qc-cmp-view-3d').classList.toggle('active', cmpState.mode === '3d');
+    $('#qc-cmp-view-bev').classList.toggle('active', cmpState.mode === 'bev');
+
+    drawLidar3dProofCanvas($('#qc-cmp-3d-canvas'), item);
+    const nIn = v.lidar_patch?.insideCount ?? item.details?.points ?? '?';
+    const dimTxt = cub ? `${cub.size[0].toFixed(1)}×${cub.size[1].toFixed(1)}×${cub.size[2].toFixed(1)} m` : '—';
+    const distTxt = cub?.dist_m != null ? `${cub.dist_m} m` : '—';
+    $('#qc-cmp-3d-meta').innerHTML = `
+      <span><i class="qc-leg-swatch orange"></i>Khung Cuboid 3D (${dimTxt})</span>
+      <span><i class="qc-leg-swatch cyan"></i>Điểm LiDAR trong box: <b>${nIn}</b></span>
+      <span>Cách xe LiDAR: <b>${distTxt}</b></span>`;
+
+    $('#qc-cmp-2d-head').textContent = `2. Ảnh Camera 2D (${v.camera || 'CAM'})`;
+    $('#qc-cmp-iou-pill').textContent = `IoU 2D: ${iouStr}`;
+    const imgEl = $('#qc-cmp-2d-img');
+    imgEl.src = v.wide_data_url || v.crop_data_url || '';
+    $('#qc-cmp-2d-legend').innerHTML = `
+      <span><i class="qc-leg-swatch orange-dash"></i><b>Khung cam (nét đứt)</b> = Cuboid 3D chiếu xuống ảnh 2D</span>
+      <span><i class="qc-leg-swatch green"></i><b>Khung xanh lá</b> = AI YOLO 2D thấy <b>${esc(v.coco_class || 'vật thể')} (${confPct}%)</b></span>`;
+
+    $('#qc-cmp-explain').innerHTML =
+      `Hai khung chồng khít nhau (<b>IoU 2D = ${iouStr}</b>) → chứng minh vật thể <b>có thật trên ảnh 2D</b> dù LiDAR chỉ bắt được ${nIn} điểm, nên cảnh báo ít điểm được bỏ qua.`;
+
+    modal.hidden = false;
+  }
+
+  function openCompareModal(check, report, idx) {
+    cmpState.check = check;
+    cmpState.report = report;
+    cmpState.idx = idx;
+    cmpState.mode = '3d';
+    cmpState.azim = -0.65;
+    cmpState.elev = 0.48;
+    renderCompareModal();
+  }
+
+  $('#qc-cmp-close').onclick = closeCompareModal;
+  $('#qc-cmp-ok').onclick = closeCompareModal;
+  $('#qc-compare-modal').onclick = (e) => {
+    if (e.target === $('#qc-compare-modal')) closeCompareModal();
+  };
+  $('#qc-cmp-prev').onclick = () => { cmpState.idx--; renderCompareModal(); };
+  $('#qc-cmp-next').onclick = () => { cmpState.idx++; renderCompareModal(); };
+  $('#qc-cmp-view-3d').onclick = () => { cmpState.mode = '3d'; renderCompareModal(); };
+  $('#qc-cmp-view-bev').onclick = () => { cmpState.mode = 'bev'; renderCompareModal(); };
+
+  const cmpCanvas = $('#qc-cmp-3d-canvas');
+  cmpCanvas.addEventListener('pointerdown', (e) => {
+    if (cmpState.mode !== '3d') return;
+    cmpState.dragging = true;
+    cmpState.lastX = e.clientX;
+    cmpCanvas.setPointerCapture(e.pointerId);
+  });
+  cmpCanvas.addEventListener('pointermove', (e) => {
+    if (!cmpState.dragging) return;
+    cmpState.azim += (e.clientX - cmpState.lastX) * 0.012;
+    cmpState.lastX = e.clientX;
+    const item = cmpState.report?.suppressedBy2d?.[cmpState.idx];
+    if (item) drawLidar3dProofCanvas(cmpCanvas, item);
+  });
+  cmpCanvas.addEventListener('pointerup', () => { cmpState.dragging = false; });
+  cmpCanvas.addEventListener('pointercancel', () => { cmpState.dragging = false; });
+
+  $('#qc-cmp-inspect').onclick = async () => {
+    const item = cmpState.report?.suppressedBy2d?.[cmpState.idx];
+    const check = cmpState.check;
+    if (!item || !check) return;
+    closeCompareModal();
+    if (check.jobUrl) {
+      const url = new URL(check.jobUrl);
+      url.searchParams.set('frame', String(item.frame));
+      window.open(url.href, '_blank', 'noopener');
+      return;
+    }
+    const res = await bridge('INSPECT', {
+      frame: item.frame, shapeId: item.shape_id, trackId: item.track_id, clientId: item.details?.client_id,
+    });
+    if (res?.ok) {
+      updateCurrentFrame(item.frame);
+      setStatus(res.message || `Đã mở Frame ${item.frame}`, res.focused ? 'ok' : '');
+    }
+  };
+  $('#qc-cmp-restore').onclick = () => {
+    const sup = cmpState.report?.suppressedBy2d;
+    const check = cmpState.check;
+    if (!sup?.length || !check) return;
+    const removed = sup.splice(cmpState.idx, 1)[0];
+    if (!removed) return;
+    const restored = { ...removed };
+    delete restored.verification_2d;
+    cmpState.report.issues.push(restored);
+    cmpState.report.issues = QC.sortIssues(cmpState.report.issues);
+    if (cmpState.report.vision2dStats) cmpState.report.vision2dStats.suppressed = sup.length;
+    reportIndex = null;
+    updateResultControls();
+    renderResults();
+    setCheckStatus(check, `Đã khôi phục lỗi ít điểm ở frame ${restored.frame} về danh sách chính.`, 'ok');
+    if (sup.length) renderCompareModal();
+    else closeCompareModal();
+  };
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !$('#qc-compare-modal').hidden) {
+      e.stopPropagation();
+      closeCompareModal();
+    }
+  }, true);
+
+  function renderVision2dSummary(check, report, container) {
+    const sup = report.suppressedBy2d || [];
+    const warn = report.vision2dWarning || '';
+    const stats = report.vision2dStats;
+    let html = '';
+    if (warn) {
+      html += `<div class="qc-v2d-warn">${esc(warn)}</div>`;
+    }
+    if (sup.length) {
+      const imgsNote = stats ? ` (${stats.imagesInferred} ảnh đã quét)` : '';
+      html += `
+        <details class="qc-v2d-details">
+          <summary>Cam 2D đã xác minh &amp; bỏ qua <b>${sup.length}</b> lỗi ít điểm${imgsNote}</summary>
+          <div class="qc-v2d-bar">
+            <span class="qc-v2d-legend-mini"><i class="qc-leg-swatch orange-dash"></i>Cam = 3D chiếu · <i class="qc-leg-swatch green"></i>Xanh lá = AI 2D phát hiện</span>
+            <button type="button" class="qc-btn primary sm" id="qc-v2d-open-wide">Mở bảng đối chiếu 3D ↔ 2D</button>
+          </div>
+          <div class="qc-v2d-list">
+            ${sup.map((item, idx) => {
+              const v = item.verification_2d || {};
+              const idTxt = item.track_id != null ? `Track #${item.track_id} · Shape #${item.shape_id}` : `Shape #${item.shape_id}`;
+              return `
+                <div class="qc-v2d-item" data-sidx="${idx}">
+                  ${v.crop_data_url ? `<img class="qc-v2d-thumb qc-v2d-compare-trigger" src="${v.crop_data_url}" alt="Crop 2D ${esc(v.camera)}" title="Bấm để mở khung đối chiếu rộng 3D ↔ 2D">` : ''}
+                  <div class="qc-v2d-meta">
+                    <div class="qc-badges">
+                      <span class="qc-badge cls">${esc(item.label)}</span>
+                      <span class="qc-badge id">Frame ${item.frame} · ${esc(idTxt)}</span>
+                      <span class="qc-badge" style="background:#15803d">${esc(v.camera || 'CAM')} · ${esc(v.coco_class || '')} ${(Number(v.conf || 0) * 100).toFixed(0)}%</span>
+                    </div>
+                    <div class="qc-v2d-detail">IoU 2D: <b>${Number(v.iou_2d || 0).toFixed(2)}</b> · ${esc(item.message)}</div>
+                    <div class="qc-issue-actions" style="margin-top:5px">
+                      <button type="button" class="qc-btn primary sm qc-v2d-compare">Đối chiếu 3D ↔ 2D</button>
+                      <button type="button" class="qc-btn sm qc-v2d-inspect">Soi 3D</button>
+                      <button type="button" class="qc-btn sm qc-v2d-restore">Khôi phục lỗi</button>
+                    </div>
+                  </div>
+                </div>`;
+            }).join('')}
+          </div>
+        </details>`;
+    }
+    container.innerHTML = html;
+    const openWideBtn = container.querySelector('#qc-v2d-open-wide');
+    if (openWideBtn) openWideBtn.onclick = () => openCompareModal(check, report, 0);
+    container.querySelectorAll('.qc-v2d-item').forEach((el) => {
+      const idx = Number(el.dataset.sidx);
+      const item = sup[idx];
+      if (!item) return;
+      el.querySelector('.qc-v2d-compare').onclick = () => openCompareModal(check, report, idx);
+      const thumb = el.querySelector('.qc-v2d-compare-trigger');
+      if (thumb) thumb.onclick = () => openCompareModal(check, report, idx);
+      el.querySelector('.qc-v2d-inspect').onclick = async () => {
+        if (check.jobUrl) {
+          const url = new URL(check.jobUrl);
+          url.searchParams.set('frame', String(item.frame));
+          window.open(url.href, '_blank', 'noopener');
+          return;
+        }
+        const res = await bridge('INSPECT', {
+          frame: item.frame, shapeId: item.shape_id, trackId: item.track_id, clientId: item.details?.client_id,
+        });
+        if (res?.ok) {
+          updateCurrentFrame(item.frame);
+          setStatus(res.message || `Đã mở Frame ${item.frame}`, res.focused ? 'ok' : '');
+        }
+      };
+      el.querySelector('.qc-v2d-restore').onclick = () => {
+        const removed = sup.splice(idx, 1)[0];
+        if (!removed) return;
+        const restored = { ...removed };
+        delete restored.verification_2d;
+        report.issues.push(restored);
+        report.issues = QC.sortIssues(report.issues);
+        if (report.vision2dStats) report.vision2dStats.suppressed = sup.length;
+        reportIndex = null;
+        updateResultControls();
+        renderResults();
+        setCheckStatus(check, `Đã khôi phục lỗi ít điểm ở frame ${restored.frame} về danh sách chính.`, 'ok');
+      };
+    });
   }
 
   function lastPage(total, pageSize) {
@@ -1438,14 +1900,18 @@
     $('#pe-select').value = state.activeName;
     $('#qc-active-pill').textContent = state.activeName;
     localStorage.setItem(ACTIVE_KEY, state.activeName);
-    renderFloatingStatus(all[state.activeName]);
+    const active = all[state.activeName];
+    $('#qc-verify-2d').checked = QC.camera2dSettings(active).enabled;
+    renderFloatingStatus(active);
   }
 
   $('#qc-prof-select').onchange = (e) => {
     state.activeName = e.target.value;
     $('#qc-active-pill').textContent = state.activeName;
     localStorage.setItem(ACTIVE_KEY, state.activeName);
-    renderFloatingStatus(getActiveProfile());
+    const active = getActiveProfile();
+    $('#qc-verify-2d').checked = QC.camera2dSettings(active).enabled;
+    renderFloatingStatus(active);
     renderAssumptions();
   };
 
@@ -1528,6 +1994,10 @@
     $('#pe-attr-occ').value = d.attributes.max_occluded_frames ?? 6;
     $('#pe-attr-both').checked = d.attributes.forbid_occluded_and_outside !== false;
     $('#pe-attr-reuse').checked = d.attributes.forbid_track_reuse !== false;
+    const cam2d = QC.camera2dSettings(d);
+    $('#pe-cam2d-on').checked = cam2d.enabled;
+    $('#pe-cam2d-conf').value = cam2d.min_conf;
+    $('#pe-cam2d-iou').value = cam2d.min_iou_2d;
   }
 
   function renderClassTable() {
@@ -1643,6 +2113,18 @@
       forbid_occluded_and_outside: $('#pe-attr-both').checked,
       forbid_track_reuse: $('#pe-attr-reuse').checked,
     };
+    const prevCam2d = QC.camera2dSettings(state.draft);
+    const c2dConf = $('#pe-cam2d-conf').valueAsNumber;
+    const c2dIou = $('#pe-cam2d-iou').valueAsNumber;
+    out.camera_2d_verify = {
+      enabled: $('#pe-cam2d-on').checked,
+      min_conf: Number.isFinite(c2dConf) ? c2dConf : prevCam2d.min_conf,
+      min_iou_2d: Number.isFinite(c2dIou) ? c2dIou : prevCam2d.min_iou_2d,
+      min_box_px: prevCam2d.min_box_px,
+      ...(Array.isArray(state.draft?.camera_2d_verify?.verify_classes)
+        ? { verify_classes: state.draft.camera_2d_verify.verify_classes }
+        : {}),
+    };
     return out;
   }
 
@@ -1725,6 +2207,194 @@
     refreshProfileSelectors();
     loadDraftIntoEditor(state.activeName);
     setStatus(`Đã xóa profile '${name}'`, 'ok');
+  };
+
+  // ---------------- TẠO PROFILE TỰ ĐỘNG TỪ GUIDELINE (AI · GEMINI BYOK + COPY PROMPT)
+  function loadAiSettings() {
+    try {
+      if (chrome?.storage?.local) {
+        chrome.storage.local.get([GEMINI_KEY_STORAGE, GEMINI_MODEL_STORAGE], (items) => {
+          if (items?.[GEMINI_KEY_STORAGE]) $('#ai-gemini-key').value = items[GEMINI_KEY_STORAGE];
+          const savedModel = items?.[GEMINI_MODEL_STORAGE];
+          const sel = $('#ai-gemini-model');
+          if (savedModel && [...sel.options].some((o) => o.value === savedModel)) {
+            sel.value = savedModel;
+          } else {
+            sel.value = GuidelineAI?.DEFAULT_GEMINI_MODEL || 'gemini-3.5-flash-lite';
+          }
+        });
+      }
+    } catch (_) {}
+  }
+  function saveAiSettings() {
+    try {
+      if (chrome?.storage?.local) {
+        chrome.storage.local.set({
+          [GEMINI_KEY_STORAGE]: $('#ai-gemini-key').value.trim(),
+          [GEMINI_MODEL_STORAGE]: $('#ai-gemini-model').value,
+        });
+      }
+    } catch (_) {}
+  }
+  loadAiSettings();
+  $('#ai-gemini-key').onchange = saveAiSettings;
+  $('#ai-gemini-model').onchange = saveAiSettings;
+  $('#ai-key-clear').onclick = () => {
+    $('#ai-gemini-key').value = '';
+    saveAiSettings();
+    setStatus('Đã xóa Gemini API Key khỏi máy.', 'ok');
+  };
+
+  $('#ai-doc-pick').onclick = () => $('#ai-doc-file').click();
+  $('#ai-doc-file').onchange = async (event) => {
+    const file = event.target.files[0];
+    event.target.value = '';
+    if (!file || !GuidelineAI) return;
+    $('#ai-doc-status').textContent = 'Đang đọc tài liệu…';
+    try {
+      state.aiDoc = await GuidelineAI.readGuidelineFile(file, QC.readZip);
+      const kb = Math.max(1, Math.round(state.aiDoc.sizeBytes / 1024));
+      $('#ai-doc-status').textContent = state.aiDoc.isPdf
+        ? `${state.aiDoc.name} (PDF · ${kb} KB)`
+        : `${state.aiDoc.name} (${state.aiDoc.text.length.toLocaleString()} ký tự)`;
+      setStatus(`Đã nạp tài liệu '${state.aiDoc.name}'.`, 'ok');
+    } catch (err) {
+      state.aiDoc = null;
+      $('#ai-doc-status').textContent = 'Lỗi đọc tài liệu';
+      setStatus(`Lỗi đọc file Guideline: ${err.message}`, 'err');
+    }
+  };
+
+  function renderAiReview(result) {
+    state.aiResult = result;
+    const box = $('#ai-review-box');
+    if (!result) {
+      box.hidden = true;
+      box.replaceChildren();
+      return;
+    }
+    const { profile, extractions, errors } = result;
+    const clsCount = Object.keys(profile.classes || {}).length;
+    const grpCount = Object.keys(profile.groups || {}).length;
+    const badgeHtml = errors.length
+      ? `<span class="qc-badge sev-high">Cần chỉnh ${errors.length} lỗi</span>`
+      : `<span class="qc-badge" style="background:#15803d">Hợp lệ 100%</span>`;
+
+    const extRows = (extractions || []).slice(0, 40).map((ex) => {
+      const isDoc = ex.status === 'from_doc';
+      const cls = isDoc ? 'from-doc' : 'assumed';
+      const tag = isDoc ? 'Từ Guideline' : ex.status === 'inferred' ? 'Suy luận' : 'Mặc định';
+      return `
+        <div class="qc-ai-cite ${cls}">
+          <div class="qc-ai-cite-top">
+            <code>${esc(ex.field)}</code>
+            <span class="qc-ai-tag ${cls}">${tag}</span>
+          </div>
+          <div class="qc-ai-cite-val">${esc(ex.value)}</div>
+          ${ex.quote ? `<div class="qc-ai-cite-quote">“${esc(ex.quote)}”</div>` : ''}
+        </div>`;
+    }).join('');
+
+    box.hidden = false;
+    box.innerHTML = `
+      <div class="qc-ai-review-head">
+        <div><b>${esc(profile.profile)}</b> · ${clsCount} class · ${grpCount} nhóm</div>
+        ${badgeHtml}
+      </div>
+      ${errors.length ? `<div class="qc-v2d-warn">${errors.map(esc).join('<br>')}</div>` : ''}
+      ${extRows ? `<div class="qc-ai-cites">${extRows}</div>` : ''}
+      <div class="qc-row" style="margin-top:8px">
+        <button type="button" class="qc-btn primary sm" id="ai-apply-save">Lưu &amp; Mở trong trình sửa</button>
+        <button type="button" class="qc-btn sm" id="ai-export-cli">Xuất JSON cho CLI</button>
+      </div>
+      <div class="qc-disp-note" style="margin-top:6px">
+        Để dùng chung trên Python CLI: chạy <code>python scripts/import_profile.py ${esc(profile.profile)}.json</code>
+      </div>`;
+
+    $('#ai-apply-save').onclick = () => {
+      const errs = QC.validateProfile(profile);
+      if (errs.length) {
+        state.draft = clone(profile);
+        loadDraftIntoEditor(state.activeName);
+        state.draft = clone(profile);
+        $('#pe-name').value = profile.profile;
+        setStatus(`Đã nạp nháp vào trình sửa (cần sửa: ${errs[0]}).`, 'err');
+        return;
+      }
+      state.customs[profile.profile] = clone(profile);
+      saveCustoms();
+      state.activeName = profile.profile;
+      refreshProfileSelectors();
+      loadDraftIntoEditor(profile.profile);
+      renderAssumptions();
+      setStatus(`Đã tạo, lưu & áp dụng profile '${profile.profile}' từ Guideline!`, 'ok');
+    };
+    $('#ai-export-cli').onclick = () => {
+      downloadFile(`${profile.profile}.json`, JSON.stringify(profile, null, 2) + '\n', 'application/json');
+      setStatus(`Đã xuất ${profile.profile}.json — dùng python scripts/import_profile.py để đưa vào CLI.`, 'ok');
+    };
+  }
+
+  $('#ai-run-gemini').onclick = async () => {
+    if (!GuidelineAI) return;
+    if (!state.aiDoc) {
+      setStatus('Hãy chọn file Guideline (.pdf / .docx / .md) trước.', 'err');
+      return;
+    }
+    const apiKey = $('#ai-gemini-key').value.trim();
+    if (!apiKey) {
+      setStatus('Hãy nhập Gemini API Key (hoặc dùng Cách 2: Copy Prompt không cần key).', 'err');
+      return;
+    }
+    saveAiSettings();
+    const btn = $('#ai-run-gemini');
+    btn.disabled = true;
+    setStatus('Đang gửi tài liệu Guideline tới Gemini API để trích xuất Profile…');
+    try {
+      const { text, usedModel } = await GuidelineAI.callGeminiBackground({
+        apiKey,
+        model: $('#ai-gemini-model').value,
+        doc: state.aiDoc,
+      });
+      $('#ai-paste-json').value = text;
+      const result = GuidelineAI.normalizeAiOutput(text, state.aiDoc.name);
+      renderAiReview(result);
+      setStatus(`Gemini (${usedModel}) đã sinh xong profile '${result.profile.profile}' (${Object.keys(result.profile.classes).length} class). Hãy kiểm tra rồi bấm Lưu.`, 'ok');
+    } catch (err) {
+      setStatus(`Lỗi Gemini API: ${err.message}`, 'err');
+    } finally {
+      btn.disabled = false;
+    }
+  };
+
+  $('#ai-copy-prompt').onclick = async () => {
+    if (!GuidelineAI) return;
+    const prompt = GuidelineAI.buildCopyPrompt(state.aiDoc);
+    try {
+      await navigator.clipboard.writeText(prompt);
+      setStatus(
+        state.aiDoc?.isPdf
+          ? `Đã copy Prompt chuẩn! Hãy đính kèm file "${state.aiDoc.name}" + dán Prompt vào ChatGPT/Gemini Web.`
+          : 'Đã copy Prompt chuẩn kèm nội dung Guideline! Dán vào ChatGPT / Gemini / Claude Web rồi dán JSON kết quả vào ô dưới.',
+        'ok',
+      );
+    } catch (_) {
+      $('#ai-paste-json').value = prompt;
+      $('#ai-paste-json').select();
+      setStatus('Không truy cập được clipboard tự động — Prompt đã đặt sẵn trong ô text để bạn Ctrl+C.', '');
+    }
+  };
+
+  $('#ai-parse-paste').onclick = () => {
+    if (!GuidelineAI) return;
+    try {
+      const raw = $('#ai-paste-json').value;
+      const result = GuidelineAI.normalizeAiOutput(raw, state.aiDoc?.name || '');
+      renderAiReview(result);
+      setStatus(`Đã phân tích JSON thành profile '${result.profile.profile}' (${Object.keys(result.profile.classes).length} class).`, result.errors.length ? 'err' : 'ok');
+    } catch (err) {
+      setStatus(`Lỗi phân tích JSON AI: ${err.message}`, 'err');
+    }
   };
 
   // ---------------- tùy chỉnh hiển thị CVAT (Dark Mode + màu chấm 3D cục bộ)
@@ -1838,6 +2508,14 @@
   $('#disp-dist-3d-on').onchange = (e) => updateDisplayPref({ showDistance3d: e.target.checked });
   $('#disp-cam2d-on').onchange = (e) => updateDisplayPref({ showCamera2d: e.target.checked });
 
+  function syncCalibButtons() {
+    const quickBtn = $('#qc-calib-quick-btn');
+    if (quickBtn) {
+      quickBtn.textContent = state.calib ? `Calib ✓ (${state.calibSummary})` : 'Nạp Calib';
+      quickBtn.title = state.calib ? 'Đổi file Camera Calibration JSON' : 'Nạp file *_calib.json cho chiếu 2D và xác minh Cam 2D';
+    }
+  }
+  $('#qc-calib-quick-btn').onclick = () => $('#disp-calib-file').click();
   $('#disp-calib-import').onclick = () => $('#disp-calib-file').click();
   $('#disp-calib-file').onchange = async (event) => {
     const file = event.target.files[0];
@@ -1848,23 +2526,29 @@
       if (!parsed || (!parsed.cameras && !parsed.frames)) {
         throw new Error('File calibration JSON cần có mục "cameras" hoặc "frames".');
       }
-      const res = await bridge('SET_CALIBRATION', parsed);
-      if (!res?.ok) throw new Error(res?.message || 'Không gửi được calibration sang trang CVAT');
+      state.calib = parsed;
+      const frameCount = parsed.frames ? Object.keys(parsed.frames).length : 0;
+      const camCount = parsed.cameras ? Object.keys(parsed.cameras).length : 6;
+      const summary = frameCount > 0 ? `${frameCount}f×${camCount}c` : `${camCount} cam`;
+      state.calibSummary = summary;
+      const fullSummary = frameCount > 0 ? `${frameCount} frame × ${camCount} camera` : `${camCount} camera`;
+      await bridge('SET_CALIBRATION', parsed);
       $('#disp-calib-clear').disabled = false;
-      const summary = res.frames > 0
-        ? `${res.frames} frame × ${res.cameras || 6} camera`
-        : `${res.cameras} camera`;
-      $('#disp-calib-status').textContent = `Đã nạp (${summary})`;
+      $('#disp-calib-status').textContent = `Đã nạp (${fullSummary})`;
+      syncCalibButtons();
       updateDisplayPref({ showCamera2d: true });
-      setStatus(`Đã nạp calibration (${summary}).`, 'ok');
+      setStatus(`Đã nạp calibration (${fullSummary}).`, 'ok');
     } catch (err) {
       setStatus(`Lỗi nhập calibration: ${err.message}`, 'err');
     }
   };
   $('#disp-calib-clear').onclick = async () => {
+    state.calib = null;
+    state.calibSummary = '';
     await bridge('SET_CALIBRATION', null);
     $('#disp-calib-clear').disabled = true;
     $('#disp-calib-status').textContent = 'Chưa có calibration';
+    syncCalibButtons();
     updateDisplayPref({ showCamera2d: false });
     setStatus('Đã gỡ camera calibration.', 'ok');
   };

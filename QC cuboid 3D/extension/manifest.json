@@ -1,8 +1,18 @@
 {
   "manifest_version": 3,
   "name": "QC cuboid 3D cho CVAT",
-  "version": "0.3.0",
-  "description": "Phát hiện lỗi cuboid 3D theo guideline ngay trong CVAT (local & online), hỗ trợ inspect trực tiếp và quản lý profile. Chỉ đọc dữ liệu.",
+  "version": "0.4.0",
+  "description": "Phát hiện lỗi cuboid 3D theo guideline ngay trong CVAT (local & online), xác minh ảnh Cam 2D bằng ONNX và sinh Profile từ Guideline. Chỉ đọc dữ liệu CVAT.",
+  "permissions": ["storage"],
+  "host_permissions": [
+    "https://generativelanguage.googleapis.com/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_security_policy": {
+    "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'"
+  },
   "cross_origin_embedder_policy": { "value": "require-corp" },
   "cross_origin_opener_policy": { "value": "same-origin" },
   "icons": {
@@ -13,22 +23,52 @@
   },
   "content_scripts": [
     {
-      "matches": ["http://localhost:8080/*", "https://cvat.edufun.ai/*"],
+      "matches": [
+        "http://localhost:8080/*",
+        "http://127.0.0.1:8080/*",
+        "https://cvat.edufun.ai/*",
+        "https://app.cvat.ai/*"
+      ],
       "js": ["cvat_bridge.js"],
       "world": "MAIN",
       "run_at": "document_idle"
     },
     {
-      "matches": ["http://localhost:8080/*", "https://cvat.edufun.ai/*"],
+      "matches": [
+        "http://localhost:8080/*",
+        "http://127.0.0.1:8080/*",
+        "https://cvat.edufun.ai/*",
+        "https://app.cvat.ai/*"
+      ],
       "css": ["panel.css"],
-      "js": ["qc_core.js", "qc_lidar_workers.js", "qc_job.js", "content.js", "jobs_menu.js"],
+      "js": [
+        "qc_core.js",
+        "qc_lidar_workers.js",
+        "qc_vision2d_core.js",
+        "qc_vision2d_client.js",
+        "qc_guideline_ai.js",
+        "qc_job.js",
+        "content.js",
+        "jobs_menu.js"
+      ],
       "run_at": "document_idle"
     }
   ],
   "web_accessible_resources": [
     {
-      "resources": ["rules/*.json", "qc_lidar_host.html"],
-      "matches": ["http://localhost:8080/*", "https://cvat.edufun.ai/*"]
+      "resources": [
+        "rules/*.json",
+        "qc_lidar_host.html",
+        "qc_vision2d_host.html",
+        "models/yolo11n.onnx",
+        "vendor/ort/*"
+      ],
+      "matches": [
+        "http://localhost:8080/*",
+        "http://127.0.0.1:8080/*",
+        "https://cvat.edufun.ai/*",
+        "https://app.cvat.ai/*"
+      ]
     }
   ]
 }

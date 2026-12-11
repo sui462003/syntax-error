@@ -348,5 +348,21 @@
     "max_occluded_frames": 30,
     "forbid_occluded_and_outside": false,
     "forbid_track_reuse": false
+  },
+  "camera_2d_verify": {
+    "enabled": false,
+    "min_conf": 0.3,
+    "min_iou_2d": 0.25,
+    "min_box_px": 14,
+    "verify_classes": [
+      "car",
+      "truck",
+      "bus",
+      "trailer",
+      "construction_vehicle",
+      "pedestrian",
+      "bicycle",
+      "motorcycle"
+    ]
   }
 }

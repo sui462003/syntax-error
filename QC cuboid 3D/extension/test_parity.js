@@ -49,9 +49,19 @@ const floating = {};
 const warnings = QC.runChecks([elevated, grounded, missing, sparse], QC.makeRules(legacy), pointClouds, null, null, { floating })
   .filter((i) => i.type === 'floating_box');
 assert.deepStrictEqual(warnings.map((i) => [i.shape_id, i.details.gap_m]), [[51, 0.75]]);
-assert.deepStrictEqual(floating, { enabled: true, total: 4, checked: 2, missingPcd: 1 });
+assert.deepStrictEqual(floating, {
+  enabled: true, total: 4, checked: 2, missingPcd: 1,
+  sunken: { enabled: false, total: 0, checked: 0, missingPcd: 0 },
+});
 assert.equal(QC.checkFloating([elevated], pointClouds, QC.makeRules({ ...legacy, floating: { enabled: false } })).length, 0);
-console.log('OK: box lơ lửng với profile cũ, PCD ASCII, thiếu frame và tắt kiểm tra');
+const sunkenBox = { ...grounded, id: 55, frame: 0, center: [0, 0, 0.3] };
+const sunkenIssues = QC.runChecks(
+  [sunkenBox, grounded],
+  QC.makeRules({ ...legacy, floating: { enabled: false }, sunken: { enabled: true, min_depth_m: 0.2, min_corners: 3 } }),
+  pointClouds,
+).filter((i) => i.type === 'sunken_box');
+assert.deepStrictEqual(sunkenIssues.map((i) => [i.shape_id, i.details.max_penetration_m, i.details.sunken_corners]), [[55, 0.45, 4]]);
+console.log('OK: box lơ lửng & box lún với profile cũ, PCD ASCII, thiếu frame và tắt kiểm tra');
 
 const savedTrack = { ...grounded, frame: 140, track_id: 26185, interpolated: true };
 const current = QC.withLiveFrame([savedTrack], {

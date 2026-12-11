@@ -107,9 +107,43 @@
     }
   }
 
+  function extractLocalLidarPatch(points, box, radiusM = 12, maxPts = 1400) {
+    if (!points || !points.length || !box) return null;
+    const [cx, cy, cz] = box.center;
+    const yaw = box.rot[2] || 0;
+    const cos = Math.cos(yaw), sin = Math.sin(yaw);
+    const hx = box.size[0] / 2, hy = box.size[1] / 2, hz = box.size[2] / 2;
+    const r2 = radiusM * radiusM;
+    const inside = [];
+    const around = [];
+    for (let i = 0; i < points.length; i += 3) {
+      const dx = points[i] - cx, dy = points[i + 1] - cy, dz = points[i + 2] - cz;
+      if (dx * dx + dy * dy > r2 || Math.abs(dz) > 6) continue;
+      const lx = cos * dx + sin * dy;
+      const ly = -sin * dx + cos * dy;
+      if (Math.abs(lx) <= hx && Math.abs(ly) <= hy && Math.abs(dz) <= hz) {
+        inside.push(dx, dy, dz);
+      } else {
+        around.push(dx, dy, dz);
+      }
+    }
+    const maxAround = Math.max(200, maxPts - Math.floor(inside.length / 3));
+    const step = around.length / 3 > maxAround ? Math.ceil((around.length / 3) / maxAround) : 1;
+    const sampled = [];
+    for (let i = 0; i < around.length; i += step * 3) {
+      sampled.push(around[i], around[i + 1], around[i + 2]);
+    }
+    return {
+      insidePts: inside,
+      aroundPts: sampled,
+      insideCount: Math.floor(inside.length / 3),
+      radiusM,
+    };
+  }
+
   async function checkJobLidar({
     getBytes, meta, boxes, floatingBoxes, boxCount, rules, floatingStats,
-    createLidarPool, includeIssue, onProgress, onLidarFrame,
+    createLidarPool, includeIssue, onProgress, onLidarFrame, collectLidarPatches = false,
   }) {
     const { data: profile } = rules;
     const byFrame = new Map();
@@ -139,6 +173,7 @@
       onProgress(activeWorkers ? `${message} · ${activeWorkers} worker` : message);
     }, failures);
     const lidar = { pointIssues: [], floatingIssues: [], sunkenIssues: [] };
+    const lidarPatches = collectLidarPatches ? new Map() : null;
     let hasPointCloud = false;
     let completed = 0;
     Object.assign(floatingStats, { enabled: QC.floatingSettings(profile).enabled, total: 0, checked: 0, missingPcd: 0 });
@@ -173,6 +208,13 @@
           }
         }
         result ??= QC.checkLidarFrame(task, rules);
+        if (lidarPatches && task.points && result.pointIssues?.length) {
+          const boxMap = new Map(task.boxes.map((b) => [b.id, b]));
+          for (const iss of result.pointIssues) {
+            const b = boxMap.get(iss.shape_id);
+            if (b) lidarPatches.set(`${iss.shape_id}|${iss.frame}`, extractLocalLidarPatch(task.points, b));
+          }
+        }
         addResult(result);
         if (onLidarFrame) {
           const pointIssues = includeIssue ? result.pointIssues.filter(includeIssue) : result.pointIssues;
@@ -193,12 +235,15 @@
     } finally {
       pool?.close();
     }
-    return { lidar, hasPointCloud, failures };
+    return { lidar, lidarPatches, hasPointCloud, failures };
   }
 
   async function runJobQc({
     origin, jobId, org, profile, useLidar, readCanvas, framePoses, onProgress = () => {}, onLidarFrame,
     createLidarPool = root.QCLidarWorkers?.createPool,
+    calib = null,
+    useVision2d = false,
+    verifyFewPoints2d = root.QCVision2D?.verifyFewPoints,
   }) {
     const connection = { origin, org };
     const endpoint = `/api/jobs/${jobId}`;
@@ -218,29 +263,67 @@
     const floatingStats = { selectedClientId: snapshot?.selectedClientId };
     const rules = QC.makeRules(profile);
     let lidar;
+    let lidarPatches = null;
     let includeIssue;
     let hasPointCloud = false;
     let failures = [];
+    const v2dEnabled = Boolean(useVision2d || QC.camera2dSettings(profile).enabled);
     if (useLidar && boxCount > 0) {
       if (onLidarFrame && !profile.report_interpolated) includeIssue = QC.keyframeIssueFilter(boxes, annotations);
       const getBytes = (query) => getCvatData(connection, `${endpoint}/data`, { query, binary: true });
-      ({ lidar, hasPointCloud, failures } = await checkJobLidar({
+      ({ lidar, lidarPatches, hasPointCloud, failures } = await checkJobLidar({
         getBytes, meta, boxes, floatingBoxes, boxCount, rules, floatingStats,
         createLidarPool, includeIssue, onProgress, onLidarFrame,
+        collectLidarPatches: v2dEnabled && Boolean(calib),
       }));
     }
 
     onProgress('Đang tổng hợp kết quả QC…');
-    const issues = QC.runChecks(boxes, rules, null, annotations, labels, {
+    let issues = QC.runChecks(boxes, rules, null, annotations, labels, {
       floating: floatingStats, floatingBoxes, lidar, includeIssue,
       headingIssues: QC.checkTrackHeading(boxes, rules, annotations, framePoses),
     });
+
+    let suppressedBy2d = [];
+    let vision2dStats = null;
+    let vision2dWarning = '';
+    if (v2dEnabled && useLidar && boxCount > 0) {
+      if (!calib) {
+        vision2dWarning = 'Chưa nạp file Calibration JSON (vào Cài đặt → Hiển thị CVAT để nạp *_calib.json).';
+      } else if (verifyFewPoints2d) {
+        try {
+          const getContextImages = (frame) => getCvatData(connection, `${endpoint}/data`, {
+            query: { type: 'context_image', quality: 'original', number: frame },
+            binary: true,
+          });
+          const verified = await verifyFewPoints2d({
+            issues,
+            boxes,
+            rules,
+            calib,
+            getContextImages,
+            lidarPatches,
+            settingsOverride: { enabled: true },
+            onProgress,
+          });
+          issues = verified.issues;
+          suppressedBy2d = verified.suppressed || [];
+          vision2dStats = verified.stats || null;
+        } catch (err) {
+          vision2dWarning = `Xác minh ảnh 2D gặp lỗi: ${err.message}`;
+        }
+      }
+    }
+
     const report = {
       jobId,
       profile: profile.profile,
       boxCount,
       hasPointCloud,
       issues,
+      suppressedBy2d,
+      vision2dStats,
+      vision2dWarning,
     };
     const canvasFrame = canvas?.ok ? canvas.frame : null;
     return { report, snapshot, canvasFrame, floatingStats, pointCloudFailures: failures };

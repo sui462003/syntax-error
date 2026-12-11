@@ -243,5 +243,101 @@ class Reports(unittest.TestCase):
             self.assertIn("Heading Accuracy", bm_text)
 
 
+class Vision2DAndProfiles(unittest.TestCase):
+    def test_camera_2d_verify_default_off_and_validation(self):
+        from qccuboid.rules import camera_2d_settings, list_profiles, validate_profile
+
+        for name in list_profiles():
+            r = Rules.load(name)
+            self.assertFalse(camera_2d_settings(r)["enabled"], f"Profile {name} phải mặc định tắt camera_2d_verify")
+
+        bad = dict(RULES_DEFAULT.data)
+        bad["camera_2d_verify"] = {"enabled": "yes", "min_conf": 2.0, "min_iou_2d": -0.1}
+        errs = validate_profile(bad)
+        self.assertGreaterEqual(len(errs), 3)
+
+    def test_vision2d_projection_decode_and_verify(self):
+        from qccuboid.checkers import Issue
+        from qccuboid.vision2d import (
+            DEFAULT_MODEL_PATH,
+            compatible_coco_ids,
+            decode_yolo_output,
+            project_cuboid_to_cameras,
+            verify_few_points_issues,
+        )
+
+        self.assertTrue(DEFAULT_MODEL_PATH.is_file(), "Thiếu file extension/models/yolo11n.onnx dùng chung")
+        self.assertEqual(compatible_coco_ids("car", True), {2, 5, 7})
+        self.assertEqual(compatible_coco_ids("pedestrian", False), {0})
+        self.assertEqual(compatible_coco_ids("traffic_cone", False), set())
+
+        # Camera hướng dọc +x LiDAR (trục z_cam = x_lidar, x_cam = -y_lidar, y_cam = -z_lidar)
+        calib = {
+            "cameras": {
+                "CAM_FRONT": {
+                    "width": 1600,
+                    "height": 900,
+                    "intrinsic": [[1200.0, 0.0, 800.0], [0.0, 1200.0, 450.0], [0.0, 0.0, 1.0]],
+                    "extrinsic": [
+                        [0.0, -1.0, 0.0, 0.0],
+                        [0.0, 0.0, -1.0, 0.0],
+                        [1.0, 0.0, 0.0, 0.0],
+                        [0.0, 0.0, 0.0, 1.0],
+                    ],
+                }
+            }
+        }
+        car_box = box(10, (20.0, 0.0, 0.0), size=(4.5, 1.9, 1.6), label="car", frame=0)
+        ghost_box = box(11, (20.0, -8.0, 0.0), size=(4.5, 1.9, 1.6), label="car", frame=0)
+        cone_box = box(12, (15.0, 0.0, 0.0), size=(0.5, 0.5, 0.8), label="traffic_cone", frame=0)
+
+        projs = project_cuboid_to_cameras(car_box, calib)
+        self.assertEqual(len(projs), 1)
+        self.assertEqual(projs[0]["camera"], "CAM_FRONT")
+        p_bbox = projs[0]["bbox"]
+
+        # Test decode_yolo_output với tensor giả lập [1, 84, 8400]
+        raw = np.zeros((1, 84, 8400), dtype=np.float32)
+        raw[0, 0, 5] = 320.0
+        raw[0, 1, 5] = 320.0
+        raw[0, 2, 5] = 100.0
+        raw[0, 3, 5] = 80.0
+        raw[0, 4 + 2, 5] = 0.88
+        dets = decode_yolo_output(raw, 1600, 900, scale=0.4, pad_x=0, pad_y=140, min_conf=0.3)
+        self.assertEqual(len(dets), 1)
+        self.assertEqual(dets[0]["cls_name"], "car")
+
+        class StubDetector:
+            def detect_bytes(self, img_bytes, min_conf=0.3, nms_iou=0.45):
+                return [{"cls_id": 2, "cls_name": "car", "conf": 0.82, "bbox": p_bbox}]
+
+        issues = [
+            Issue(type="few_points", severity="medium", frame=0, shape_id=10, track_id=None, label="car", message="ít điểm", details={"points": 2, "min_points": 5}),
+            Issue(type="few_points", severity="high", frame=0, shape_id=13, track_id=None, label="car", message="0 điểm", details={"points": 0, "min_points": 5}),
+            Issue(type="few_points", severity="medium", frame=0, shape_id=11, track_id=None, label="car", message="hộp ma", details={"points": 1, "min_points": 5}),
+            Issue(type="few_points", severity="medium", frame=0, shape_id=12, track_id=None, label="traffic_cone", message="cone", details={"points": 1, "min_points": 3}),
+        ]
+        zero_pt_car = box(13, (20.0, 0.0, 0.0), size=(4.5, 1.9, 1.6), label="car", frame=0)
+        all_boxes = [car_box, zero_pt_car, ghost_box, cone_box]
+        # Mặc định tắt -> không bỏ qua lỗi nào
+        kept_off, sup_off, _ = verify_few_points_issues(
+            issues, all_boxes, RULES_DEFAULT, calib,
+            lambda f: {"CAM_FRONT": b"fake"}, detector=StubDetector(),
+        )
+        self.assertEqual(len(kept_off), 4)
+        self.assertEqual(len(sup_off), 0)
+
+        # Khi bật -> chỉ bỏ qua car_box (#10, 2 điểm); giữ nguyên zero_pt_car (#13, 0 điểm / high), ghost_box (#11) và traffic_cone (#12)
+        kept_on, sup_on, stats = verify_few_points_issues(
+            issues, all_boxes, RULES_DEFAULT, calib,
+            lambda f: {"CAM_FRONT": b"fake"}, detector=StubDetector(),
+            settings_override={"enabled": True},
+        )
+        self.assertEqual([i.shape_id for i in kept_on], [13, 11, 12])
+        self.assertEqual(len(sup_on), 1)
+        self.assertEqual(sup_on[0]["shape_id"], 10)
+        self.assertEqual(stats["suppressed"], 1)
+
+
 if __name__ == "__main__":
     unittest.main()

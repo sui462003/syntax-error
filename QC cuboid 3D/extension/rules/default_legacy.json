@@ -43,5 +43,12 @@
     "flip_angle_deg": 150,
     "ego_motion": "median",
     "vehicle_only": true
+  },
+  "camera_2d_verify": {
+    "enabled": false,
+    "min_conf": 0.3,
+    "min_iou_2d": 0.25,
+    "min_box_px": 14,
+    "verify_classes": ["car", "truck", "bus", "trailer", "construction_vehicle", "pedestrian", "bicycle", "motorcycle"]
   }
 }

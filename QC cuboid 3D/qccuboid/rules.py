@@ -9,6 +9,22 @@ RULES_DIR = Path(__file__).resolve().parent.parent / "rules"
 DEFAULT_FLOATING_GAP_M = 0.35
 DEFAULT_SUNKEN_DEPTH_M = 0.20
 DEFAULT_SUNKEN_CORNERS = 3
+DEFAULT_CAM2D_MIN_CONF = 0.30
+DEFAULT_CAM2D_MIN_IOU = 0.25
+DEFAULT_CAM2D_MIN_BOX_PX = 14
+
+
+def camera_2d_settings(profile: dict | Rules | None) -> dict:
+    data = profile.data if isinstance(profile, Rules) else (profile or {})
+    cfg = data.get("camera_2d_verify") or {}
+    verify_classes = cfg.get("verify_classes")
+    return {
+        "enabled": cfg.get("enabled") is True,
+        "min_conf": float(cfg.get("min_conf", DEFAULT_CAM2D_MIN_CONF)),
+        "min_iou_2d": float(cfg.get("min_iou_2d", DEFAULT_CAM2D_MIN_IOU)),
+        "min_box_px": int(cfg.get("min_box_px", DEFAULT_CAM2D_MIN_BOX_PX)),
+        "verify_classes": [norm(c) for c in verify_classes] if isinstance(verify_classes, list) else None,
+    }
 
 
 def norm(name: str) -> str:
@@ -119,4 +135,23 @@ def validate_profile(d: dict) -> list[str]:
             corners = cfg.get("min_corners", DEFAULT_SUNKEN_CORNERS)
             if not isinstance(corners, int) or isinstance(corners, bool) or not 1 <= corners <= 4:
                 e.append("sunken.min_corners phải là số nguyên từ 1 đến 4")
+    if "camera_2d_verify" in d:
+        cfg = d["camera_2d_verify"]
+        if not isinstance(cfg, dict):
+            e.append("camera_2d_verify phải là object JSON")
+        else:
+            if "enabled" in cfg and not isinstance(cfg["enabled"], bool):
+                e.append("camera_2d_verify.enabled phải là true hoặc false")
+            mc = cfg.get("min_conf", DEFAULT_CAM2D_MIN_CONF)
+            if not isinstance(mc, (int, float)) or isinstance(mc, bool) or not math.isfinite(mc) or not (0.05 <= mc <= 1.0):
+                e.append("camera_2d_verify.min_conf phải nằm trong [0.05, 1.0]")
+            mi = cfg.get("min_iou_2d", DEFAULT_CAM2D_MIN_IOU)
+            if not isinstance(mi, (int, float)) or isinstance(mi, bool) or not math.isfinite(mi) or not (0.0 <= mi <= 1.0):
+                e.append("camera_2d_verify.min_iou_2d phải nằm trong [0.0, 1.0]")
+            mp = cfg.get("min_box_px", DEFAULT_CAM2D_MIN_BOX_PX)
+            if not isinstance(mp, (int, float)) or isinstance(mp, bool) or not math.isfinite(mp) or mp < 1:
+                e.append("camera_2d_verify.min_box_px phải là số ≥ 1")
+            vc = cfg.get("verify_classes")
+            if vc is not None and not (isinstance(vc, list) and all(isinstance(x, str) for x in vc)):
+                e.append("camera_2d_verify.verify_classes phải là mảng tên class")
     return e

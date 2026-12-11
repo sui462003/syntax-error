@@ -47,6 +47,13 @@
   },
   "trajectory": {"enabled": true},
   "attributes": {"enabled": true, "max_occluded_frames": 6, "forbid_occluded_and_outside": true, "forbid_track_reuse": true},
+  "camera_2d_verify": {
+    "enabled": false,
+    "min_conf": 0.3,
+    "min_iou_2d": 0.25,
+    "min_box_px": 14,
+    "verify_classes": ["car", "van", "truck", "bus", "special_vehicle", "pedestrian", "two_wheels"]
+  },
   "assumptions": [
     "min_points (ngưỡng điểm LiDAR tối thiểu theo class) không có trong guideline: guideline chỉ nói vẫn vẽ nếu thấy ≥15–20% thể tích. Giá trị là ước lượng.",
     "max_speed_mps (tốc độ tối đa theo class) không có trong guideline: guideline chỉ yêu cầu quỹ đạo hợp lý qua mỗi 0,5 s.",

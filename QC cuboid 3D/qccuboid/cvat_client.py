@@ -7,6 +7,7 @@ import time
 import requests
 
 from .pcd import read_chunk_zip
+from .vision2d import parse_context_image_payload
 
 
 class CvatClient:
@@ -79,6 +80,20 @@ class CvatClient:
             for k, (_, pts) in enumerate(read_chunk_zip(r.content)):
                 out[start + idx * cs + k] = pts
         return out
+
+    def context_images(self, job_id: int, frame: int) -> dict[str, bytes]:
+        """Tải ảnh camera 2D (related/context images) của một frame từ CVAT (chỉ đọc)."""
+        for _ in range(30):
+            r = self._get(
+                f"/api/jobs/{job_id}/data",
+                type="context_image",
+                quality="original",
+                number=frame,
+            )
+            if r.status_code == 200:
+                return parse_context_image_payload(r.content)
+            time.sleep(2)
+        raise TimeoutError(f"CVAT chưa chuẩn bị xong context_image cho frame {frame}")
 
 
 def _load_dotenv(path: str = ".env"):

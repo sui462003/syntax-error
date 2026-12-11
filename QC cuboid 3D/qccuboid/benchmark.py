@@ -226,16 +226,36 @@ def rework_simulation(n_errors: int, tool_recall: float, p_review=0.5, trials=20
             "note": "Số liệu mô phỏng. Cần thay bằng số vòng thật đo trong pilot."}
 
 
-def run_benchmark(gt, points_by_frame, rules: Rules, seeds=5, rate=0.08, p_review=0.5, errors_per_job=10, frame_poses=None) -> dict:
+def run_benchmark(
+    gt,
+    points_by_frame,
+    rules: Rules,
+    seeds=5,
+    rate=0.08,
+    p_review=0.5,
+    errors_per_job=10,
+    frame_poses=None,
+    verify_2d_fn=None,
+) -> dict:
     gt_kf = [b for b in gt if not b.interpolated]
     if not gt_kf:
         raise ValueError("Không có cuboid nào để chạy benchmark (job rỗng). Hãy gán nhãn trước hoặc chạy với --demo.")
-    preexisting = [i for i in run_checks(gt_kf, rules, points_by_frame, frame_poses=frame_poses) if i.type in TYPES]
+    gt_issues_raw = run_checks(gt_kf, rules, points_by_frame, frame_poses=frame_poses)
+    gt_few_before = sum(1 for i in gt_issues_raw if i.type == FEW_POINTS)
+    gt_suppressed = 0
+    if verify_2d_fn is not None:
+        gt_issues_raw, gt_sup, _ = verify_2d_fn(gt_issues_raw, gt_kf)
+        gt_suppressed = len(gt_sup)
+    preexisting = [i for i in gt_issues_raw if i.type in TYPES]
     runs = []
+    seed_suppressed = []
     for s in range(seeds):
         rng = np.random.default_rng(1000 + s)
         corrupted, truth = inject_errors(gt_kf, rules, rng, rate, with_points=points_by_frame is not None)
         issues = run_checks(corrupted, rules, points_by_frame, frame_poses=frame_poses)
+        if verify_2d_fn is not None:
+            issues, sup, _ = verify_2d_fn(issues, corrupted)
+            seed_suppressed.append(len(sup))
         runs.append(evaluate(gt_kf, corrupted, truth, issues))
 
     def avg(get):
@@ -244,6 +264,14 @@ def run_benchmark(gt, points_by_frame, rules: Rules, seeds=5, rate=0.08, p_revie
 
     summary = {"seeds": seeds, "injection_rate": rate, "gt_preexisting_issues": len(preexisting),
                "detection": {}, "iou3d": {}, "heading_accuracy": {}}
+    if verify_2d_fn is not None:
+        summary["vision_2d"] = {
+            "enabled": True,
+            "gt_few_points_before": gt_few_before,
+            "gt_few_points_after": gt_few_before - gt_suppressed,
+            "gt_suppressed": gt_suppressed,
+            "mean_suppressed_per_seed": float(np.mean(seed_suppressed)) if seed_suppressed else 0.0,
+        }
     for t in TYPES:
         summary["detection"][t] = {k: avg(lambda r: r["detection"][t][k]) for k in ("recall", "precision_strict")}
         summary["detection"][t]["injected_total"] = sum(r["detection"][t]["injected"] for r in runs)
