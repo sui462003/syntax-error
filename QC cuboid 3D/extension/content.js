@@ -850,7 +850,13 @@
   });
 
   // ---------------- chạy QC
-  $('#qc-org').value = new URL(location.href).searchParams.get('org') || localStorage.getItem('qc_org') || '';
+  const orgInput = $('#qc-org');
+  orgInput.value = new URL(location.href).searchParams.get('org') || localStorage.getItem('qc_org') || '';
+  orgInput.addEventListener('input', () => {
+    const org = orgInput.value.trim();
+    if (org) localStorage.setItem('qc_org', org);
+    else localStorage.removeItem('qc_org');
+  });
   $('#qc-pcd').onchange = () => renderFloatingStatus(getActiveProfile());
 
   function createCheck(jobId, jobUrl = null) {
@@ -1006,6 +1012,7 @@
 
       const org = jobUrl?.searchParams.get('org') || $('#qc-org').value.trim();
       if (org) localStorage.setItem('qc_org', org);
+      else localStorage.removeItem('qc_org');
       const useGroundGeometry = QC.floatingSettings(profile).enabled || QC.sunkenSettings(profile).enabled;
       const readCanvas = jobUrl
         ? undefined
