@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>QC CUBOID 3D [N2-04C] — Demo Presentation</title>
+  <title>QC CUBOID 3D [N2-04C] v0.4.0 — Demo Presentation</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet" />
@@ -53,7 +53,6 @@
       flex-direction: column;
     }
 
-    /* Top HUD */
     .hud {
       height: 44px;
       background: var(--bg-deep);
@@ -75,16 +74,15 @@
     .pip.active { background: var(--amber); border-color: var(--amber); }
     .pip.done { background: var(--sage); border-color: var(--sage); }
 
-    /* Slides */
     .slides { position: relative; flex: 1; overflow: hidden; }
     .slide {
       position: absolute;
       inset: 0;
-      padding: 28px 36px 54px;
+      padding: 24px 34px 50px;
       display: none;
       flex-direction: column;
       justify-content: center;
-      gap: 18px;
+      gap: 15px;
       background-image:
         linear-gradient(to right, rgba(255,255,255,0.025) 1px, transparent 1px),
         linear-gradient(to bottom, rgba(255,255,255,0.025) 1px, transparent 1px);
@@ -92,65 +90,57 @@
     }
     .slide.active { display: flex; }
 
-    /* Typography & Boxes */
     .eyebrow {
       font-family: var(--font-pixel);
-      font-size: 12px;
+      font-size: 11.5px;
       color: var(--amber);
-      letter-spacing: 0.06em;
+      letter-spacing: 0.05em;
     }
-    h1 { font-size: 46px; font-weight: 700; color: var(--amber); line-height: 1.15; }
-    h2 { font-size: 26px; font-weight: 700; color: var(--ink); line-height: 1.25; }
-    .sub { font-size: 16px; color: var(--ink-dim); line-height: 1.5; }
+    h1 { font-size: 44px; font-weight: 700; color: var(--amber); line-height: 1.15; }
+    h2 { font-size: 24px; font-weight: 700; color: var(--ink); line-height: 1.25; }
+    .sub { font-size: 15px; color: var(--ink-dim); line-height: 1.5; }
 
     .px-box {
       background: var(--panel);
       border: 2px solid var(--border);
       box-shadow: 5px 5px 0 var(--shadow);
-      padding: 16px 20px;
+      padding: 14px 18px;
     }
     .px-box.amber { border-color: var(--amber); }
     .px-box.sage { border-color: var(--sage); }
     .px-box.brick { border-color: var(--brick); }
 
-    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
-    .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; }
-    .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 14px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
 
-    .kpi-val {
-      font-family: var(--font-pixel);
-      font-size: 32px;
-      margin: 6px 0 4px;
-    }
+    .kpi-val { font-family: var(--font-pixel); font-size: 28px; margin: 5px 0 3px; }
     .kpi-val.sage { color: var(--sage); }
     .kpi-val.amber { color: var(--amber); }
     .kpi-val.brick { color: var(--brick); }
-    .kpi-lbl { font-size: 13px; color: var(--ink-dim); line-height: 1.4; }
+    .kpi-lbl { font-size: 12.5px; color: var(--ink-dim); line-height: 1.38; }
 
     table {
       width: 100%;
       border-collapse: collapse;
-      font-size: 13.5px;
+      font-size: 12.5px;
       background: var(--bg-deep);
     }
     th, td {
       border: 1px solid var(--border);
-      padding: 8px 11px;
+      padding: 7px 10px;
       text-align: left;
     }
-    th {
-      background: var(--panel-2);
-      color: var(--amber);
-      font-weight: 600;
-    }
+    th { background: var(--panel-2); color: var(--amber); font-weight: 600; }
     td.num, th.num { text-align: right; }
     .good { color: var(--sage); font-weight: 700; }
     .hl { color: var(--amber); font-weight: 700; }
+    .bad { color: var(--brick); font-weight: 700; }
 
     .badge {
       display: inline-block;
       font-family: var(--font-pixel);
-      font-size: 11px;
+      font-size: 10.5px;
       padding: 4px 10px;
       background: var(--bg-deep);
       border: 2px solid var(--border-light);
@@ -158,14 +148,24 @@
     }
     .badge.sage { border-color: var(--sage); color: var(--sage); }
     .badge.amber { border-color: var(--amber); color: var(--amber); }
+    .badge.brick { border-color: var(--brick); color: var(--brick); }
 
-    /* Bar visual */
-    .bar-row { margin: 8px 0; }
-    .bar-head { display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 4px; }
-    .bar-track { height: 16px; background: var(--bg-deep); border: 2px solid var(--border); position: relative; }
-    .bar-fill { height: 100%; }
+    /* Pipeline arrows */
+    .pipeline {
+      display: grid;
+      grid-template-columns: 1fr 22px 1fr 22px 1fr 22px 1fr;
+      align-items: stretch;
+      gap: 6px;
+    }
+    .pipe-arrow {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--font-pixel);
+      font-size: 18px;
+      color: var(--amber);
+    }
 
-    /* Video container */
     .video-wrap {
       flex: 1;
       display: flex;
@@ -177,14 +177,8 @@
       overflow: hidden;
       min-height: 0;
     }
-    .video-wrap video {
-      width: 100%;
-      height: 100%;
-      object-fit: contain;
-      background: #0B0C0F;
-    }
+    .video-wrap video { width: 100%; height: 100%; object-fit: contain; background: #0B0C0F; }
 
-    /* Footer controls */
     .footer {
       position: absolute;
       bottom: 0; left: 0; right: 0;
@@ -213,30 +207,31 @@
     .btn:active { transform: translate(2px, 2px); box-shadow: none; }
     .btn:hover { border-color: var(--amber); color: var(--amber); }
 
-    ul.clean { list-style: none; display: flex; flex-direction: column; gap: 8px; font-size: 14px; line-height: 1.45; }
+    ul.clean { list-style: none; display: flex; flex-direction: column; gap: 7px; font-size: 13px; line-height: 1.42; }
     ul.clean li::before { content: "▸ "; color: var(--amber); font-weight: 700; }
+    code { color: var(--amber); font-size: 0.94em; }
   </style>
 </head>
 <body>
   <div class="deck">
     <div class="hud">
-      <div><span class="hud-tag">N2-04C</span> // QC CUBOID 3D — DEMO DECK</div>
+      <div><span class="hud-tag">N2-04C</span> // QC CUBOID 3D v0.4.0 — DEMO DECK</div>
       <div class="hud-right">
         <div class="pips" id="pips"></div>
-        <span id="counter">01 / 06</span>
+        <span id="counter">01 / 08</span>
       </div>
     </div>
 
     <div class="slides">
       <!-- SLIDE 1: TITLE & TEAM -->
       <section class="slide active" data-title="GIỚI THIỆU">
-        <div class="eyebrow">STAGE 01 // DE TAI N2-04C — QUALITY CONTROL CHECK</div>
+        <div class="eyebrow">STAGE 01 // DE TAI N2-04C — QUALITY CONTROL CHECK (v0.4.0)</div>
         <h1>QC CUBOID 3D CHO CVAT</h1>
         <p class="sub">
-          Hệ thống kiểm soát chất lượng nhãn 3D LiDAR tự động (<strong>Chrome Extension chỉ đọc GET</strong> + <strong>Python CLI</strong>)<br />
-          Đồng bộ 100% qua <code>rules/*.json</code> • 10 bộ kiểm tra • 4 Web Worker xử lý LiDAR song song.
+          Hệ thống QC nhãn 3D LiDAR toàn diện: <strong>Chrome Extension chỉ đọc GET</strong> + <strong>Python CLI</strong> đồng bộ 100%.<br />
+          Tích hợp <strong>10 bộ kiểm tra</strong> • <strong>Xác minh Cam 2D bằng YOLO ONNX cục bộ</strong> • <strong>Tự sinh Profile từ PDF/DOCX</strong>.
         </p>
-        <div class="grid-3" style="margin-top: 8px;">
+        <div class="grid-3" style="margin-top: 6px;">
           <div class="px-box amber">
             <div class="eyebrow">CORE DEV (LOGIC &amp; UI)</div>
             <div style="margin-top: 8px; font-size: 15px; font-weight: 600;">Nguyễn Viết Tiến<br />Nguyễn Minh Đức</div>
@@ -246,15 +241,15 @@
             <div style="margin-top: 8px; font-size: 15px; font-weight: 600;">Phạm Lâm Anh (Tiêm lỗi &amp; UX)<br />Phạm Thanh Tùng (A/B Rework)</div>
           </div>
           <div class="px-box">
-            <div class="eyebrow">BENCHMARK &amp; TUNING</div>
-            <div style="margin-top: 8px; font-size: 15px; font-weight: 600;">Lâm Trung Hiếu<br /><span style="font-size: 13px; color: var(--ink-dim); font-weight: 400;">2.410 cuboid • 10 seeds</span></div>
+            <div class="eyebrow">BENCHMARK ĐA DATASET</div>
+            <div style="margin-top: 8px; font-size: 15px; font-weight: 600;">Lâm Trung Hiếu &amp; Nhóm<br /><span style="font-size: 12.5px; color: var(--ink-dim); font-weight: 400;">3.894 cuboid • 3 bộ dữ liệu chuẩn</span></div>
           </div>
         </div>
-        <div style="display: flex; gap: 10px; margin-top: 4px;">
-          <span class="badge sage">GET ONLY • AN TOAN</span>
-          <span class="badge amber">10 BO KIEM TRA</span>
-          <span class="badge">4 WEB WORKER LIDAR</span>
-          <span class="badge sage">100% TEST PASS</span>
+        <div style="display: flex; flex-wrap: wrap; gap: 10px; margin-top: 4px;">
+          <span class="badge sage">GET ONLY • LOCAL / EDUFUN / CLOUD</span>
+          <span class="badge amber">YOLO11N ONNX TRONG TRINH DUYET</span>
+          <span class="badge">GUIDELINE PDF/DOCX → JSON</span>
+          <span class="badge sage">18 PY • 102 PARITY • 18 JS PASS</span>
         </div>
       </section>
 
@@ -265,19 +260,14 @@
             <div class="eyebrow" id="s2Eyebrow">STAGE 02 // BỐI CẢNH &amp; GIẢI PHÁP (01:32)</div>
             <h2 id="s2Title">Câu chuyện thực tế: Annotator 3D ↔ QC Reviewer</h2>
           </div>
-          <div style="display: flex; gap: 8px; align-items: center;">
-            <button class="btn" id="backupToggleBtn" style="border-color: var(--amber); color: var(--amber);">⚡ DỰ PHÒNG: SLIDE THAY VIDEO</button>
-          </div>
+          <button class="btn" id="backupToggleBtn" style="border-color: var(--amber); color: var(--amber);">Video không hoạt động?</button>
         </div>
 
-        <!-- Mode A: Video -->
         <div class="video-wrap" id="videoModeWrap">
           <video id="introVideo" src="demo_intro_8bit.mp4" controls preload="metadata"></video>
         </div>
 
-        <!-- Mode B: Backup 2-step mini-slides (Problem -> Solution) -->
         <div id="backupModeWrap" style="display: none; flex: 1; flex-direction: column; justify-content: space-between; gap: 14px;">
-          <!-- Backup Step 1: Problem -->
           <div id="backupStep1" style="display: flex; flex-direction: column; gap: 14px; flex: 1; justify-content: center;">
             <div class="grid-2">
               <div class="px-box brick">
@@ -287,51 +277,46 @@
                   <li><code>bad_size</code>: Kích thước <code>L × W × H</code> phi lý theo class.</li>
                   <li><code>overlap</code>: Hai cuboid chồng nhau quá ngưỡng <code>IoU 3D</code>.</li>
                   <li><code>heading</code>: Ngược mũi tên đỏ (<code>+x</code>) 180° — IoU vẫn cao nhưng AI học sai hướng!</li>
-                  <li><code>floating_box</code>: Nhìn từ trên xuống rất đẹp nhưng đáy hộp hở mặt đường <code>&gt; 0.35 m</code>.</li>
+                  <li><code>floating_box</code>: Nhìn từ trên xuống đẹp nhưng đáy hộp hở mặt đường <code>&gt; 0.35 m</code>.</li>
                 </ul>
               </div>
               <div class="px-box amber">
                 <div class="eyebrow">HẬU QUẢ &amp; RÀO CẢN THỰC TẾ</div>
                 <ul class="clean" style="margin-top: 10px;">
                   <li><strong>Vòng lặp Rework tốn thời gian:</strong> Annotator nộp bài → QC soi bằng mắt sót/trả lại nhiều vòng.</li>
-                  <li><strong>Quá tải trí nhớ Guideline V1:</strong> 8 class, bảng kích thước ±5%/±10%, tầm xa 30–50m, đồng nhất track ±5%.</li>
-                  <li><strong>Hạn chế trên CVAT online:</strong> Dự án thực tế bị khóa quyền export/import → không chạy được script ngoài.</li>
+                  <li><strong>Quá tải trí nhớ Guideline:</strong> Nhớ bảng kích thước, phạm vi, đồng nhất track ±5%.</li>
+                  <li><strong>Hạn chế trên CVAT online/Cloud:</strong> Khóa quyền export/import → không chạy được script ngoài.</li>
                 </ul>
               </div>
             </div>
           </div>
 
-          <!-- Backup Step 2: Solution -->
           <div id="backupStep2" style="display: none; flex-direction: column; gap: 14px; flex: 1; justify-content: center;">
             <div class="grid-3">
               <div class="px-box sage">
                 <div class="eyebrow" style="color: var(--sage);">01. CHỈ ĐỌC (GET ONLY)</div>
                 <ul class="clean" style="margin-top: 10px;">
-                  <li>Chạy trực tiếp trên trình duyệt CVAT.</li>
-                  <li>Tuyệt đối không sửa annotation hay gửi dữ liệu ra ngoài.</li>
-                  <li>Hoạt động tốt trên cả CVAT local &amp; online.</li>
+                  <li>Chạy trực tiếp trên CVAT local, edufun &amp; <code>app.cvat.ai</code>.</li>
+                  <li>Tuyệt đối không sửa annotation hay gửi dữ liệu CVAT ra ngoài.</li>
                 </ul>
               </div>
               <div class="px-box amber">
-                <div class="eyebrow">02. 10 BỘ KIỂM TRA ĐỒNG BỘ</div>
+                <div class="eyebrow">02. 10 CHECKS + YOLO 2D</div>
                 <ul class="clean" style="margin-top: 10px;">
-                  <li>4 lỗi lõi N2-04C + <code>floating_box</code> + 5 luật Guideline V1.</li>
-                  <li>Dùng chung 1 bộ luật <code>rules/*.json</code> cho Extension &amp; Python CLI.</li>
-                  <li>Khớp kết quả <strong>100%</strong> (102/102 parity).</li>
+                  <li>4 lỗi lõi + <code>floating_box</code> + 5 luật Guideline V1.</li>
+                  <li>Xác minh <code>few_points</code> bằng <code>yolo11n.onnx</code> ngay trên trình duyệt.</li>
                 </ul>
               </div>
               <div class="px-box sage">
-                <div class="eyebrow" style="color: var(--sage);">03. 4 WEB WORKER &amp; SOI 3D</div>
+                <div class="eyebrow" style="color: var(--sage);">03. SINH PROFILE TỰ ĐỘNG</div>
                 <ul class="clean" style="margin-top: 10px;">
-                  <li>Xử lý đám mây điểm PCD song song, không đơ tab.</li>
-                  <li>Bấm <strong>Soi 3D</strong> nhảy frame &amp; nháy đỏ sidebar không reload.</li>
-                  <li>Bắt <code>floating_box</code> ngay khi chưa bấm Save.</li>
+                  <li>Thả file <code>.pdf / .docx</code> → tự sinh <code>rules/*.json</code>.</li>
+                  <li>Đồng bộ <strong>100%</strong> giữa Extension và Python CLI.</li>
                 </ul>
               </div>
             </div>
           </div>
 
-          <!-- Backup Step Switcher Bar -->
           <div style="display: flex; justify-content: space-between; align-items: center;">
             <span class="badge amber" id="backupStepIndicator">DỰ PHÒNG 1 / 2 — NỖI ĐAU &amp; BÀI TOÁN</span>
             <div style="display: flex; gap: 8px;">
@@ -342,34 +327,151 @@
         </div>
       </section>
 
-      <!-- SLIDE 3: LIVE DEMO TRANSITION -->
+      <!-- SLIDE 3: WHY REWORK HURTS & WHY QC CUBOID 3D STANDS OUT -->
+      <section class="slide" data-title="ĐIỂM NỔI BẬT">
+        <div class="eyebrow">STAGE 03 // BÀI TOÁN NGHIÊM TRỌNG &amp; ĐIỂM NỔI BẬT</div>
+        <h2>Vì sao Rework tốn kém — và QC Cuboid 3D v0.4.0 vượt trội?</h2>
+        <div class="grid-3">
+          <div class="px-box brick">
+            <div class="eyebrow" style="color: var(--brick);">CHI PHÍ NHÂN 2–3 LẦN</div>
+            <div style="font-size: 13px; margin-top: 5px; line-height: 1.4;">1 job tốn <strong>90 phút</strong> thủ công → trả <strong>2–3 vòng</strong> = <strong>3–4.5 giờ/job</strong>, trễ tiến độ train AI.</div>
+          </div>
+          <div class="px-box brick">
+            <div class="eyebrow" style="color: var(--brick);">LỖI ẨN GÂY HẠI MÔ HÌNH</div>
+            <div style="font-size: 13px; margin-top: 5px; line-height: 1.4;">Xe ngược <code>heading</code> 180° có <strong>IoU 3D vẫn cao</strong> nhưng làm AI học ngược hướng di chuyển.</div>
+          </div>
+          <div class="px-box amber">
+            <div class="eyebrow">CVAT ONLINE KHÓA EXPORT</div>
+            <div style="font-size: 13px; margin-top: 5px; line-height: 1.4;">Dự án thực tế hạn chế export → script Python offline <strong>không chạy được</strong> cho đội nhãn.</div>
+          </div>
+        </div>
+        <div class="px-box" style="padding: 12px 16px;">
+          <table>
+            <thead>
+              <tr>
+                <th style="width: 24%;">Tiêu chí</th>
+                <th style="width: 22%;">QC thủ công</th>
+                <th style="width: 24%;">Script Python rời</th>
+                <th style="width: 30%; color: var(--sage);">QC Cuboid 3D v0.4.0</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>CVAT Online / Cloud</strong></td>
+                <td>Rất chậm</td>
+                <td class="bad">✗ Bị chặn export</td>
+                <td class="good">✓ Zero-server, chỉ đọc GET</td>
+              </tr>
+              <tr>
+                <td><strong>Xe xa ít tia LiDAR</strong></td>
+                <td>Tự dò tay 6 cam</td>
+                <td class="bad">✗ Báo oan nhiều</td>
+                <td class="good">✓ AI YOLO ONNX + ROI Zoom (4×)</td>
+              </tr>
+              <tr>
+                <td><strong>Đổi Guideline dự án</strong></td>
+                <td>Nhớ tay dễ sót</td>
+                <td class="bad">✗ Phải sửa code</td>
+                <td class="good">✓ Thả .pdf/.docx → tự sinh JSON</td>
+              </tr>
+              <tr>
+                <td><strong>Sửa lỗi &amp; Tự động hóa</strong></td>
+                <td>Dò từng frame</td>
+                <td class="bad">✗ File CSV rời UI</td>
+                <td class="good">✓ Soi 3D live + CLI đồng bộ 100%</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- SLIDE 4: ARCHITECTURE & HOW IT WORKS -->
+      <section class="slide" data-title="CÁCH HOẠT ĐỘNG">
+        <div class="eyebrow">STAGE 04 // KIẾN TRÚC KỸ THUẬT &amp; LUỒNG XỬ LÝ (ZERO-SERVER)</div>
+        <h2>Cách thức hoạt động: Đồng bộ 100% trình duyệt &amp; Python CLI</h2>
+        <div class="pipeline">
+          <div class="px-box">
+            <div class="eyebrow">01. ĐỌC DỮ LIỆU (GET)</div>
+            <ul class="clean" style="margin-top: 8px;">
+              <li>Lấy <code>tracks/shapes</code>, LiDAR <code>.pcd</code>, ảnh Cam 2D.</li>
+              <li>Đọc live Redux state (box chưa bấm Save).</li>
+              <li><strong>100% chỉ đọc</strong>, không sửa dữ liệu CVAT.</li>
+            </ul>
+          </div>
+          <div class="pipe-arrow">→</div>
+          <div class="px-box amber">
+            <div class="eyebrow">02. LUẬT &amp; GUIDELINE</div>
+            <ul class="clean" style="margin-top: 8px;">
+              <li>Dùng 1 nguồn chân lý <code>rules/*.json</code>.</li>
+              <li>Thả file <code>.pdf/.docx</code> → AI sinh Profile (BYOK hoặc Copy Prompt).</li>
+              <li>Kiểm duyệt chống ảo giác qua <code>validateProfile()</code>.</li>
+            </ul>
+          </div>
+          <div class="pipe-arrow">→</div>
+          <div class="px-box sage">
+            <div class="eyebrow" style="color: var(--sage);">03. ENGINE SONG SONG</div>
+            <ul class="clean" style="margin-top: 8px;">
+              <li><strong>4 Worker LiDAR:</strong> Quét 10 bộ kiểm tra không đơ tab.</li>
+              <li><strong>Worker ONNX:</strong> Chạy <code>yolo11n.onnx</code> (WASM) 2 vòng xác minh <code>few_points</code>.</li>
+            </ul>
+          </div>
+          <div class="pipe-arrow">→</div>
+          <div class="px-box amber">
+            <div class="eyebrow">04. SOI &amp; ĐỒNG BỘ</div>
+            <ul class="clean" style="margin-top: 8px;">
+              <li><strong>Soi 3D</strong> nhảy frame &amp; nháy đỏ sidebar.</li>
+              <li><strong>Bảng 3D↔2D:</strong> Xoay LiDAR + xem khung chiếu 2D.</li>
+              <li>Xuất JSON/CSV &amp; đồng bộ Python CLI.</li>
+            </ul>
+          </div>
+        </div>
+        <div class="grid-2" style="margin-top: 2px;">
+          <div class="px-box sage" style="padding: 12px 16px;">
+            <div class="eyebrow" style="color: var(--sage);">CƠ CHẾ 2 VÒNG XÁC MINH CAM 2D (AN TOÀN TUYỆT ĐỐI)</div>
+            <div style="font-size: 13px; margin-top: 6px; line-height: 1.45;">
+              ▸ <strong>Giữ nguyên 100% lỗi <code>0 điểm</code> (high)</strong> — chỉ đối chiếu cảnh báo <code>medium</code> (≥ 1 điểm).<br />
+              ▸ <strong>Vòng 1 (Toàn ảnh) → Vòng 2 (ROI Zoom ≥ 120 px):</strong> Tăng gấp <strong>4×</strong> số xe thật được xác minh đúng trên 20 frame <code>scene-0757</code> (<code>3/21 → 12/21</code>), cho phép khôi phục lỗi bất kỳ lúc nào.
+            </div>
+          </div>
+          <div class="px-box" style="padding: 12px 16px;">
+            <div class="eyebrow">CHỐNG ẢO GIÁC KHI SINH PROFILE TỪ GUIDELINE</div>
+            <div style="font-size: 13px; margin-top: 6px; line-height: 1.45;">
+              ▸ Bảng duyệt phân màu rõ ràng: <span class="good">Xanh lá (Trích trực tiếp từ tài liệu)</span> vs <span class="hl">Vàng (Giả định mặc định)</span>.<br />
+              ▸ Chỉ gửi file Guideline (không gửi dữ liệu CVAT), đồng bộ ngược CLI bằng <code>import_profile.py</code>.
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- SLIDE 5: LIVE DEMO TRANSITION -->
       <section class="slide" data-title="DEMO TRỰC TIẾP">
-        <div class="eyebrow">STAGE 03 // LIVE DEMONSTRATION</div>
-        <h1 style="font-size: 42px;">▶ DEMO TRỰC TIẾP: CVAT + PYTHON CLI</h1>
-        <div class="grid-2" style="margin-top: 6px;">
+        <div class="eyebrow">STAGE 05 // LIVE DEMONSTRATION (v0.4.0)</div>
+        <h1 style="font-size: 40px;">▶ DEMO TRỰC TIẾP: EXTENSION v0.4.0 + PYTHON CLI</h1>
+        <div class="grid-2" style="margin-top: 4px;">
           <div class="px-box amber">
             <div class="eyebrow">PHẦN A — CHROME EXTENSION TRÊN CVAT</div>
-            <ul class="clean" style="margin-top: 10px;">
-              <li>Quét toàn job 3D LiDAR bằng <strong>4 Web Worker</strong> (không đơ tab).</li>
-              <li>Lọc nhanh chip lỗi lõi &amp; bấm <strong>Soi 3D</strong> nhảy frame + nháy đỏ sidebar <strong>không reload trang</strong>.</li>
+            <ul class="clean" style="margin-top: 8px;">
+              <li>So sánh 2 tab CVAT (chuẩn vs tiêm 5 lỗi) → quét 10 lỗi &amp; <strong>Soi 3D không reload</strong>.</li>
               <li><strong>Highlight live:</strong> Kéo xe lơ lửng <code>0.5 m</code> <em>chưa bấm Save</em> → bắt ngay <code>floating_box</code>.</li>
-              <li>Xuất báo cáo <code>JSON / CSV</code> &amp; chỉnh ngưỡng ở tab Quản lý Profile.</li>
+              <li><strong>Mới (v0.4.0):</strong> Bật <strong>Xác minh Cam 2D (ONNX)</strong> → mở <strong>Bảng đối chiếu 3D LiDAR ↔ Ảnh Cam 2D</strong>.</li>
+              <li><strong>Mới (v0.4.0):</strong> Thả file Guideline <code>.pdf / .docx</code> → tự sinh Profile JSON &amp; duyệt trích dẫn xanh/vàng.</li>
+              <li>Tiện ích: chiếu 3D→2D, đổi màu nền/cuboid, xuất <code>JSON/CSV</code>.</li>
             </ul>
           </div>
           <div class="px-box sage">
-            <div class="eyebrow">PHẦN B — PYTHON CLI (CHECK &amp; BENCHMARK)</div>
-            <ul class="clean" style="margin-top: 10px;">
-              <li><code>qccuboid check</code>: Quét nguyên trạng job 3D + tự động xuất báo cáo Markdown / CSV / JSON.</li>
-              <li><code>qccuboid benchmark --seeds 10</code>: GT sạch → tự tiêm lỗi → QC quét → áp sửa &amp; đo IoU 3D / Heading Accuracy.</li>
-              <li>Đồng bộ kết quả <strong>100%</strong> giữa Python Engine và Extension JS.</li>
+            <div class="eyebrow" style="color: var(--sage);">PHẦN B — PYTHON CLI (CHECK &amp; BENCHMARK)</div>
+            <ul class="clean" style="margin-top: 8px;">
+              <li><code>qccuboid check</code> (+ tùy chọn <code>--verify-2d</code>): Quét nguyên trạng &amp; xuất báo cáo Markdown / CSV / JSON.</li>
+              <li><code>qccuboid benchmark --seeds 10</code>: GT chuẩn → tự tiêm lỗi → QC quét → đo phục hồi <code>IoU 3D</code> &amp; <code>Heading Accuracy</code>.</li>
+              <li>Dùng chung <code>rules/*.json</code> và <code>yolo11n.onnx</code> → khớp kết quả <strong>100%</strong> với Extension.</li>
             </ul>
           </div>
         </div>
       </section>
 
-      <!-- SLIDE 4: REAL-WORLD PROOF (PILOT A/B + EDGE CASE) -->
+      <!-- SLIDE 6: REAL-WORLD PROOF (PILOT A/B + EDGE CASE) -->
       <section class="slide" data-title="KIỂM CHỨNG THỰC TẾ">
-        <div class="eyebrow">STAGE 04 // BẰNG CHỨNG THỰC TẾ (LÂM ANH &amp; THANH TÙNG)</div>
+        <div class="eyebrow">STAGE 06 // BẰNG CHỨNG THỰC TẾ TRÊN NGƯỜI THẬT (LÂM ANH &amp; THANH TÙNG)</div>
         <h2>Thực nghiệm A/B Baseline vs Pilot &amp; Tiêm lỗi thủ công</h2>
         <div class="grid-4">
           <div class="px-box sage">
@@ -393,7 +495,7 @@
             <div class="kpi-lbl">Bắt đủ 10 bộ kiểm tra trên Job 28 (527 cuboid)</div>
           </div>
         </div>
-        <div class="px-box" style="margin-top: 4px;">
+        <div class="px-box" style="margin-top: 2px;">
           <table>
             <thead>
               <tr>
@@ -435,87 +537,111 @@
         </div>
       </section>
 
-      <!-- SLIDE 5: QUANTITATIVE BENCHMARK (TRUNG HIEU) -->
-      <section class="slide" data-title="BENCHMARK ĐỊNH LƯỢNG">
-        <div class="eyebrow">STAGE 05 // BENCHMARK ĐỊNH LƯỢNG (LÂM TRUNG HIẾU — 2.410 CUBOID, 10 SEEDS)</div>
-        <h2>Độ chính xác 4 lỗi lõi &amp; Phục hồi hình học 3D (nuScenes)</h2>
-        <div class="grid-2">
-          <div class="px-box">
-            <div class="eyebrow" style="margin-bottom: 10px;">PRECISION / RECALL / F1 (TRUNG BÌNH 3 JOB)</div>
-            <table>
-              <thead>
-                <tr>
-                  <th>Lỗi lõi N2-04C</th>
-                  <th class="num">Precision</th>
-                  <th class="num">Recall</th>
-                  <th class="num">F1</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr><td><code>bad_size</code></td><td class="num">0.823</td><td class="num good">1.000</td><td class="num">0.894</td></tr>
-                <tr><td><code>overlap</code></td><td class="num good">0.978</td><td class="num good">0.984</td><td class="num good">0.981</td></tr>
-                <tr><td><code>heading</code></td><td class="num good">0.999</td><td class="num">0.679</td><td class="num">0.807</td></tr>
-                <tr><td><code>few_points</code></td><td class="num">0.411</td><td class="num">0.776</td><td class="num">0.537</td></tr>
-                <tr>
-                  <td><strong>Tổng hợp (đã tinh chỉnh)</strong></td>
-                  <td class="num hl">0.880</td>
-                  <td class="num hl">0.903</td>
-                  <td class="num hl">0.891</td>
-                </tr>
-              </tbody>
-            </table>
-            <p style="font-size: 12.5px; color: var(--ink-dim); margin-top: 10px;">
-              ▸ Tinh chỉnh ngưỡng theo phản hồi QA giúp giảm <strong>50%</strong> cảnh báo nhầm trên GT (<code>269 → 134</code>) mà vẫn giữ vững Recall.
-            </p>
+      <!-- SLIDE 7: MULTI-DATASET QUANTITATIVE BENCHMARK (CLEAN 3 DATASETS) -->
+      <section class="slide" data-title="BENCHMARK ĐA DATASET">
+        <div class="eyebrow">STAGE 07 // BENCHMARK ĐỊNH LƯỢNG — 3 BỘ DỮ LIỆU CHUẨN QUỐC TẾ</div>
+        <h2>Khả năng tổng quát hóa: Argoverse 2 • KITTI 3D • nuScenes</h2>
+        <div class="px-box" style="padding: 14px 16px;">
+          <table style="font-size: 13.5px;">
+            <thead>
+              <tr>
+                <th>Bộ dữ liệu đại diện</th>
+                <th>Profile</th>
+                <th class="num">Frame / Box</th>
+                <th class="num">Recall</th>
+                <th class="num">Precision</th>
+                <th class="num">bad_size</th>
+                <th class="num">overlap</th>
+                <th class="num">IoU 3D (trước → sau)</th>
+                <th class="num">Heading Acc</th>
+                <th class="num">Rework</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Argoverse 2</strong> <code>av2_02678d04</code> (10 Hz)</td>
+                <td><code>av2</code></td>
+                <td class="num">30 / 692</td>
+                <td class="num good">93.4%</td>
+                <td class="num">85.3%</td>
+                <td class="num good">100%</td>
+                <td class="num good">100%</td>
+                <td class="num good">0.844 → 0.948</td>
+                <td class="num good">98.8% → 99.7%</td>
+                <td class="num good">3.03 → 0.33</td>
+              </tr>
+              <tr>
+                <td><strong>KITTI 3D</strong> <code>kitti_sample</code> (64-tia)</td>
+                <td><code>kitti</code></td>
+                <td class="num">45 / 261</td>
+                <td class="num hl">85.8%</td>
+                <td class="num good">92.2%</td>
+                <td class="num good">100%</td>
+                <td class="num good">100%</td>
+                <td class="num good">0.850 → 0.955</td>
+                <td class="num" style="color: var(--ink-dim);">n/a</td>
+                <td class="num good">3.03 → 0.72</td>
+              </tr>
+              <tr>
+                <td><strong>nuScenes</strong> <code>scene-0553</code> (32-tia, 2 Hz)</td>
+                <td><code>default</code></td>
+                <td class="num">41 / 1.288</td>
+                <td class="num good">92.0%</td>
+                <td class="num good">93.2%</td>
+                <td class="num good">100%</td>
+                <td class="num good">96.9%</td>
+                <td class="num good">0.843 → 0.980</td>
+                <td class="num good">98.6% → 99.6%</td>
+                <td class="num good">3.03 → 0.41</td>
+              </tr>
+            </tbody>
+          </table>
+          <p style="font-size: 12.5px; color: var(--ink-dim); margin-top: 10px;">
+            ▸ Riêng nuScenes đã kiểm chứng ổn định trên cả 4 scene (2.941 cuboid, Recall 89.1–92.0%); hiển thị <code>scene-0553</code> đại diện để dễ đối chiếu.
+          </p>
+        </div>
+        <div class="grid-3">
+          <div class="px-box sage" style="padding: 12px 14px;">
+            <div class="eyebrow" style="color: var(--sage);">ĐA CẢM BIẾN &amp; TẦN SỐ</div>
+            <div style="font-size: 13px; margin-top: 5px;">Chạy mượt trên cả <strong>32-tia</strong>, <strong>64-tia</strong> và <strong>Dual-LiDAR 10 Hz</strong> chỉ bằng đổi Profile JSON.</div>
           </div>
-          <div class="px-box sage">
-            <div class="eyebrow" style="margin-bottom: 8px;">CHẤT LƯỢNG HÌNH HỌC &amp; REWORK MÔ PHỎNG</div>
-            <div class="bar-row">
-              <div class="bar-head"><span>IoU 3D toàn bộ (2.410 hộp)</span><span class="good">0.844 → 0.984</span></div>
-              <div class="bar-track"><div class="bar-fill" style="width: 98.4%; background: var(--sage);"></div></div>
-            </div>
-            <div class="bar-row">
-              <div class="bar-head"><span>IoU 3D trên hộp bị lỗi</span><span class="good">0.476 → 0.945</span></div>
-              <div class="bar-track"><div class="bar-fill" style="width: 94.5%; background: var(--amber);"></div></div>
-            </div>
-            <div class="bar-row">
-              <div class="bar-head"><span>Heading Accuracy</span><span class="good">93.7% → 97.9% (+4.2 điểm %)</span></div>
-              <div class="bar-track"><div class="bar-fill" style="width: 97.9%; background: var(--sage);"></div></div>
-            </div>
-            <div class="px-box" style="margin-top: 12px; background: var(--bg-deep); padding: 12px 14px;">
-              <div style="display: flex; justify-content: space-between; align-items: center;">
-                <span style="font-size: 13.5px;">Rework mô phỏng (từ Recall):</span>
-                <span style="font-family: var(--font-pixel); font-size: 18px; color: var(--sage);">3.03 → 0.43 (-85.8%)</span>
-              </div>
-            </div>
+          <div class="px-box amber" style="padding: 12px 14px;">
+            <div class="eyebrow">PHỤC HỒI HÌNH HỌC 3D</div>
+            <div style="font-size: 13px; margin-top: 5px;"><code>IoU 3D</code> phục hồi lên <strong>0.948 – 0.980</strong>; <code>Heading Acc</code> đạt tới <strong>99.7%</strong>.</div>
+          </div>
+          <div class="px-box sage" style="padding: 12px 14px;">
+            <div class="eyebrow" style="color: var(--sage);">GIẢM MẠNH REWORK</div>
+            <div style="font-size: 13px; margin-top: 5px;">Giảm từ <strong>3.03 vòng</strong> xuống còn <strong>0.33 – 0.72 vòng</strong> (<strong>-76% đến -89%</strong>).</div>
           </div>
         </div>
       </section>
 
-      <!-- SLIDE 6: QA->DEV LOOP, ROADMAP & Q&A -->
-      <section class="slide" data-title="KẾT LUẬN & Q&A">
-        <div class="eyebrow">STAGE 06 // TỔNG KẾT &amp; HỎI ĐÁP</div>
-        <h2>Vòng lặp QA → Dev thực tế &amp; Lộ trình phát triển</h2>
-        <div class="grid-2">
+      <!-- SLIDE 8: CORE VALUE & Q&A -->
+      <section class="slide" data-title="GIÁ TRỊ & Q&A">
+        <div class="eyebrow">STAGE 08 // GIÁ TRỊ CỐT LÕI MANG LẠI</div>
+        <h2>QC Cuboid 3D giúp đội ngũ gán nhãn 3D thay đổi điều gì?</h2>
+        <div class="grid-3" style="margin-top: 4px;">
           <div class="px-box sage">
-            <div class="eyebrow">ĐÃ HOÀN THIỆN TỪ PHẢN HỒI QA</div>
-            <ul class="clean" style="margin-top: 10px;">
-              <li>Tối ưu trải nghiệm kiểm tra trực tiếp trên canvas 3D &amp; nút <strong>Soi 3D</strong> không reload.</li>
-              <li>Tinh chỉnh ngưỡng kiểm tra giúp giảm <strong>50%</strong> báo nhầm trên dữ liệu thật.</li>
-              <li>Đảm bảo đồng bộ <strong>100%</strong> Python ↔ JS và vượt qua toàn bộ bộ test tự động.</li>
-            </ul>
+            <div class="eyebrow" style="color: var(--sage);">01. GIẢI PHÓNG SỨC NGƯỜI</div>
+            <p style="font-size: 13.5px; margin-top: 10px; line-height: 1.5; color: var(--ink);">
+              Biến hàng giờ lướt mắt mỏi mệt thành thao tác <strong>1-click ngay trước khi nộp bài</strong> — chấm dứt vòng lặp trả đi trả lại (Rework) giữa Annotator và QC.
+            </p>
           </div>
           <div class="px-box amber">
-            <div class="eyebrow">LỘ TRÌNH PHÁT TRIỂN SAU N2-04C</div>
-            <ul class="clean" style="margin-top: 10px;">
-              <li><strong>Tự động sinh Profile JSON:</strong> Đọc trực tiếp tài liệu Guideline <code>.docx / .pdf</code> ra file cấu hình chuẩn.</li>
-              <li><strong>Mở rộng hình học 3D:</strong> Phát hiện box chìm xuống mặt đường &amp; box bao dư quá rộng.</li>
-              <li><strong>Ghi issue tự động về CVAT local:</strong> Tùy chọn dành riêng cho Python CLI.</li>
-            </ul>
+            <div class="eyebrow">02. BẢO VỆ CHẤT LƯỢNG AI</div>
+            <p style="font-size: 13.5px; margin-top: 10px; line-height: 1.5; color: var(--ink);">
+              Chặn đứng các lỗi ẩn nguy hiểm (ngược hướng 180°, hộp lơ lửng, rỗng điểm) mà mắt thường dễ sót, đồng thời <strong>chống báo oan</strong> nhờ AI đối chiếu ảnh Camera 2D.
+            </p>
+          </div>
+          <div class="px-box sage">
+            <div class="eyebrow" style="color: var(--sage);">03. SẴN SÀNG MỌI DỰ ÁN</div>
+            <p style="font-size: 13.5px; margin-top: 10px; line-height: 1.5; color: var(--ink);">
+              Cài là chạy <strong>an toàn chỉ đọc</strong> trên mọi nền tảng CVAT (Local, Edufun, Cloud); đổi dự án chỉ cần thả file <code>.pdf/.docx</code> là có ngay bộ luật mới.
+            </p>
           </div>
         </div>
-        <div class="px-box amber" style="text-align: center; padding: 14px;">
-          <span style="font-family: var(--font-pixel); font-size: 16px; color: var(--amber);">CẢM ƠN MỌI NGƯỜI ĐÃ LẮNG NGHE! — MỜI CÂU HỎI &amp; GÓP Ý (Q&amp;A)</span>
+        <div class="px-box amber" style="text-align: center; padding: 16px; margin-top: 6px;">
+          <span style="font-family: var(--font-pixel); font-size: 17px; color: var(--amber);">CẢM ƠN MỌI NGƯỜI ĐÃ LẮNG NGHE! — MỜI CÂU HỎI &amp; GÓP Ý (Q&amp;A)</span>
         </div>
       </section>
     </div>
@@ -546,13 +672,13 @@
 
     let idx = 0;
     let backupActive = false;
-    let backupStep = 0; // 0 = Problem, 1 = Solution
+    let backupStep = 0;
 
     function renderBackupState() {
       if (!backupActive) {
         videoModeWrap.style.display = 'flex';
         backupModeWrap.style.display = 'none';
-        backupToggleBtn.textContent = '⚡ DỰ PHÒNG: SLIDE THAY VIDEO';
+        backupToggleBtn.textContent = 'Video không hoạt động?';
         s2Eyebrow.textContent = 'STAGE 02 // BỐI CẢNH & GIẢI PHÁP (01:32)';
         s2Title.textContent = 'Câu chuyện thực tế: Annotator 3D ↔ QC Reviewer';
       } else {
@@ -568,7 +694,7 @@
           backupStepIndicator.textContent = 'DỰ PHÒNG 1 / 2 — NỖI ĐAU & BÀI TOÁN';
         } else {
           s2Eyebrow.textContent = 'STAGE 02B [DỰ PHÒNG 2/2] // GIẢI PHÁP';
-          s2Title.textContent = 'QC Cuboid 3D: Extension Chỉ Đọc + Python CLI Đồng Bộ';
+          s2Title.textContent = 'QC Cuboid 3D v0.4.0: Extension Chỉ Đọc + AI 2D + Python CLI';
           backupStepIndicator.textContent = 'DỰ PHÒNG 2 / 2 — GIẢI PHÁP QC CUBOID 3D';
         }
       }

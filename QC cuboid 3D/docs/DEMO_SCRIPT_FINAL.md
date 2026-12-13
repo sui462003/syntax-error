@@ -1,19 +1,18 @@
-# Kịch bản Demo Chính thức — Tool QC Cuboid 3D (N2-04C)
+# Kịch bản Demo Chính thức — Tool QC Cuboid 3D v0.4.0 (N2-04C)
 
-> **Tổng thời lượng:** `6 phút 30 giây` (khung cho phép: `5 – 7 phút`)  
+> **Tổng thời lượng:** `6 phút` (đã rút gọn 35% lời nói để giữ nhịp chặt, không bao giờ lố khung `5 – 7 phút`)  
 > **Đối tượng:** Mentor, Hội đồng đánh giá  
-> **Mục tiêu:** Chứng minh **sản phẩm chạy thật & mượt trên CVAT**, **đồng bộ 100% với Python CLI**, và được **kiểm chứng độc lập bởi 3 trụ cột** trên dữ liệu `nuScenes`.
+> **Mục tiêu:** Chứng minh **QC Cuboid 3D v0.4.0** nổi bật hơn mọi giải pháp hiện có (Zero-server chỉ đọc `GET`, xác minh 3D↔2D bằng `yolo11n.onnx` cục bộ, tự sinh Profile từ `.pdf/.docx`, hỗ trợ CVAT Cloud `app.cvat.ai`) và đã được **kiểm chứng độc lập trên 3 bộ dữ liệu chuẩn quốc tế (3.894 cuboid)**.
 
 ---
 
-## Tổng quan dòng chảy (3 Chặng — 6 Phút)
+## Tổng quan dòng chảy (8 Slide — 3 Chặng)
 
-| Mốc thời gian | Chặng | Phương tiện hiển thị | Mục tiêu cốt lõi |
+| Mốc thời gian | Chặng | Slide / Màn hình | Mục tiêu cốt lõi |
 |---|---|---|---|
-| **0:00 – 2:00** | **Chặng 1: Mở bài — Nỗi đau & Giải pháp** | **Lời dẫn (15s) + Video 8-bit `1:32` + Lời chốt (15s)** *(hoặc Slide 1–3 dự phòng)* | Chào hỏi, dẫn tự nhiên vào video tình huống Annotator ↔ QC, chốt gọn bài toán N2-04C và chuyển mượt sang Demo trực tiếp. |
-| **2:00 – 4:45** | **Chặng 2: Demo trực tiếp (Extension + CLI)** | **CVAT Live** (1 job đã tiêm lỗi) + **VS Code / Terminal** (kết quả CLI Job 58) | Chứng minh tool chạy thật: quét 10 lỗi bằng 4 Web Worker, **Soi 3D không reload**, bắt **`floating_box` chưa bấm Save**, và đồng bộ với CLI `check` / `benchmark`. |
-| **4:45 – 6:15** | **Chặng 3: Bằng chứng 3 trụ cột kiểm chứng** | **Slide 4–5** (Bảng số liệu tổng hợp) | Tung số liệu độc lập của **Lâm Anh – Trung Hiếu – Thanh Tùng** để chốt độ tin cậy & hiệu quả giảm Rework. |
-| **6:15 – 6:30** | **Kết thúc & Mời Q&A** | **Slide 5** | Chốt 1 câu giá trị cốt lõi và mở phần hỏi đáp. |
+| **0:00 – 2:45** | **Chặng 1: Mở bài, Điểm nổi bật & Kiến trúc** | **Slide 1–4** (Video 8-bit `1:32` có nút dự phòng + Bảng so sánh nổi bật + Pipeline 4 bước) | Đặt vấn đề nghiêm trọng của Rework, chứng minh vì sao QC Cuboid 3D v0.4.0 nổi bật hơn hẳn và giải thích gọn cách hoạt động. |
+| **2:45 – 5:45** | **Chặng 2: Demo trực tiếp (Extension v0.4.0 + CLI)** | **Slide 5 → CVAT Live** (2 tab + Bảng 3D↔2D + Sinh Profile `.pdf/.docx`) + **VS Code** (CLI) | Chứng minh chạy thật: 10 lỗi, Soi 3D không reload, live `floating_box`, **Xác minh Cam 2D (ONNX)**, **Sinh Profile từ Guideline** và CLI đồng bộ 100%. |
+| **5:45 – 7:30** | **Chặng 3: Bằng chứng Thực tế & Đa Dataset** | **Slide 6–8** (A/B Test mù + Benchmark 3 dataset 3.894 cuboid + Kết luận) | Chốt hiệu quả bằng số liệu người thật (`-61.1%` thời gian, `-50%` Rework) & Benchmark trên `Argoverse 2`, `KITTI 3D`, `nuScenes`. |
 
 ---
 
@@ -23,16 +22,24 @@
 
 ### Phương án A (Ưu tiên): Lời dẫn + Video 8-bit (`1:32`) + Lời chuyển vào Demo
 
-1. **Lời dẫn trước khi bật video (`0:00 – 0:15` — ~15 giây):**
-   > *"Em chào mọi người ạ. Hôm nay nhóm em xin trình bày sản phẩm cho đề tài **N2-04C — Công cụ QC Cuboid 3D trên CVAT**. Thay vì mở đầu bằng những gạch đầu dòng khô khan, mời mọi người xem một đoạn video ngắn hơn 1 phút rưỡi mô phỏng đúng câu chuyện thực tế giữa người gán nhãn 3D và người QC khi làm việc trên CVAT ạ."*
-   *(Bấm phát toàn màn hình file `docs/demo_intro_8bit.mp4` — đã tắt nhạc nền chói, có 3 giọng Việt bản địa Eleven v3 + phụ đề rõ nét + âm thanh chuyển cảnh 8-bit).*
+1. **Lời dẫn trước khi bật video (`0:00 – 0:10` — ~10 giây):**
+   > *"Em chào mọi người ạ. Hôm nay nhóm em trình bày **QC Cuboid 3D (N2-04C)**. Mời mọi người xem nhanh video mở đầu mô phỏng câu chuyện thực tế giữa Annotator và QC trên CVAT."*
+   *(Bấm phát toàn màn hình `docs/demo_intro_8bit.mp4` — `1 phút 32 giây`).*
 
-2. **Phát Video `docs/demo_intro_8bit.mp4` (`0:15 – 1:47` — `1 phút 32 giây`):**
-   - 9 cảnh 8-bit dẫn mạch: Bối cảnh 3D LiDAR → Annotator nộp 500 cuboid → QC soi ra 5 lỗi ẩn (`few_points`, `bad_size`, `overlap`, `heading 180°`, `floating_box`) & `REJECT` → Vòng lặp Rework + hạn chế export trên CVAT online → Giải pháp **QC Cuboid 3D** (`GET ONLY`, `10 bộ kiểm tra`, xử lý LiDAR song song) → Tự quét sửa sạch → **`PASS — 1 ROUND!`**.
+2. **Phát Video `docs/demo_intro_8bit.mp4` (`0:10 – 1:42`):**
+   - 9 cảnh 8-bit dẫn trọn mạch bài toán & giải pháp.
 
-3. **Lời dẫn chốt sau khi kết thúc video (`1:47 – 2:00` — ~15 giây):**
-   > *"Như mọi người vừa thấy trong video, khi kiểm tra thủ công trong không gian 3D rất dễ bỏ sót các lỗi ẩn, dẫn đến trả bài nhiều vòng, tốn rất nhiều thời gian và công sức. Với **QC Cuboid 3D**, cả Annotator lẫn QC đều có thể quét tự động đủ 10 bộ kiểm tra ngay trên trình duyệt mà không cần export dữ liệu. Sau đây, em xin chuyển sang màn hình CVAT để demo trực tiếp cách công cụ hoạt động ạ."*
-   *(Alt+Tab mượt sang Cửa sổ 2 — CVAT Live).*
+3. **Lời dẫn chốt sau khi hết video (`1:42 – 1:50` — ~8 giây):**
+   > *"Từ tình huống trên, em xin điểm nhanh vì sao bài toán này nghiêm trọng và cách công cụ vận hành trước khi Demo trực tiếp."*
+
+### Slide 3: Bài toán nghiêm trọng & Điểm nổi bật (`1:50 – 2:10` — ~20 giây)
+- **Lời dẫn gọn (Slide 3):**
+  > *"Một job 450 cuboid mất 90 phút QC thủ công — trả 2–3 vòng là mất tới 4 tiếng, đội chi phí gấp 2–3 lần; còn lỗi ngược hướng 180 độ tuy IoU vẫn cao nhưng làm AI học ngược hoàn toàn. **QC Cuboid 3D v0.4.0** nổi bật ở 4 điểm: chạy **chỉ đọc `GET`** trên cả CVAT local lẫn Cloud, tích hợp **AI YOLO ONNX** cục bộ chống báo oan xe xa, **tự sinh Profile từ `.pdf/.docx`** và đồng bộ **100%** với Python CLI."*
+
+### Slide 4: Cách thức hoạt động (`2:10 – 2:25` — ~15 giây)
+- **Lời dẫn gọn (Slide 4):**
+  > *"Công cụ chạy hoàn toàn không cần server qua 4 bước: đọc chỉ đọc từ CVAT → nạp hoặc sinh luật JSON → quét song song 10 lỗi LiDAR cùng AI YOLO 2 vòng (toàn ảnh + zoom cận cảnh, giữ nguyên lỗi 0 điểm) → soi 3D trực tiếp. Sau đây em xin Demo ngay trên CVAT."*
+  *(Lướt qua Slide 5 → Alt+Tab sang CVAT Live).*
 
 ### Phương án B (Dự phòng): Nói trực tiếp với Slide 2A & 2B (`1 phút – 1 phút 30 giây`)
 *(Bấm nút **`⚡ DỰ PHÒNG: SLIDE THAY VIDEO`** ở góc phải trên của Slide 2 để chuyển ngay sang 2 slide mở bài):*
@@ -84,8 +91,8 @@
   3. Chọn profile `default(nuscene)`, tích **Dùng dữ liệu LiDAR (tải PCD)**, bấm **▶ Chạy QC**.
   4. Chỉ vào **thanh tiến độ theo từng frame** chạy mượt nhờ pool **4 Web Worker** (không làm đơ CVAT).
   5. Bấm lọc vào 1–2 chip lỗi lõi (`heading`, `overlap`, `bad_size`, `few_points`) → **ấn đúp / Soi 3D** để CVAT tự nhảy tới đúng frame, kích hoạt hộp 3D và **nháy đỏ** ở sidebar Objects **không reload trang**.
-- **Lời dẫn mẫu:**
-  > *"Như trên màn hình, em đã chuẩn bị sẵn **2 tab CVAT** cùng import một scene nuScenes giống nhau: tab 1 là dữ liệu chuẩn, còn tab 2 đã được nhóm cố tình tiêm sẵn các lỗi điển hình như hộp rỗng điểm LiDAR, sai kích thước 8m, chồng hộp và ngược hướng 180 độ. Bây giờ em mở Extension QC 3D trên tab 2, bật đọc LiDAR và bấm Chạy QC. Dữ liệu LiDAR được xử lý song song ngay trên trình duyệt nên quét đủ 10 bộ kiểm tra chỉ trong vài giây mà không làm đơ tab. Khi bấm **Soi 3D** vào một lỗi, cầu nối `cvat_bridge` đưa thẳng tới đúng frame và nháy đỏ đúng đối tượng ở sidebar mà không cần reload trang."*
+- **Lời dẫn gọn (2A):**
+  > *"Em mở sẵn 2 tab CVAT cùng 1 scene nuScenes: tab 1 là bản chuẩn, tab 2 đã tiêm sẵn 5 lỗi điển hình. Bấm Chạy QC trên tab 2, LiDAR quét song song chỉ vài giây không đơ tab. Ấn đúp **Soi 3D**, CVAT nhảy thẳng tới đúng frame và nháy đỏ đúng hộp ở sidebar mà không reload trang."*
 
 ### Cảnh 2B: Highlight kỹ thuật — Bắt `floating_box` trên box CHƯA BẤM SAVE (`3:05 – 3:40`)
 - **Màn hình:** Giữ nguyên Tab 2 đang mở trên CVAT.
@@ -94,47 +101,45 @@
   2. Kéo trục `Z` nâng hộp lên cao khoảng `0.5 m` — **cố tình KHÔNG bấm Save**.
   3. Chuyển bộ lọc sang **Frame hiện tại** → bấm **▶ Chạy QC** → chỉ vào cảnh báo **`floating_box`** kèm khoảng hở thực tế (`gap_m`).
   4. Hạ hộp về lại mặt đường → bấm chạy lại → lỗi biến mất.
-- **Lời dẫn mẫu:**
-  > *"Điểm rất thực tế cho Annotator là tool đọc được trạng thái live ngay trên canvas trước khi bấm Save. Em thử kéo chiếc xe này lơ lửng lên 0.5 mét mà không bấm Save — bấm quét frame hiện tại, tool ước lượng mặt phẳng đường từ LiDAR và báo ngay `floating_box`. Khi hạ xuống đúng mặt đường, lỗi biến mất ngay lập tức."*
+- **Lời dẫn gọn (2B):**
+  > *"Tool còn đọc được trạng thái live trước khi Save: em kéo xe lơ lửng lên 0.5 mét mà không bấm Save → quét frame hiện tại báo ngay `floating_box`, hạ xuống là hết lỗi."*
 
-### Cảnh 2C: Các tính năng tiện ích mở rộng của Extension (`3:40 – 4:10`)
-- **Màn hình:** Giữ nguyên Extension trên CVAT.
-- **Thao tác (lướt nhanh, mỗi mục ~5–7 giây):**
-  1. **Hỗ trợ trực quan 3D ↔ 2D & Tùy biến giao diện:** Bật/chỉ tính năng **chiếu khung 3D sang camera 2D** (giúp đối chiếu hộp LiDAR với ảnh camera trực quan), **đổi màu nền CVAT / màu cuboid** để đỡ mỏi mắt khi làm lâu.
-  2. **Tab Quản lý Profile:** Mở nhanh bảng ngưỡng (khẳng định không hard-code), nút **Nhập / Xuất JSON** dùng chung với Python CLI, và nút xuất báo cáo **JSON / CSV**.
-- **Lời dẫn mẫu:**
-  > *"Ngoài 10 bộ kiểm tra tự động, Extension còn tích hợp nhiều tiện ích hỗ trợ trực tiếp cho người làm nhãn như chiếu khung 3D sang ảnh camera 2D để đối chiếu trực quan, tùy chỉnh màu nền CVAT và màu cuboid giúp đỡ mỏi mắt, xuất báo cáo JSON/CSV, và đặc biệt là tab **Quản lý Profile** cho phép tùy chỉnh mọi ngưỡng kiểm tra mà không cần sửa code."*
+### Cảnh 2C: Highlight v0.4.0 — Xác minh Cam 2D (ONNX), Sinh Profile từ PDF/DOCX & Tiện ích (`3:40 – 4:40`)
+- **Màn hình:** Giữ nguyên Extension v0.4.0 trên CVAT.
+- **Thao tác:**
+  1. **Xác minh `few_points` bằng Camera 2D (`yolo11n.onnx`):** Mở mục gập **Cấu hình tham chiếu ảnh Cam 2D** → bật xác minh (chỉ 2 thanh trượt *Độ tự tin AI* & *Khớp IoU 2D*) → chạy lại QC → mở mục lỗi đã xác minh → bấm **"Mở bảng đối chiếu 3D ↔ 2D"**.
+     - *Điểm nhấn trên màn hình:* Kéo chuột xoay đám mây điểm LiDAR ở khung trái (điểm trong hộp xanh ngọc) + chỉ khung phải (khung cam nét đứt 3D chiếu xuống khớp với khung xanh lá nét liền của AI YOLO 2D kèm `%` tự tin & `IoU 2D`), chỉ nút **Khôi phục lỗi** nếu muốn giữ lại.
+  2. **Tự động sinh Profile từ Guideline (`.pdf / .docx`):** Chuyển sang tab **Quản lý Profile** → thả thử 1 file mẫu từ `docs/sample_guidelines/` (dùng BYOK Gemini hoặc Copy Prompt) → chỉ nhanh **bảng duyệt trích dẫn phân màu** (Xanh lá = trích trực tiếp từ tài liệu vs Vàng = giả định mặc định) và nút **Xuất JSON cho CLI**.
+  3. *(Lướt nhanh 10 giây)* Chỉ tính năng **chiếu khung 3D sang cam 2D**, **đổi màu nền CVAT / màu cuboid** và xuất báo cáo **JSON / CSV**.
+- **Lời dẫn gọn (2C):**
+  > *"Ở bản **v0.4.0**, em bật thêm **Xác minh Cam 2D (YOLO ONNX)** chạy cục bộ trên trình duyệt — mở **Bảng đối chiếu 3D ↔ 2D** có thể xoay LiDAR bên trái và đối chiếu khung chiếu cam (nét đứt) với khung AI YOLO (nét liền) bên phải, tăng 4× xác minh đúng xe xa mà vẫn giữ nguyên lỗi 0 điểm. Còn sang tab **Quản lý Profile**, chỉ cần thả file Guideline `.pdf/.docx` là tự sinh Profile JSON kèm bảng duyệt xanh/vàng chống ảo giác."*
 
 ### Cảnh 2D: Show kết quả Python CLI `check` & `benchmark` (`4:10 – 4:45`)
 - **Màn hình:** Chuyển sang cửa sổ **VS Code Preview** đã mở sẵn 2 báo cáo chạy trước từ lệnh `check` và `benchmark`.
 - **Thao tác:**
   1. Mở tab **`job_<ID>_report.md`** (từ lệnh `check`): chỉ nhanh bảng phân loại lỗi và mức độ `high / medium / low`.
   2. Chuyển sang tab **`benchmark_report.md`** (từ lệnh `benchmark --seeds 10`): chỉ 3 bảng (Precision/Recall, IoU 3D & Heading Accuracy, Rework Simulation).
-- **Lời dẫn mẫu:**
-  > *"Song song với Extension trên trình duyệt, tụi em có bộ Python CLI dùng chung đúng 1 bộ luật JSON và khớp kết quả 100% với Extension. Lệnh `check` giúp quét nguyên trạng job và tự sinh báo cáo Markdown/CSV; còn lệnh `benchmark` lấy dữ liệu nuScenes chuẩn, tự động tiêm lỗi ngẫu nhiên qua 10 lần chạy rồi đo mức phục hồi IoU 3D và Heading Accuracy sau khi sửa theo gợi ý của tool."*
+- **Lời dẫn gọn (2D):**
+  > *"Song song với Extension là Python CLI dùng chung đúng 1 bộ luật JSON và model ONNX: `check` xuất báo cáo lỗi Markdown/CSV, còn `benchmark` tự tiêm lỗi 10 lần để đo định lượng IoU 3D và Heading Accuracy."*
 
 ---
 
 ## Chặng 3 — Bằng chứng 3 Trụ cột Kiểm chứng & Kết thúc (`4:45 – 6:30`)
 
-### Lời dẫn chuyển tiếp từ Demo Live sang Slide 4 & 5 (~20 giây)
-*(Chuyển từ VS Code / CVAT quay lại Slide 4)*
-> *"Vừa rồi là phần demo trực tiếp cách công cụ hoạt động. Tuy nhiên, để chứng minh **QC Cuboid 3D** thực sự mang lại hiệu quả một cách khách quan chứ không chỉ dừng ở cảm quan, nhóm em đã thiết kế **2 phương pháp kiểm chứng độc lập**:*
-> - *Cách thứ nhất là **thử nghiệm kịch bản thực tế trên người thật (Test mù A/B)** do bạn Lâm Anh và bạn Thanh Tùng thực hiện: một người tạo đề thi giấu sẵn lỗi trên CVAT, người còn lại làm bài ở hai chế độ tắt tool và bật tool để đo trực tiếp thời gian và số vòng trả bài.*
-> - *Cách thứ hai là **chạy Benchmark định lượng tự động** do bạn Trung Hiếu thực hiện trên hơn 2.400 cuboid chuẩn: máy tự tiêm lỗi ngẫu nhiên qua 10 lần chạy để chấm điểm khách quan độ chính xác bắt lỗi và mức phục hồi hình học 3D.*
-> *Sau đây là kết quả cụ thể của từng phương pháp ạ."*
+### Lời dẫn chuyển tiếp sang Chặng 3 (~10 giây)
+> *"Để chứng minh hiệu quả một cách khách quan, nhóm em kiểm chứng bằng **2 cách độc lập**: test mù A/B trên người thật và chạy Benchmark tự động trên 3 bộ dữ liệu chuẩn."*
 
-### Slide 4: Thực nghiệm A/B Baseline vs Pilot & Tiêm lỗi thủ công (`4:45 – 5:30` — ~35 giây)
-- **Lời dẫn mẫu (Slide 4):**
-  > *"Đầu tiên ở **Slide 4** là kết quả kiểm chứng thực tế trên người thật: bạn Lâm Anh đã tiêm thủ công đủ 10 loại lỗi trên 527 cuboid và tool bắt trúng **10/10**. Tiếp theo, trên 2 bộ test mù gần 900 cuboid do bạn Thanh Tùng thực hiện: khi làm thủ công bằng mắt thường mất tới **90 phút** và phải trả bài **2 vòng**, còn khi bật Extension với nút **Soi 3D**, thời gian giảm ngay xuống **35 phút — tiết kiệm 61.1% thời gian**, giảm một nửa số vòng Rework và bắt trọn **100% (15/15)** lỗi đơn frame ngay từ lượt đầu tiên."*
+### Slide 6: Test mù A/B trên người thật (~25 giây)
+- **Lời dẫn gọn (Slide 6):**
+  > *"Ở **Slide 6**: tiêm thủ công đủ 10 loại lỗi tool bắt trúng **10/10**. Trên 2 bộ test mù gần 900 cuboid, dùng Extension cắt thời gian từ **90 phút xuống 35 phút (giảm 61.1%)**, giảm một nửa số vòng Rework và bắt **100% (15/15)** lỗi đơn frame ngay lượt đầu."*
 
-### Slide 5: Benchmark định lượng trên 2.410 Cuboid (`5:30 – 6:05` — ~35 giây)
-- **Lời dẫn mẫu (Slide 5):**
-  > *"Sang **Slide 5** là kết quả benchmark định lượng của bạn Trung Hiếu trên **2.410 cuboid** qua 10 lần tiêm lỗi ngẫu nhiên. Sau khi tinh chỉnh ngưỡng theo phản hồi QA, báo nhầm trên Ground Truth giảm một nửa, đưa độ chính xác tổng hợp đạt **F1 = 0.891** — trong đó `bad_size` bắt **100%**, `overlap` đạt **F1 = 0.981**, và `heading` đạt **Precision 0.999**. Về chất lượng hình học đúng chuẩn N2-04C: **Heading Accuracy tăng +4.2 điểm phần trăm** (lên **97.9%**), **IoU 3D phục hồi từ 0.844 lên 0.984**, và số vòng Rework mô phỏng giảm tới **85.8%**."*
+### Slide 7: Benchmark Đa Dataset (~25 giây)
+- **Lời dẫn gọn (Slide 7):**
+  > *"Ở **Slide 7**, nhóm kiểm chứng độ tổng quát hóa trên **3 bộ dữ liệu khác hoàn toàn về cảm biến**: **Argoverse 2** (10 Hz), **KITTI 3D** (64 tia) và **nuScenes** (32 tia). Chỉ cần đổi Profile JSON, Recall đạt **85.8% – 93.4%**, `IoU 3D` phục hồi lên **0.948 – 0.980**, `Heading Accuracy` lên tới **99.7%**, và Rework mô phỏng giảm **76% – 89%**."*
 
-### Slide 6: Vòng lặp QA → Dev, Lộ trình & Mời Q&A (`6:05 – 6:30` — ~25 giây)
-- **Lời dẫn mẫu chốt (Slide 6):**
-  > *"Cuối cùng ở **Slide 6**, điểm tụi em tâm đắc nhất là vòng lặp QA → Dev thực tế: từ phản hồi của đội kiểm chứng, tụi em đã tối ưu trải nghiệm soi lỗi trực tiếp trên canvas, tinh chỉnh ngưỡng giúp giảm 50% báo nhầm trên dữ liệu thật và đảm bảo đồng bộ 100% Python ↔ JS qua bộ test tự động. Tóm lại, **QC Cuboid 3D** giải quyết trọn vẹn bài toán N2-04C một cách an toàn và thực chiến. Em xin cảm ơn mọi người đã lắng nghe và rất mong nhận được câu hỏi, góp ý ạ."*
+### Slide 8: Giá trị cốt lõi & Mời Q&A (~20 giây)
+- **Lời dẫn gọn (Slide 8):**
+  > *"Cuối cùng, giá trị lớn nhất của **QC Cuboid 3D** là: giải phóng sức người để chấm dứt vòng lặp Rework, bảo vệ chất lượng dữ liệu đầu vào cho AI, và sẵn sàng triển khai ngay trên mọi dự án CVAT chỉ bằng 1 click thả file Guideline. Em xin cảm ơn mọi người đã lắng nghe và rất mong nhận được câu hỏi ạ."*
 
 ---
 
@@ -179,8 +184,25 @@
 6. **Hỏi: Tại sao Extension dùng 4 Web Worker để xử lý LiDAR?**
    - **Đáp:** Mỗi frame LiDAR nuScenes có khoảng ~35.000 điểm 3D; nếu giải mã và tính toán trên luồng chính (main thread) của trình duyệt sẽ làm đơ giao diện 3D của CVAT. Tách sang **4 Web Worker** chạy song song giúp quét nhanh cả job mà thao tác kéo/xoay CVAT vẫn mượt, đồng thời giữ mức tiêu thụ RAM/CPU vừa phải cho laptop phổ thông.
 
-7. **Hỏi: Extension chạy trên CVAT online có an toàn không, có sửa nhầm dữ liệu không?**
-   - **Đáp:** Tuyệt đối an toàn. Extension chỉ gọi API **`GET`** trên cùng origin (`same-origin`), không bao giờ gọi `POST/PUT/PATCH/DELETE`, và toàn bộ xử lý chạy cục bộ trong trình duyệt, không gửi dữ liệu ra máy chủ ngoài.
+7. **Hỏi: Extension chạy trên CVAT online / CVAT Cloud (`app.cvat.ai`) có an toàn không, có sửa nhầm dữ liệu không?**
+   - **Đáp:** Tuyệt đối an toàn. Extension chỉ gọi API **`GET`** trên cùng origin (`same-origin`), không bao giờ gọi `POST/PUT/PATCH/DELETE`, và toàn bộ xử lý LiDAR lẫn AI ONNX chạy cục bộ trong trình duyệt, không gửi dữ liệu CVAT ra máy chủ ngoài.
+
+8. **Hỏi: Xác minh Cam 2D chạy YOLO (`yolo11n.onnx`) ngay trong trình duyệt có nặng không, có cần server GPU không, và có sợ bỏ sót lỗi `0 điểm` không?**
+   - **Đáp:**
+     - **Không cần server GPU:** Model `yolo11n.onnx` (~10.2 MB) chạy trực tiếp bằng `onnxruntime-web` (WASM) trong Web Worker riêng, mỗi ảnh camera chỉ tải & chạy tối đa 1 lần, và mặc định **TẮT** để không tốn tài nguyên khi chưa cần.
+     - **Không bao giờ bỏ sót lỗi `0 điểm`:** Tool khóa cứng quy tắc an toàn — mọi hộp `0 điểm LiDAR` (`high`) luôn được giữ nguyên, chỉ xác minh các cảnh báo `medium` (≥ 1 điểm), và mọi hộp được xác minh đều nằm trong mục thu gọn kèm **Bảng đối chiếu 3D ↔ 2D** để người dùng kiểm tra hoặc bấm **Khôi phục lỗi** bất kỳ lúc nào.
+     - **Tại sao dùng 2 vòng (Full-frame + ROI Zoom)?** Vì ảnh 1600×900 khi thu nhỏ về 640×360 dễ làm mất xe ở xa; vòng 2 tự cắt vùng ảnh gốc quanh khung chiếu 3D (đệm ≥ 120 px) chạy lại giúp tăng gấp **4×** tỷ lệ xác minh đúng xe thật (`3/21 → 12/21` trên 20 frame `scene-0757`).
+
+9. **Hỏi: Tính năng sinh Profile từ file PDF/DOCX bằng AI có sợ AI bị "ảo giác" (hallucination) ra ngưỡng sai không? Và có làm lộ dữ liệu CVAT không?**
+   - **Đáp:**
+     - **Chống ảo giác 2 lớp:** Mọi JSON AI trả về đều bị kiểm duyệt bắt buộc qua bộ kiểm tra tất định `QC.validateProfile()`, đồng thời hiển thị **bảng duyệt trích dẫn phân màu** — **Xanh lá** (trích trực tiếp kèm câu/hàng bảng gốc trong Guideline) vs **Vàng** (tham số tài liệu không ghi, tool điền giả định mặc định) để con người duyệt trước khi lưu.
+     - **An toàn dữ liệu:** Chế độ BYOK Gemini API chỉ gửi **duy nhất file Guideline**, tuyệt đối không bao giờ gửi annotation hay ảnh/LiDAR từ CVAT. Nếu muốn dùng miễn phí không cần API key, có sẵn chế độ **Copy Prompt / Dán JSON**.
+
+10. **Hỏi: Trong bảng Benchmark Đa Dataset, tại sao KITTI 3D không có `heading` (`n/a`) và Recall `few_points` là `37.0%`?**
+    - **Đáp:** Bộ mẫu `kitti_sample` (45 frame rời, không có `track_id` liên tục giữa các frame) nên kiểm tra `heading` theo quỹ đạo track tự động bỏ qua (`n/a`). Còn Recall `few_points` thấp hơn (`37.0%`) là do LiDAR KITTI **64 tia dày gấp đôi** nuScenes 32 tia, nên khi benchmark dịch chuyển hộp ra vị trí khác vẫn dễ vướng vào nhiều điểm nền/điểm lân cận.
+
+11. **Hỏi: Trên Argoverse 2 sao có `61` cảnh báo `overlap` trên GT gốc?**
+    - **Đáp:** Trên dữ liệu Argoverse 2 gốc có nhiều cụm vật thể sát nhau (ví dụ người đi bộ gần xe hoặc cặp xe đầu kéo/rơ-moóc, hoặc các hộp GT sát nhau vượt ngưỡng `IoU` mặc định của profile `av2`), nhưng khi chạy benchmark tiêm lỗi thì `overlap` vẫn bắt chính xác **100%** và Precision tổng vẫn đạt cao (**85.3%**).
 
 
 ---

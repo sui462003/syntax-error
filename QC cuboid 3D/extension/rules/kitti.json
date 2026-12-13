@@ -1,0 +1,99 @@
+{
+  "profile": "kitti",
+  "description": "Profile chuẩn cho KITTI 3D Object Detection (Velodyne 64 tia, 8 class chuẩn KITTI, frame rời rạc không track_id).",
+  "source": "KITTI 3D Object Detection Benchmark",
+  "dt_seconds": 0.1,
+  "report_interpolated": false,
+  "groups": {
+    "vehicle": { "label": "Vehicle", "max_range_m": 85, "size_tolerance": 0.05 },
+    "vru": { "label": "Vulnerable road user", "max_range_m": 70, "size_tolerance": 0.10 },
+    "static": { "label": "Misc / Static", "max_range_m": 70, "size_tolerance": 0.15 }
+  },
+  "classes": {
+    "car": {
+      "aliases": ["Car", "car"],
+      "group": "vehicle", "is_vehicle": true, "axis_free": false,
+      "size": { "length": [2.6, 5.8], "width": [1.3, 2.4], "height": [1.1, 2.2] },
+      "min_points": 10, "max_speed_mps": 40
+    },
+    "van": {
+      "aliases": ["Van", "van"],
+      "group": "vehicle", "is_vehicle": true, "axis_free": false,
+      "size": { "length": [3.5, 7.5], "width": [1.6, 2.7], "height": [1.6, 3.2] },
+      "min_points": 12, "max_speed_mps": 40
+    },
+    "truck": {
+      "aliases": ["Truck", "truck"],
+      "group": "vehicle", "is_vehicle": true, "axis_free": false,
+      "size": { "length": [4.5, 16.5], "width": [1.8, 3.2], "height": [2.0, 4.5] },
+      "min_points": 15, "max_speed_mps": 40
+    },
+    "tram": {
+      "aliases": ["Tram", "tram"],
+      "group": "vehicle", "is_vehicle": true, "axis_free": false,
+      "size": { "length": [8.0, 35.0], "width": [2.0, 3.4], "height": [2.5, 4.5] },
+      "min_points": 20, "max_speed_mps": 35
+    },
+    "pedestrian": {
+      "aliases": ["Pedestrian", "pedestrian"],
+      "group": "vru", "is_vehicle": false, "axis_free": false,
+      "size": { "length": [0.3, 1.5], "width": [0.3, 1.3], "height": [0.9, 2.2] },
+      "min_points": 5, "max_speed_mps": 10
+    },
+    "person_sitting": {
+      "aliases": ["Person_sitting", "person_sitting"],
+      "group": "vru", "is_vehicle": false, "axis_free": false,
+      "size": { "length": [0.4, 1.8], "width": [0.4, 1.4], "height": [0.7, 1.8] },
+      "min_points": 4, "max_speed_mps": 5
+    },
+    "cyclist": {
+      "aliases": ["Cyclist", "cyclist"],
+      "group": "vru", "is_vehicle": true, "axis_free": false,
+      "size": { "length": [1.1, 2.6], "width": [0.4, 1.2], "height": [1.0, 2.2] },
+      "min_points": 5, "max_speed_mps": 20
+    },
+    "misc": {
+      "aliases": ["Misc", "misc"],
+      "group": "static", "is_vehicle": false, "axis_free": true,
+      "size": { "length": [0.4, 8.0], "width": [0.4, 3.5], "height": [0.4, 3.8] },
+      "min_points": 4, "max_speed_mps": 25
+    }
+  },
+  "taxonomy": { "enabled": true },
+  "range": { "enabled": true },
+  "size": { "enabled": true, "min_dim": 0.05, "high_if_off_by": 0.5 },
+  "size_consistency": { "enabled": false, "max_deviation": 0.05 },
+  "points": { "enabled": true, "ref_distance": 20, "min_floor": 1, "skip_occluded": true },
+  "floating": { "enabled": true, "max_gap_m": 0.35 },
+  "sunken": { "enabled": false, "min_depth_m": 0.2, "min_corners": 3 },
+  "overlap": {
+    "enabled": true,
+    "max_iou": 0.05,
+    "high_iou": 0.5,
+    "allowed_pairs": [["pedestrian", "cyclist"]]
+  },
+  "heading": {
+    "enabled": false,
+    "front_axis": "+x",
+    "reference_frame": "lidar",
+    "min_speed_mps": 1.0,
+    "reverse_angle_deg": 135,
+    "flip_angle_deg": 150,
+    "max_yaw_rate_deg_s": 120,
+    "ego_motion": "median",
+    "vehicle_only": true
+  },
+  "trajectory": { "enabled": false },
+  "attributes": { "enabled": false, "max_occluded_frames": 6, "forbid_occluded_and_outside": false, "forbid_track_reuse": false },
+  "camera_2d_verify": {
+    "enabled": false,
+    "min_conf": 0.15,
+    "min_iou_2d": 0.25,
+    "min_box_px": 14,
+    "verify_classes": ["car", "van", "truck", "tram", "pedestrian", "person_sitting", "cyclist"]
+  },
+  "assumptions": [
+    "KITTI 3D Object Detection gồm các frame độc lập (không có track_id) nên tự tắt các kiểm tra theo chuỗi thời gian (heading, trajectory, size_consistency, attributes).",
+    "Nhãn gốc từ hệ Camera 2 đã được chuyển chính xác sang hệ Velodyne LiDAR (đầu xe +x); camera_2d_verify mặc định tắt."
+  ]
+}

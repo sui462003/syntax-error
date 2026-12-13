@@ -11,7 +11,7 @@ const AI = require('./qc_guideline_ai.js');
 const ROOT = path.resolve(__dirname, '..');
 
 test('camera2dSettings mặc định tắt trên mọi profile built-in và validateProfile kiểm tra đúng', () => {
-  for (const name of ['default(nuscene)', 'guideline_3d_cuboid_v1', 'default', 'default_legacy']) {
+  for (const name of ['default(nuscene)', 'av2', 'kitti', 'guideline_3d_cuboid_v1', 'default', 'default_legacy']) {
     const prof = require(`./rules/${name}.json`);
     assert.deepEqual(QC.validateProfile(prof), []);
     assert.equal(QC.camera2dSettings(prof).enabled, false, `${name} phải mặc định tắt camera_2d_verify`);

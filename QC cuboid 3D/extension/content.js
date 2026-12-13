@@ -27,7 +27,7 @@
     showDistance3d: false,
     showCamera2d: false,
   };
-  const BUILTIN_FILES = ['default(nuscene)', 'guideline_3d_cuboid_v1', 'default', 'default_legacy'];
+  const BUILTIN_FILES = ['default(nuscene)', 'av2', 'kitti', 'guideline_3d_cuboid_v1', 'default', 'default_legacy'];
   const JOBS_LIST_PATH = /^\/jobs\/?$/;
   const ANNOTATION_JOB_PATH = /\/jobs\/([1-9]\d*)\/?$/;
   const FRAME_PAGE_SIZE = 50;
