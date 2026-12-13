@@ -109,12 +109,17 @@ def _resolve_vision2d(a, rules: Rules, meta: dict, client: CvatClient | None):
         from .rules import norm as _norm
 
         eff_cfg = {**cfg, "enabled": True}
+        if getattr(a, "v2d_conf", None) is not None:
+            eff_cfg["min_conf"] = float(a.v2d_conf)
+        if getattr(a, "v2d_iou", None) is not None:
+            eff_cfg["min_iou_2d"] = float(a.v2d_iou)
         box_by_key = {(b.id, b.frame): b for b in boxes}
         vclasses = set(eff_cfg["verify_classes"]) if eff_cfg["verify_classes"] is not None else None
         suppressed_idx = set()
         suppressed_recs = []
         checked = 0
         missing = 0
+        roi_runs = 0
         for idx, iss in enumerate(issues):
             if iss.type != "few_points":
                 continue
@@ -149,6 +154,18 @@ def _resolve_vision2d(a, rules: Rules, meta: dict, client: CvatClient | None):
                     matched = match_projection(proj, dets, allowed, eff_cfg["min_conf"], eff_cfg["min_iou_2d"])
                     if matched:
                         break
+            if matched is None:
+                for proj in projs:
+                    raw_img = cached_image_loader(int(iss.frame)).get(proj["camera"])
+                    if not raw_img:
+                        continue
+                    roi_dets = detector.detect_bytes_roi(raw_img, proj["bbox"], min_conf=eff_cfg["min_conf"])
+                    roi_runs += 1
+                    if roi_dets:
+                        matched = match_projection(proj, roi_dets, allowed, eff_cfg["min_conf"], eff_cfg["min_iou_2d"])
+                        if matched:
+                            matched["roi_zoom"] = True
+                            break
             if matched:
                 suppressed_idx.add(idx)
                 rec = dataclasses.asdict(iss) if dataclasses.is_dataclass(iss) else dict(iss)
@@ -157,9 +174,11 @@ def _resolve_vision2d(a, rules: Rules, meta: dict, client: CvatClient | None):
         kept = [iss for i, iss in enumerate(issues) if i not in suppressed_idx]
         stats = {
             "enabled": True,
+            "min_conf": eff_cfg["min_conf"],
+            "min_iou_2d": eff_cfg["min_iou_2d"],
             "checked_issues": checked,
             "suppressed": len(suppressed_recs),
-            "images_inferred": len(det_cache),
+            "images_inferred": len(det_cache) + roi_runs,
             "missing_images": missing,
         }
         return kept, suppressed_recs, stats
@@ -314,6 +333,8 @@ def main(argv=None):
         p.add_argument("--no-pose", action="store_true", help="tắt tự động nạp pose JSON")
         p.add_argument("--verify-2d", action="store_true", help="bật xác minh lỗi few_points bằng ảnh camera 2D (ONNX, mặc định theo profile là tắt)")
         p.add_argument("--no-verify-2d", action="store_true", help="ép tắt xác minh 2D ngay cả khi profile bật")
+        p.add_argument("--v2d-conf", type=float, help="ngưỡng độ tự tin AI 2D (0.05..1.0, mặc định theo profile là 0.15)")
+        p.add_argument("--v2d-iou", type=float, help="ngưỡng IoU 2D khớp khung 3D chiếu (0.0..1.0, mặc định theo profile là 0.25)")
         p.add_argument("--calib", help="file *_calib.json cho xác minh 2D (mặc định tự tìm trong data/cvat_ready/)")
         p.add_argument("--images-zip", help="file *_data.zip cục bộ chứa related_images (tùy chọn khi chạy offline)")
         p.add_argument("--model", help="đường dẫn file model ONNX 2D (mặc định: extension/models/yolo11n.onnx)")

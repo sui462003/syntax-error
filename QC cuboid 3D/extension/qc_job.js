@@ -243,6 +243,7 @@
     createLidarPool = root.QCLidarWorkers?.createPool,
     calib = null,
     useVision2d = false,
+    vision2dSettings = null,
     verifyFewPoints2d = root.QCVision2D?.verifyFewPoints,
   }) {
     const connection = { origin, org };
@@ -303,7 +304,7 @@
             calib,
             getContextImages,
             lidarPatches,
-            settingsOverride: { enabled: true },
+            settingsOverride: { ...(vision2dSettings || {}), enabled: true },
             onProgress,
           });
           issues = verified.issues;

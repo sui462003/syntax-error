@@ -163,6 +163,20 @@
     return { scale, newW, newH, padX, padY };
   }
 
+  function roiCropBounds(bbox, origW, origH) {
+    const [x1, y1, x2, y2] = bbox;
+    const bw = Math.max(1, x2 - x1), bh = Math.max(1, y2 - y1);
+    const padX = Math.max(120, bw * 1.2);
+    const padY = Math.max(120, bh * 1.2);
+    const cx1 = Math.max(0, Math.floor(x1 - padX));
+    const cy1 = Math.max(0, Math.floor(y1 - padY));
+    const cx2 = Math.min(origW, Math.ceil(x2 + padX));
+    const cy2 = Math.min(origH, Math.ceil(y2 + padY));
+    if (cx2 - cx1 < 24 || cy2 - cy1 < 24) return null;
+    if ((cx2 - cx1) >= origW * 0.85 && (cy2 - cy1) >= origH * 0.85) return null;
+    return [cx1, cy1, cx2, cy2];
+  }
+
   function rgbaToNchwFloat32(rgba, size = INPUT_SIZE) {
     const hw = size * size;
     const out = new Float32Array(3 * hw);
@@ -281,6 +295,7 @@
     projectCuboidToCameras,
     iou2d,
     letterboxParams,
+    roiCropBounds,
     rgbaToNchwFloat32,
     decodeYoloOutput,
     matchProjection,

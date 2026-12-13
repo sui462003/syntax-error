@@ -142,12 +142,32 @@
                 <button class="qc-btn sm" id="qc-exp-csv" disabled>Xuất CSV</button>
               </div>
             </div>
-            <div class="qc-row qc-v2d-toggle-row">
-              <label class="qc-field" title="Mặc định tắt theo profile. Khi bật, dùng chung model YOLO11n ONNX với Python CLI để bỏ qua lỗi ít điểm LiDAR nếu ảnh Cam 2D thấy rõ vật thể.">
-                <input type="checkbox" id="qc-verify-2d"> Tham chiếu ảnh Cam 2D (bỏ qua lỗi ít điểm)
-              </label>
-              <button type="button" class="qc-btn sm" id="qc-calib-quick-btn" style="margin-left:auto">Nạp Calib</button>
-            </div>
+            <details class="qc-advanced qc-v2d-panel" id="qc-v2d-details">
+              <summary>
+                <span>Cấu hình tham chiếu ảnh Cam 2D</span>
+                <span class="qc-v2d-badge" id="qc-v2d-badge">Tắt</span>
+              </summary>
+              <div class="qc-advanced-body">
+                <div class="qc-row">
+                  <label class="qc-field" title="Mặc định tắt theo profile. Khi bật, dùng chung model YOLO11n ONNX với Python CLI (gồm cả chế độ zoom cận cảnh ROI) để bỏ qua cảnh báo ít điểm nếu ảnh Cam 2D thấy rõ vật thể. Lỗi nghiêm trọng 0 điểm luôn giữ nguyên.">
+                    <input type="checkbox" id="qc-verify-2d"> Bật tham chiếu ảnh Cam 2D (bỏ qua cảnh báo ít điểm)
+                  </label>
+                  <button type="button" class="qc-btn sm" id="qc-calib-quick-btn" style="margin-left:auto">Nạp Calib</button>
+                </div>
+                <div class="qc-v2d-sliders" id="qc-v2d-sliders">
+                  <label class="qc-field" title="Ngưỡng độ tự tin tối thiểu của model AI 2D. Giảm xuống (vd 10%–15%) để bắt thêm xe ở xa/bị che một phần; tăng lên (vd 30%–50%) để kiểm chặt hơn.">
+                    Độ tự tin AI:
+                    <input type="range" id="qc-v2d-conf" min="0.05" max="0.80" step="0.05" value="0.15" style="width:92px">
+                    <span class="qc-range-val" id="qc-v2d-conf-val">15%</span>
+                  </label>
+                  <label class="qc-field" style="margin-left:auto" title="Ngưỡng trùng khớp diện tích (IoU 2D) giữa khung 3D chiếu và khung AI 2D.">
+                    Khớp IoU:
+                    <input type="range" id="qc-v2d-iou" min="0.10" max="0.60" step="0.05" value="0.25" style="width:76px">
+                    <span class="qc-range-val" id="qc-v2d-iou-val">0.25</span>
+                  </label>
+                </div>
+              </div>
+            </details>
             <details class="qc-advanced">
               <summary>Tùy chọn nâng cao (Org, nội suy, Pose JSON)</summary>
               <div class="qc-advanced-body">
@@ -1019,6 +1039,10 @@
         : () => useGroundGeometry ? bridge('GET_FRAME_CUBOIDS', { jobId }) : bridge('GET_STATE');
       const frameAtStart = state.currentCvatFrame;
       const useVision2d = $('#qc-verify-2d').checked;
+      const vision2dSettings = {
+        min_conf: Number($('#qc-v2d-conf').value) || 0.15,
+        min_iou_2d: Number($('#qc-v2d-iou').value) || 0.25,
+      };
       const { report, snapshot, canvasFrame, floatingStats, pointCloudFailures } = await runJobQc({
         origin: location.origin,
         jobId,
@@ -1028,6 +1052,7 @@
         useLidar: $('#qc-pcd').checked,
         calib: state.calib,
         useVision2d,
+        vision2dSettings,
         readCanvas,
         onProgress: (message) => {
           if (runActive) setCheckStatus(check, message);
@@ -1895,6 +1920,31 @@
     downloadFile(`qc_job${jobId}_${profile}.csv`, '\ufeff' + rows.join('\n'), 'text/csv');
   };
 
+  function syncV2dSlidersUI(profile) {
+    if (profile) {
+      const c2d = QC.camera2dSettings(profile);
+      $('#qc-verify-2d').checked = c2d.enabled;
+      $('#qc-v2d-conf').value = String(Math.min(0.80, Math.max(0.05, c2d.min_conf)));
+      $('#qc-v2d-iou').value = String(Math.min(0.60, Math.max(0.10, c2d.min_iou_2d)));
+    }
+    const on = $('#qc-verify-2d').checked;
+    const confVal = Number($('#qc-v2d-conf').value) || 0.15;
+    const iouVal = Number($('#qc-v2d-iou').value) || 0.25;
+    $('#qc-v2d-conf-val').textContent = `${Math.round(confVal * 100)}%`;
+    $('#qc-v2d-iou-val').textContent = iouVal.toFixed(2);
+    $('#qc-v2d-conf').disabled = !on;
+    $('#qc-v2d-iou').disabled = !on;
+    $('#qc-v2d-sliders').classList.toggle('is-disabled', !on);
+    const badge = $('#qc-v2d-badge');
+    if (badge) {
+      badge.textContent = on ? `Bật · ${Math.round(confVal * 100)}%` : 'Tắt';
+      badge.classList.toggle('on', on);
+    }
+  }
+  $('#qc-verify-2d').onchange = () => syncV2dSlidersUI();
+  $('#qc-v2d-conf').oninput = () => syncV2dSlidersUI();
+  $('#qc-v2d-iou').oninput = () => syncV2dSlidersUI();
+
   // ---------------- QUẢN LÝ & SOẠN THẢO PROFILE
   function refreshProfileSelectors() {
     const all = allProfiles();
@@ -1908,7 +1958,7 @@
     $('#qc-active-pill').textContent = state.activeName;
     localStorage.setItem(ACTIVE_KEY, state.activeName);
     const active = all[state.activeName];
-    $('#qc-verify-2d').checked = QC.camera2dSettings(active).enabled;
+    syncV2dSlidersUI(active);
     renderFloatingStatus(active);
   }
 
@@ -1917,7 +1967,7 @@
     $('#qc-active-pill').textContent = state.activeName;
     localStorage.setItem(ACTIVE_KEY, state.activeName);
     const active = getActiveProfile();
-    $('#qc-verify-2d').checked = QC.camera2dSettings(active).enabled;
+    syncV2dSlidersUI(active);
     renderFloatingStatus(active);
     renderAssumptions();
   };

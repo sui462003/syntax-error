@@ -145,6 +145,50 @@ async function detectImage({ imageBytes, minConf = 0.30, nmsIou = 0.45, cropRequ
   }
 }
 
+async function detectImageRoi({ imageBytes, bbox, minConf = 0.15, nmsIou = 0.45 }) {
+  const session = await getSession();
+  const blob = new Blob([imageBytes]);
+  const bitmap = await createImageBitmap(blob);
+  try {
+    const origW = bitmap.width;
+    const origH = bitmap.height;
+    const bounds = QCVision2DCore.roiCropBounds(bbox, origW, origH);
+    if (!bounds) return { detections: [], skipped: true };
+    const [cx1, cy1, cx2, cy2] = bounds;
+    const cw = cx2 - cx1, ch = cy2 - cy1;
+    const size = QCVision2DCore.INPUT_SIZE;
+    const { scale, newW, newH, padX, padY } = QCVision2DCore.letterboxParams(cw, ch, size);
+
+    const canvas = new OffscreenCanvas(size, size);
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    ctx.fillStyle = 'rgb(114, 114, 114)';
+    ctx.fillRect(0, 0, size, size);
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'medium';
+    ctx.drawImage(bitmap, cx1, cy1, cw, ch, padX, padY, newW, newH);
+    const rgba = ctx.getImageData(0, 0, size, size).data;
+    const tensorData = QCVision2DCore.rgbaToNchwFloat32(rgba, size);
+
+    const inputTensor = new ort.Tensor('float32', tensorData, [1, 3, size, size]);
+    const results = await session.run({ [inputName]: inputTensor });
+    const outTensor = results[session.outputNames[0]];
+    const detections = QCVision2DCore.decodeYoloOutput(
+      outTensor.data, outTensor.dims, cw, ch, scale, padX, padY, minConf, nmsIou,
+    ).map((d) => ({
+      ...d,
+      bbox: [
+        Math.round((d.bbox[0] + cx1) * 10) / 10,
+        Math.round((d.bbox[1] + cy1) * 10) / 10,
+        Math.round((d.bbox[2] + cx1) * 10) / 10,
+        Math.round((d.bbox[3] + cy1) * 10) / 10,
+      ],
+    }));
+    return { detections, skipped: false };
+  } finally {
+    bitmap.close();
+  }
+}
+
 async function renderCrops({ imageBytes, cropRequests = [] }) {
   const blob = new Blob([imageBytes]);
   const bitmap = await createImageBitmap(blob);
@@ -173,6 +217,9 @@ self.onmessage = ({ data: { port } }) => {
         port.postMessage({ reqId, ok: true });
       } else if (action === 'DETECT') {
         const res = await detectImage(data);
+        port.postMessage({ reqId, ok: true, result: res });
+      } else if (action === 'DETECT_ROI') {
+        const res = await detectImageRoi(data);
         port.postMessage({ reqId, ok: true, result: res });
       } else if (action === 'CROPS') {
         const res = await renderCrops(data);

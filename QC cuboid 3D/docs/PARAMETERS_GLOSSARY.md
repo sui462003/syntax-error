@@ -67,3 +67,6 @@ Tài liệu tra cứu nhanh ý nghĩa và cách dùng các nút bấm, tùy ch�
 | **Góc đảo đột ngột (°)** (`flip_angle_deg`) | Góc yaw giữa 2 keyframe liên tiếp nhảy quá ngưỡng này (mặc định `150°`) sẽ bị báo đảo đầu đột ngột. |
 | **Yaw nhảy tối đa (°/s)** (`max_yaw_rate_deg_s`) | Tốc độ quay đầu tối đa hợp lý của xe (mặc định `120 °/s`, tức `60°` mỗi frame `0.5 s`). |
 | **Occluded tối đa (frame)** (`max_occluded_frames`) | Số frame liên tiếp tối đa được phép bật `occluded` trước khi phải kết thúc track (Guideline V1 là `6` frame). |
+| **Tham chiếu ảnh Cam 2D** (`camera_2d_verify.enabled`) | Mặc định **TẮT** (`false`). Khi bật (và đã nạp `*_calib.json`), tool dùng model `yolo11n.onnx` (có vòng zoom cận cảnh ROI) để tự bỏ qua cảnh báo `few_points` mức `medium` nếu ảnh 2D thấy rõ vật thể cùng nhóm class. **Lỗi nghiêm trọng `0` điểm LiDAR (`high`) luôn giữ nguyên.** |
+| **Độ tự tin AI 2D** (`camera_2d_verify.min_conf`) | Ngưỡng confidence tối thiểu của YOLO 2D (mặc định `0.15`, chỉnh được `0.05 – 0.80` trên UI hoặc `--v2d-conf` trên CLI). Giảm xuống để bắt thêm xe xa/bị khuất một phần; tăng lên để kiểm chặt hơn. |
+| **Khớp IoU 2D** (`camera_2d_verify.min_iou_2d`) | Ngưỡng chồng khớp diện tích 2D giữa khung cuboid 3D chiếu xuống ảnh (khung cam nét đứt) và khung vật thể AI YOLO phát hiện (khung xanh lá). Mặc định `0.25`, chỉnh được trên UI hoặc `--v2d-iou` trên CLI. |

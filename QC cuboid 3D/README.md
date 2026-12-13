@@ -5,8 +5,8 @@ Phát hiện lỗi cuboid 3D theo **3D Cuboid Annotation Guideline V1** (4 lỗi
 | Thành phần | Dùng cho | Chạy ở |
 |---|---|---|
 | `qccuboid/` (Python) | Kiểm tra job (lọc theo frame hoặc toàn bộ), **benchmark** (chèn lỗi giả, precision/recall, IoU 3D trước/sau, mô phỏng vòng trả lại), kiểm tra hợp lệ profile | CVAT local (API), hoặc file JSON đã lưu |
-| `extension/` (Chrome) | Kiểm tra ngay trong trang CVAT (**chỉ đọc**), **ấn đúp để inspect cuboid không reload trang**, lọc theo từng frame, **tạo / sửa / nhập / xuất profile ngay trên giao diện** | `localhost:8080` và `cvat.edufun.ai` |
-| `rules/*.json` | Profile guideline dùng chung cho cả Python và Extension (`guideline_3d_cuboid_v1.json` là mặc định) | |
+| `extension/` (Chrome) | Kiểm tra ngay trong trang CVAT (**chỉ đọc**), **ấn đúp để inspect cuboid không reload trang**, lọc theo từng frame, **xác minh ảnh Cam 2D bằng ONNX + bảng đối chiếu 3D ↔ 2D**, **tạo Profile tự động từ tài liệu Guideline (.pdf/.docx/.md)** | `localhost:8080`, `127.0.0.1:8080`, `cvat.edufun.ai` và `app.cvat.ai` |
+| `rules/*.json` | Profile guideline dùng chung cho cả Python và Extension (`default(nuscene).json` là mặc định) | |
 
 ## 1. Profile theo Guideline V1 (`rules/guideline_3d_cuboid_v1.json`)
 Các quy tắc đã ánh xạ trực tiếp từ **3D Cuboid Annotation Guideline V1**:
@@ -20,7 +20,7 @@ Các quy tắc đã ánh xạ trực tiếp từ **3D Cuboid Annotation Guidelin
 
 Các ngưỡng ước lượng không có số cụ thể trong guideline (như `min_points`, `max_speed_mps`, `max_yaw_rate_deg_s`) được ghi rõ trong mục `assumptions` của file JSON và hiển thị ở tab **Hướng dẫn** trong extension.
 
-## 2. Chrome Extension (cập nhật 0.3.0)
+## 2. Chrome Extension (cập nhật 0.4.0)
 1. Nếu vừa sửa file trong `rules/`, chạy `python scripts/sync_rules.py` để đồng bộ vào `extension/rules/`.
 2. Chrome → `chrome://extensions` → bật **Developer mode** → **Load unpacked** → chọn thư mục `extension` (nếu đã cài bản cũ thì chỉ cần bấm biểu tượng **Reload ↻** trên thẻ extension, rồi tải lại tab CVAT).
 3. Mở một job CVAT (`/tasks/X/jobs/Y`), bấm nút **QC 3D** ở góc phải dưới:
@@ -55,22 +55,41 @@ File dùng chỉ số frame của CVAT, thời gian theo giây, vị trí theo m
 pip install -r requirements.txt
 copy .env.example .env      # điền CVAT_HOST, CVAT_TOKEN (hoặc CVAT_USER/CVAT_PASSWORD)
 
+# 1. Quản lý & kiểm tra Profile
 python -m qccuboid profiles                              # xem danh sách profile
-python -m qccuboid profiles --validate rules/file.json   # kiểm tra hợp lệ profile xuất từ extension
-python -m qccuboid check --job 33 --pcd                  # kiểm tra toàn bộ job theo guideline_3d_cuboid_v1
-python -m qccuboid check --job 33 --pcd --frame 5        # chỉ lọc riêng frame 5
-python -m qccuboid check --job 33 --rules default        # chạy với profile khác
+python -m qccuboid profiles --validate rules/file.json   # kiểm tra hợp lệ profile
+python scripts/import_profile.py path/to/ai_profile.json # nhập nhanh profile xuất từ Extension AI vào rules/ & sync
 
+# 2. Kiểm tra QC một job (mặc định dùng profile default(nuscene), tự nạp pose nếu có trong data/cvat_ready/)
+python -m qccuboid check --job 33 --pcd
+python -m qccuboid check --job 33 --pcd --frame 5        # chỉ lọc riêng frame 5
+python -m qccuboid check --job 33 --pcd --rules guideline_3d_cuboid_v1
+python -m qccuboid check --job 33 --pcd --pose data/cvat_ready/scene-0757/scene-0757_pose.json
+
+# 3. Kiểm tra QC có bật xác minh ảnh Camera 2D (dùng chung model extension/models/yolo11n.onnx, mặc định tắt)
+python -m qccuboid check --job 33 --pcd --verify-2d
+python -m qccuboid check --job 33 --pcd --verify-2d --v2d-conf 0.15 --v2d-iou 0.25
+python -m qccuboid check --job 33 --pcd --verify-2d --calib data/cvat_ready/scene-0757/scene-0757_calib.json
+python -m qccuboid check --job 33 --pcd --verify-2d --calib data/cvat_ready/scene-0757/scene-0757_calib.json --images-zip data/cvat_ready/scene-0757/scene-0757_data.zip
+
+# 4. Benchmark (đo precision/recall, IoU 3D trước/sau, Heading Accuracy, mô phỏng vòng trả lại)
 python -m qccuboid benchmark --demo                      # benchmark cảnh tổng hợp
-python -m qccuboid benchmark --job 33 --pcd --seeds 10   # benchmark trên nhãn thật (nên dùng job đã review kỹ, ≥50 cuboid)
+python -m qccuboid benchmark --job 33 --pcd --seeds 10   # benchmark trên nhãn thật (tự nạp pose nếu khớp scene)
+python -m qccuboid benchmark --job 33 --pcd --verify-2d --v2d-conf 0.15 --seeds 5   # benchmark có xác minh Cam 2D
+
+# 5. Xuất file calibration camera từ nuScenes (dùng cho chiếu 2D & xác minh Cam 2D)
+python scripts/export_nuscenes_calib.py --all-cvat-ready
 ```
-> **Lưu ý về benchmark:** Job rỗng (0 cuboid) sẽ báo dừng rõ ràng thay vì lỗi; job quá ít cuboid hoặc nhãn GT sẵn có lỗi sẽ có cảnh báo cụ thể trên màn hình và trường `gt_preexisting_issues` trong `reports/benchmark.json`.
+> **Lưu ý về benchmark & xác minh 2D:**
+> - Job rỗng (0 cuboid) sẽ báo dừng rõ ràng thay vì lỗi; job quá ít cuboid hoặc nhãn GT sẵn có lỗi sẽ có cảnh báo cụ thể và trường `gt_preexisting_issues` trong `reports/benchmark.json`.
+> - Xác minh Cam 2D **mặc định tắt** trong mọi profile (`camera_2d_verify.enabled = false`) và **không bao giờ bỏ qua** lỗi nghiêm trọng `0` điểm LiDAR (`severity = high`).
+> - Để khớp 100% giữa Extension và Python CLI, cả hai dùng chung `extension/models/yolo11n.onnx`, cùng thuật toán zoom cận cảnh ROI 2 vòng và cùng ngưỡng `--v2d-conf` / `--v2d-iou`.
 
 ## 4. Kiểm thử & So khớp Python ↔ JS
 ```powershell
-python -m unittest discover -s tests -v
 python scripts/sync_rules.py
 python scripts/make_fixture.py
+python -m unittest discover -s tests -v
 node extension/test_parity.js
-node --test extension/test_job.js
+node --test extension/test_job.js extension/test_heading.js extension/test_vision2d_and_ai.js
 ```

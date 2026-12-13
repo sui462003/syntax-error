@@ -249,6 +249,24 @@ def decode_yolo_output(
     return dets
 
 
+def roi_crop_bounds(bbox: list[float], orig_w: int, orig_h: int) -> tuple[int, int, int, int] | None:
+    """Tính khung cắt cận cảnh (ROI) quanh khung chiếu 3D (1-1 với JS) để detect vật ở xa rõ hơn."""
+    x1, y1, x2, y2 = bbox
+    bw, bh = max(1.0, x2 - x1), max(1.0, y2 - y1)
+    pad_x = max(120.0, bw * 1.2)
+    pad_y = max(120.0, bh * 1.2)
+    cx1 = max(0, int(math.floor(x1 - pad_x)))
+    cy1 = max(0, int(math.floor(y1 - pad_y)))
+    cx2 = min(orig_w, int(math.ceil(x2 + pad_x)))
+    cy2 = min(orig_h, int(math.ceil(y2 + pad_y)))
+    if cx2 - cx1 < 24 or cy2 - cy1 < 24:
+        return None
+    # Nếu khung cắt gần bằng toàn bộ ảnh thì không cần chạy lại vòng 2
+    if (cx2 - cx1) >= orig_w * 0.85 and (cy2 - cy1) >= orig_h * 0.85:
+        return None
+    return cx1, cy1, cx2, cy2
+
+
 class YoloOnnxDetector:
     """Chạy đúng file `extension/models/yolo11n.onnx` dùng chung với Chrome Extension."""
 
@@ -281,11 +299,29 @@ class YoloOnnxDetector:
             raw = self._cv2_net.forward()
         return decode_yolo_output(raw, orig_w, orig_h, scale, pad_x, pad_y, min_conf=min_conf, nms_iou=nms_iou)
 
-    def detect_bytes(self, img_bytes: bytes, min_conf: float = 0.30, nms_iou: float = DEFAULT_NMS_IOU) -> list[dict]:
+    def detect_bytes(self, img_bytes: bytes, min_conf: float = 0.15, nms_iou: float = DEFAULT_NMS_IOU) -> list[dict]:
         from PIL import Image
         with Image.open(io.BytesIO(img_bytes)) as im:
             rgb = np.asarray(im.convert("RGB"), dtype=np.uint8)
         return self.detect_rgb(rgb, min_conf=min_conf, nms_iou=nms_iou)
+
+    def detect_bytes_roi(
+        self, img_bytes: bytes, bbox: list[float], min_conf: float = 0.15, nms_iou: float = DEFAULT_NMS_IOU
+    ) -> list[dict]:
+        """Vòng 2 (zoom cận cảnh): cắt ROI quanh khung chiếu 3D rồi chạy YOLO ở độ phân giải gốc."""
+        from PIL import Image
+        with Image.open(io.BytesIO(img_bytes)) as im:
+            W, H = im.size
+            bounds = roi_crop_bounds(bbox, W, H)
+            if bounds is None:
+                return []
+            cx1, cy1, cx2, cy2 = bounds
+            rgb = np.asarray(im.crop((cx1, cy1, cx2, cy2)).convert("RGB"), dtype=np.uint8)
+        dets = self.detect_rgb(rgb, min_conf=min_conf, nms_iou=nms_iou)
+        for d in dets:
+            bx1, by1, bx2, by2 = d["bbox"]
+            d["bbox"] = [round(bx1 + cx1, 1), round(by1 + cy1, 1), round(bx2 + cx1, 1), round(by2 + cy1, 1)]
+        return dets
 
 
 def parse_context_image_payload(raw_bytes: bytes) -> dict[str, bytes]:
@@ -441,11 +477,23 @@ def verify_few_points_issues(
         matched = None
         for proj in projs:
             dets = get_dets(int(iss.frame), proj["camera"])
-            if not dets:
-                continue
-            matched = match_projection(proj, dets, allowed_coco, cfg["min_conf"], cfg["min_iou_2d"])
-            if matched:
-                break
+            if dets:
+                matched = match_projection(proj, dets, allowed_coco, cfg["min_conf"], cfg["min_iou_2d"])
+                if matched:
+                    break
+        # Vòng 2 (zoom cận cảnh ROI): nếu ảnh toàn cảnh bỏ sót xe ở xa/khuất một phần, cắt zoom quanh khung chiếu 3D
+        if matched is None and hasattr(det_engine, "detect_bytes_roi"):
+            for proj in projs:
+                img_bytes = frame_images_cache.get(int(iss.frame), {}).get(proj["camera"])
+                if not img_bytes:
+                    continue
+                roi_dets = det_engine.detect_bytes_roi(img_bytes, proj["bbox"], min_conf=cfg["min_conf"])
+                if roi_dets:
+                    stats["images_inferred"] += 1
+                    matched = match_projection(proj, roi_dets, allowed_coco, cfg["min_conf"], cfg["min_iou_2d"])
+                    if matched:
+                        matched["roi_zoom"] = True
+                        break
         if matched:
             suppressed_indices.add(idx)
             rec = dataclasses.asdict(iss) if dataclasses.is_dataclass(iss) else dict(iss)

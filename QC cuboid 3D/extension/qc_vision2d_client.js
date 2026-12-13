@@ -182,6 +182,29 @@
         matched = V2D.matchProjection(proj, dets, cand.allowedCoco, cfg.min_conf, cfg.min_iou_2d);
         if (matched) break;
       }
+      // Vòng 2 (zoom cận cảnh ROI): nếu ảnh toàn cảnh bỏ sót xe ở xa/khuất một phần, cắt zoom quanh khung 3D chiếu
+      if (!matched) {
+        const imgs = frameImages.get(cand.iss.frame) || {};
+        for (const proj of cand.projs) {
+          const imgBuf = imgs[proj.camera];
+          if (!imgBuf) continue;
+          onProgress(`Đang soi cận cảnh ROI Frame ${cand.iss.frame} (${proj.camera})…`);
+          const copy = imgBuf.slice(0);
+          const roiRes = await worker.call(
+            { action: 'DETECT_ROI', imageBytes: copy, bbox: proj.bbox, minConf: cfg.min_conf, nmsIou: V2D.DEFAULT_NMS_IOU },
+            [copy],
+          );
+          if (!roiRes?.skipped) stats.imagesInferred++;
+          const roiDets = roiRes?.detections || [];
+          if (roiDets.length) {
+            matched = V2D.matchProjection(proj, roiDets, cand.allowedCoco, cfg.min_conf, cfg.min_iou_2d);
+            if (matched) {
+              matched.roi_zoom = true;
+              break;
+            }
+          }
+        }
+      }
       if (matched) {
         suppressedIdx.add(cand.idx);
         const bKey = `${cand.iss.shape_id}|${cand.iss.frame}`;

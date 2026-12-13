@@ -49,7 +49,7 @@
   "attributes": {"enabled": true, "max_occluded_frames": 6, "forbid_occluded_and_outside": true, "forbid_track_reuse": true},
   "camera_2d_verify": {
     "enabled": false,
-    "min_conf": 0.3,
+    "min_conf": 0.15,
     "min_iou_2d": 0.25,
     "min_box_px": 14,
     "verify_classes": ["car", "van", "truck", "bus", "special_vehicle", "pedestrian", "two_wheels"]

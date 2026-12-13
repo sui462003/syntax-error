@@ -293,7 +293,7 @@
       delete prof.extractions;
       prof.profile = normId(prof.profile) || normId(docName.replace(/\.[^.]+$/, '')) || 'ai_guideline_profile';
       if (!prof.camera_2d_verify) {
-        prof.camera_2d_verify = { enabled: false, min_conf: 0.3, min_iou_2d: 0.25, min_box_px: 14 };
+        prof.camera_2d_verify = { enabled: false, min_conf: 0.15, min_iou_2d: 0.25, min_box_px: 14 };
       }
       const errors = QC ? QC.validateProfile(prof) : [];
       return { profile: prof, extractions, errors };
@@ -413,7 +413,7 @@
       },
       camera_2d_verify: {
         enabled: false,
-        min_conf: 0.3,
+        min_conf: 0.15,
         min_iou_2d: 0.25,
         min_box_px: 14,
         verify_classes: verifiable,
