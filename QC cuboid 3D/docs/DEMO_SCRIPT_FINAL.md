@@ -23,22 +23,22 @@
 ### Phương án A (Ưu tiên): Lời dẫn + Video 8-bit (`1:32`) + Lời chuyển vào Demo
 
 1. **Lời dẫn trước khi bật video (`0:00 – 0:10` — ~10 giây):**
-   > *"Em chào mọi người ạ. Hôm nay nhóm em trình bày **QC Cuboid 3D (N2-04C)**. Mời mọi người xem nhanh video mở đầu mô phỏng câu chuyện thực tế giữa Annotator và QC trên CVAT."*
+   > *"Em chào mọi người ạ. Hôm nay e đại diện cho nhóm em trình bày về sản phẩm QC Cuboid 3D cho Cvat. để mở đầu phần trình bày của nhóm, e xin Mời mọi người xem nhanh video mở đầu mô phỏng câu chuyện thực tế giữa Annotator và QC trên CVAT."*
    *(Bấm phát toàn màn hình `docs/demo_intro_8bit.mp4` — `1 phút 32 giây`).*
 
 2. **Phát Video `docs/demo_intro_8bit.mp4` (`0:10 – 1:42`):**
    - 9 cảnh 8-bit dẫn trọn mạch bài toán & giải pháp.
 
 3. **Lời dẫn chốt sau khi hết video (`1:42 – 1:50` — ~8 giây):**
-   > *"Từ tình huống trên, em xin điểm nhanh vì sao bài toán này nghiêm trọng và cách công cụ vận hành trước khi Demo trực tiếp."*
+   > *"Từ tình huống trong video, em xin điểm nhanh vì sao bài toán này nghiêm trọng và cách công cụ vận hành trước khi Demo trực tiếp."*
 
 ### Slide 3: Bài toán nghiêm trọng & Điểm nổi bật (`1:50 – 2:10` — ~20 giây)
 - **Lời dẫn gọn (Slide 3):**
-  > *"Một job 450 cuboid mất 90 phút QC thủ công — trả 2–3 vòng là mất tới 4 tiếng, đội chi phí gấp 2–3 lần; còn lỗi ngược hướng 180 độ tuy IoU vẫn cao nhưng làm AI học ngược hoàn toàn. **QC Cuboid 3D v0.4.0** nổi bật ở 4 điểm: chạy **chỉ đọc `GET`** trên cả CVAT local lẫn Cloud, tích hợp **AI YOLO ONNX** cục bộ chống báo oan xe xa, **tự sinh Profile từ `.pdf/.docx`** và đồng bộ **100%** với Python CLI."*
+  > *"Một job 450 cuboid mất 90 phút QC thủ công — trả 2–3 vòng là mất tới tận 4 tiếng, đội chi phí gấp 2–3 lần; còn lỗi ngược hướng 180 độ tuy IoU vẫn cao nhưng làm AI học ngược hoàn toàn. với tool **QC Cuboid 3D** nổi bật ở 4 điểm: chạy **read only bằng api  `GET`** trên cả CVAT local lẫn Cloud, tích hợp **AI YOLO ** cục bộ chống báo oan xe xa, **tự sinh Profile từ tài liệu như `pdf hoặc docs ** và đồng bộ **100%** với Python CLI."*
 
 ### Slide 4: Cách thức hoạt động (`2:10 – 2:25` — ~15 giây)
 - **Lời dẫn gọn (Slide 4):**
-  > *"Công cụ chạy hoàn toàn không cần server qua 4 bước: đọc chỉ đọc từ CVAT → nạp hoặc sinh luật JSON → quét song song 10 lỗi LiDAR cùng AI YOLO 2 vòng (toàn ảnh + zoom cận cảnh, giữ nguyên lỗi 0 điểm) → soi 3D trực tiếp. Sau đây em xin Demo ngay trên CVAT."*
+  > *"Công cụ chạy hoàn toàn không cần server qua 4 bước như sau: đọc apiget từ CVAT →(sau đó sẽ) nạp hoặc sinh luật JSON có sẵn →(từ đó) quét song song 10 lỗi LiDAR cùng AI YOLO 2 vòng  → và cuối cùng là soi 3D các lỗi mà tool phát hiện. Sau đây em xin Demo ngay trên CVAT."*
   *(Lướt qua Slide 5 → Alt+Tab sang CVAT Live).*
 
 ### Phương án B (Dự phòng): Nói trực tiếp với Slide 2A & 2B (`1 phút – 1 phút 30 giây`)
@@ -92,17 +92,9 @@
   4. Chỉ vào **thanh tiến độ theo từng frame** chạy mượt nhờ pool **4 Web Worker** (không làm đơ CVAT).
   5. Bấm lọc vào 1–2 chip lỗi lõi (`heading`, `overlap`, `bad_size`, `few_points`) → **ấn đúp / Soi 3D** để CVAT tự nhảy tới đúng frame, kích hoạt hộp 3D và **nháy đỏ** ở sidebar Objects **không reload trang**.
 - **Lời dẫn gọn (2A):**
-  > *"Em mở sẵn 2 tab CVAT cùng 1 scene nuScenes: tab 1 là bản chuẩn, tab 2 đã tiêm sẵn 5 lỗi điển hình. Bấm Chạy QC trên tab 2, LiDAR quét song song chỉ vài giây không đơ tab. Ấn đúp **Soi 3D**, CVAT nhảy thẳng tới đúng frame và nháy đỏ đúng hộp ở sidebar mà không reload trang."*
+  > *"Em đã mở sẵn 2 tab CVAT cùng 1 scene data nuScenes giống nhau: tab 1 là bản chuẩn, tab 2 đã tiêm sẵn 6 lỗi điển hình.Em đã chạy trước 2 tab để cho mọi người thấy được sự khác biệt, "*
 
-### Cảnh 2B: Highlight kỹ thuật — Bắt `floating_box` trên box CHƯA BẤM SAVE (`3:05 – 3:40`)
-- **Màn hình:** Giữ nguyên Tab 2 đang mở trên CVAT.
-- **Thao tác:**
-  1. Chọn 1 chiếc xe đang chạm mặt đường bình thường.
-  2. Kéo trục `Z` nâng hộp lên cao khoảng `0.5 m` — **cố tình KHÔNG bấm Save**.
-  3. Chuyển bộ lọc sang **Frame hiện tại** → bấm **▶ Chạy QC** → chỉ vào cảnh báo **`floating_box`** kèm khoảng hở thực tế (`gap_m`).
-  4. Hạ hộp về lại mặt đường → bấm chạy lại → lỗi biến mất.
-- **Lời dẫn gọn (2B):**
-  > *"Tool còn đọc được trạng thái live trước khi Save: em kéo xe lơ lửng lên 0.5 mét mà không bấm Save → quét frame hiện tại báo ngay `floating_box`, hạ xuống là hết lỗi."*
+
 
 ### Cảnh 2C: Highlight v0.4.0 — Xác minh Cam 2D (ONNX), Sinh Profile từ PDF/DOCX & Tiện ích (`3:40 – 4:40`)
 - **Màn hình:** Giữ nguyên Extension v0.4.0 trên CVAT.
@@ -112,7 +104,7 @@
   2. **Tự động sinh Profile từ Guideline (`.pdf / .docx`):** Chuyển sang tab **Quản lý Profile** → thả thử 1 file mẫu từ `docs/sample_guidelines/` (dùng BYOK Gemini hoặc Copy Prompt) → chỉ nhanh **bảng duyệt trích dẫn phân màu** (Xanh lá = trích trực tiếp từ tài liệu vs Vàng = giả định mặc định) và nút **Xuất JSON cho CLI**.
   3. *(Lướt nhanh 10 giây)* Chỉ tính năng **chiếu khung 3D sang cam 2D**, **đổi màu nền CVAT / màu cuboid** và xuất báo cáo **JSON / CSV**.
 - **Lời dẫn gọn (2C):**
-  > *"Ở bản **v0.4.0**, em bật thêm **Xác minh Cam 2D (YOLO ONNX)** chạy cục bộ trên trình duyệt — mở **Bảng đối chiếu 3D ↔ 2D** có thể xoay LiDAR bên trái và đối chiếu khung chiếu cam (nét đứt) với khung AI YOLO (nét liền) bên phải, tăng 4× xác minh đúng xe xa mà vẫn giữ nguyên lỗi 0 điểm. Còn sang tab **Quản lý Profile**, chỉ cần thả file Guideline `.pdf/.docx` là tự sinh Profile JSON kèm bảng duyệt xanh/vàng chống ảo giác."*
+  > *"ngoài ra Ở bản mới này, em bật thêm **Xác minh Cam 2D ** chạy cục bộ trên trình duyệt sử dụng mô hình yolo11n để detect trên cam 2D — giúp tăng tỉ lệ xác minh đúng xe xa chỉ có ít điểm lidar bên trong cuboid .------------- Còn sang tab **Quản lý Profile**, thì hoàn toàn có thể hiệu trỉnh cho các bộ dataset hay dự án khác nhau không chỉ nuscene, ngoài ra e đã thêm 1 tính năng mới cho công cụ giúp tự sinh ra profile dựa trên tài liệu guildeline--------------------còn ở tab cài đặt hoàn toàn có thể tùy chỉnh giao diện như đổi màu cvat hoặc tool hay màu sắc cuboid cho dẽ nhìn "*
 
 ### Cảnh 2D: Show kết quả Python CLI `check` & `benchmark` (`4:10 – 4:45`)
 - **Màn hình:** Chuyển sang cửa sổ **VS Code Preview** đã mở sẵn 2 báo cáo chạy trước từ lệnh `check` và `benchmark`.
@@ -120,7 +112,7 @@
   1. Mở tab **`job_<ID>_report.md`** (từ lệnh `check`): chỉ nhanh bảng phân loại lỗi và mức độ `high / medium / low`.
   2. Chuyển sang tab **`benchmark_report.md`** (từ lệnh `benchmark --seeds 10`): chỉ 3 bảng (Precision/Recall, IoU 3D & Heading Accuracy, Rework Simulation).
 - **Lời dẫn gọn (2D):**
-  > *"Song song với Extension là Python CLI dùng chung đúng 1 bộ luật JSON và model ONNX: `check` xuất báo cáo lỗi Markdown/CSV, còn `benchmark` tự tiêm lỗi 10 lần để đo định lượng IoU 3D và Heading Accuracy."*
+  > *"Song song với Extension là Python CLI dùng chung đúng 1 bộ luật JSON và model yolo: như mọi người có thể thấy thì nó khớp hoàn toàn với kết quả trên cvat  
 
 ---
 
@@ -129,17 +121,25 @@
 ### Lời dẫn chuyển tiếp sang Chặng 3 (~10 giây)
 > *"Để chứng minh hiệu quả một cách khách quan, nhóm em kiểm chứng bằng **2 cách độc lập**: test mù A/B trên người thật và chạy Benchmark tự động trên 3 bộ dữ liệu chuẩn."*
 
-### Slide 6: Test mù A/B trên người thật (~25 giây)
+### Slide 6: Test mù A/B trên người thật (~20 giây)
 - **Lời dẫn gọn (Slide 6):**
-  > *"Ở **Slide 6**: tiêm thủ công đủ 10 loại lỗi tool bắt trúng **10/10**. Trên 2 bộ test mù gần 900 cuboid, dùng Extension cắt thời gian từ **90 phút xuống 35 phút (giảm 61.1%)**, giảm một nửa số vòng Rework và bắt **100% (15/15)** lỗi đơn frame ngay lượt đầu."*
+  > *"Ở slide 6 là thực nghiệm A/B test mù trên gần 900 cuboid của bạn Tùng: dùng Extension cắt thời gian từ **90 phút xuống 35 phút (giảm 61.1%)**, giảm một nửa số vòng Rework từ 2 xuống chỉ còn 1 vòng."*
 
-### Slide 7: Benchmark Đa Dataset (~25 giây)
+### Slide 7 (6B): Chi tiết 10/10 loại lỗi đã tiêm & tỷ lệ bắt trúng (~15 giây)
 - **Lời dẫn gọn (Slide 7):**
-  > *"Ở **Slide 7**, nhóm kiểm chứng độ tổng quát hóa trên **3 bộ dữ liệu khác hoàn toàn về cảm biến**: **Argoverse 2** (10 Hz), **KITTI 3D** (64 tia) và **nuScenes** (32 tia). Chỉ cần đổi Profile JSON, Recall đạt **85.8% – 93.4%**, `IoU 3D` phục hồi lên **0.948 – 0.980**, `Heading Accuracy` lên tới **99.7%**, và Rework mô phỏng giảm **76% – 89%**."*
+  > *"Sang slide 7 là bảng đối chiếu chi tiết từng lỗi đã cố tình tiêm: cả **10/10 loại lỗi** trên Job 28 (527 cuboid) và **15/15 lỗi** trong đề test mù, tool đều bắt trúng **100%** ngay lượt đầu, vượt hẳn mức 84.6% khi kiểm bằng mắt thường."*
 
-### Slide 8: Giá trị cốt lõi & Mời Q&A (~20 giây)
+### Slide 8 (7A): Benchmark Đa Dataset — Đủ 6 Scene / 3.894 Cuboid (~20 giây)
 - **Lời dẫn gọn (Slide 8):**
-  > *"Cuối cùng, giá trị lớn nhất của **QC Cuboid 3D** là: giải phóng sức người để chấm dứt vòng lặp Rework, bảo vệ chất lượng dữ liệu đầu vào cho AI, và sẵn sàng triển khai ngay trên mọi dự án CVAT chỉ bằng 1 click thả file Guideline. Em xin cảm ơn mọi người đã lắng nghe và rất mong nhận được câu hỏi ạ."*
+  > *"Sang slide 8, nhóm kiểm chứng độ tổng quát hóa trên đủ **4 bộ nuScenes**, **Argoverse 2** và **KITTI 3D** (tổng 3.894 cuboid). Chỉ cần đổi Profile JSON, cả 6 scene đều đạt Recall ổn định **85.8% – 93.4%**, riêng `bad_size` và `overlap` gần như đạt tuyệt đối **97% – 100%**."*
+
+### Slide 9 (7B): Hiệu quả Trước → Sau khi sửa theo gợi ý Tool (~20 giây)
+- **Lời dẫn gọn (Slide 9):**
+  > *"Và ở slide 9 là mức cải thiện trực tiếp **trước và sau khi sửa** trên cả 6 scene: **IoU 3D** phục hồi từ **0.845 lên 0.969** (nuScenes tới **0.983**), **Heading Accuracy** đạt tới **99.7%**, và số vòng Rework mô phỏng giảm **76% – 89%**."*
+
+### Slide 10: Giá trị cốt lõi & Mời Q&A (~20 giây)
+- **Lời dẫn gọn (Slide 10):**
+  > *"Cuối cùng, giá trị lớn nhất của **QC Cuboid 3D** là: giải phóng sức người để chấm dứt vòng lặp Rework, bảo vệ chất lượng dữ liệu đầu vào cho AI, và sẵn sàng triển khai ngay trên mọi dự án CVAT. Đó là phần trình bày của nhóm em, em xin cảm ơn mọi người đã lắng nghe và rất mong nhận được các câu hỏi ạ."*
 
 ---
 
@@ -203,6 +203,103 @@
 
 11. **Hỏi: Trên Argoverse 2 sao có `61` cảnh báo `overlap` trên GT gốc?**
     - **Đáp:** Trên dữ liệu Argoverse 2 gốc có nhiều cụm vật thể sát nhau (ví dụ người đi bộ gần xe hoặc cặp xe đầu kéo/rơ-moóc, hoặc các hộp GT sát nhau vượt ngưỡng `IoU` mặc định của profile `av2`), nhưng khi chạy benchmark tiêm lỗi thì `overlap` vẫn bắt chính xác **100%** và Precision tổng vẫn đạt cao (**85.3%**).
+
+### Câu hỏi "xoáy" từ Giám khảo khó tính — Xác minh Cam 2D (`yolo11n.onnx`) & Sinh Profile tự động
+
+12. **Hỏi (Xoáy về `yolo11n` & ngưỡng `0.15`): Tại sao lại dùng `yolo11n` (bản nano nhỏ nhất) và để ngưỡng confidence thấp tới `0.15`? Không sợ AI nhận diện nhầm rồi xóa oan lỗi thật sao?**
+    - **Đáp:** Nhóm chọn `yolo11n.onnx` (~10.2 MB) vì đây là **điểm cân bằng tốt nhất để chạy mượt 100% cục bộ trong trình duyệt không cần GPU**. Để tránh nhận diện nhầm ở ngưỡng `0.15`, hệ thống khóa **4 lớp bảo vệ**:
+      1. **Chỉ chạy trên vùng đã có hộp 3D chiếu xuống** và bắt buộc phải **khớp cả nhóm class tương thích lẫn `IoU 2D ≥ 0.25`** (không phải thấy vật gì trên ảnh cũng nhận).
+      2. **Không bao giờ bỏ qua lỗi `0 điểm LiDAR` (`high`)**, chỉ đối chiếu cảnh báo `medium` (≥ 1 điểm).
+      3. Người dùng có thể kéo **2 thanh trượt Độ tự tin AI (`5%–80%`) & Khớp IoU 2D (`0.10–0.60`)** nếu muốn siết chặt hơn.
+      4. Lỗi được xác minh **không bị xóa âm thầm** mà nằm trong mục thu gọn kèm **Bảng đối chiếu 3D ↔ 2D** để người QC soi lại và bấm **Khôi phục lỗi** bất kỳ lúc nào.
+
+13. **Hỏi (Xoáy về vật thể ngoài COCO & trường hợp che khuất 2D): Nếu gặp vật thể ngoài bộ COCO (như `traffic_cone`, `barrier`, xe chuyên dụng) hoặc 2 xe đứng che nhau theo góc nhìn camera thì hệ thống xử lý thế nào?**
+    - **Đáp:**
+      - **Với vật thể ngoài bộ COCO (`traffic_cone`, `barrier`...):** Hệ thống áp dụng nguyên tắc **an toàn mặc định (fail-safe)** — không ép khớp vào COCO mà **giữ nguyên cảnh báo `few_points`** để người QC kiểm tra thủ công.
+      - **Với trường hợp che khuất 2D:** Chính vì rủi ro hai xe trùng góc chiếu 2D, nên hệ thống mới cung cấp **Bảng đối chiếu 3D ↔ 2D** đặt song song đám mây điểm LiDAR xoay 3D bên trái và ảnh camera 2D bên phải; đồng thời mặc định tính năng này **TẮT** và cho phép bật/tắt linh hoạt kèm nút **Khôi phục lỗi**.
+
+14. **Hỏi (Xoáy về CSP trình duyệt & hiệu năng 240 ảnh): CVAT có chính sách CSP chặt, làm sao chạy được `onnxruntime-web` WASM? Và nếu 1 job có 40 frame × 6 camera = 240 ảnh thì có làm treo máy không?**
+    - **Đáp:**
+      - **Vượt qua CSP an toàn:** Extension chạy `onnxruntime-web` (WASM) trong một **Web Worker tách riêng (`qc_vision2d_worker.js`)** nằm trong origin của Extension, hoàn toàn độc lập với CSP của trang CVAT.
+      - **Tối ưu không bị quá tải:** Hệ thống **không chạy YOLO trên toàn bộ 240 ảnh**, mà chỉ gom các cặp `(frame, camera)` thực sự có cảnh báo `few_points` mức `medium` chiếu vào — mỗi ảnh liên quan chỉ tải và suy luận tối đa **1 lần**, nên tốc độ rất nhanh và không làm đơ CVAT.
+
+15. **Hỏi (Xoáy về trách nhiệm khi AI sinh Profile sai): Guideline thực tế dài hàng chục trang nhiều ngoại lệ — nếu AI hiểu sai 1 dòng sinh ra Profile sai khiến cả đội QC chạy theo thì sao?**
+    - **Đáp:** Nhóm thiết kế theo triết lý **Human-in-the-Loop (AI hỗ trợ, con người chốt)** chứ tuyệt đối không tự động áp luật mù quáng:
+      1. Mọi JSON AI sinh ra đều qua bộ kiểm duyệt tất định **`QC.validateProfile()`** để chặn sai cấu trúc, sai kiểu số hoặc khoảng `[min, max]` vô lý.
+      2. Giao diện hiện **bảng duyệt trích dẫn phân màu**: **Xanh lá** (trích trực tiếp kèm câu/hàng bảng gốc trong Guideline để đối chiếu trong 5 giây) vs **Vàng** (tham số tài liệu không ghi, hệ thống điền giả định mặc định). Tech Lead chỉ bấm **Lưu & Áp dụng** sau khi đã rà soát xong các dòng màu vàng.
+
+16. **Hỏi (Xoáy về bảo mật doanh nghiệp & API Key): Doanh nghiệp cấm gửi Guideline nội bộ lên Gemini hoặc nhân viên không có API key thì tính năng này có vô dụng không?**
+    - **Đáp:** Hoàn toàn không:
+      - **Không cần API Key:** Có sẵn **Chế độ 2 (Copy Prompt / Dán JSON)** — 1 click copy Prompt chuẩn hóa (đã trích sẵn bảng biểu) để dán vào bất kỳ mô hình nội bộ (LLM on-premise) hoặc ChatGPT/Claude Web của công ty rồi dán JSON ngược lại.
+      - **An toàn khi dùng BYOK Gemini:** API Key lưu cục bộ trên `chrome.storage.local` của chính trình duyệt người dùng, và hệ thống **chỉ gửi duy nhất file Guideline**, tuyệt đối không bao giờ gửi annotation, LiDAR hay ảnh CVAT ra ngoài.
+
+17. **Hỏi (Xoáy về đọc bảng `.docx` không cần server & chia sẻ cả team): Không có server Python thì Extension đọc bảng trong file `.docx` kiểu gì mà không vỡ cấu trúc? Và sinh xong thì chia sẻ cho cả team 20 người và Python CLI thế nào?**
+    - **Đáp:**
+      - **Đọc `.docx` thuần trình duyệt:** File `.docx` bản chất là gói nén ZIP chứa `word/document.xml`; Extension tự giải nén trực tiếp trong trình duyệt và parse thẻ bảng XML (`<w:tbl>`, `<w:tr>`, `<w:tc>`) sang **bảng Markdown giữ nguyên hàng/cột**, còn `.pdf` gửi trực tiếp để mô hình đọc nguyên bảng biểu.
+      - **Chia sẻ cho cả team & CLI:** Sau khi 1 người duyệt xong Profile, chỉ cần bấm **Xuất JSON** gửi file `*.json` cho cả team (nhập 1 click ở tab Quản lý Profile), hoặc chạy `python scripts/import_profile.py <file>.json` để đồng bộ thẳng vào thư mục `rules/` dùng chung cho cả Python CLI lẫn bản build Extension.
+
+### Bộ câu hỏi mở rộng theo 4 mức độ khó (Dễ → Siêu khó)
+
+#### Mức 1 — Dễ (Hiểu sản phẩm & Trải nghiệm thực tế)
+18. **Hỏi: Một nhân viên gán nhãn không biết gì về lập trình thì cài và sử dụng công cụ này mất bao lâu?**
+    - **Đáp:** Chỉ mất khoảng **15–30 giây**: giải nén file `.zip` → mở `chrome://extensions` → bật *Developer mode* → *Load unpacked* chọn thư mục là xong (hoặc 1 click khi lên Chrome Web Store). Không cần cài Python, không cần mở terminal; vào CVAT chỉ bấm nút **QC 3D → Chạy QC** là dùng được ngay.
+
+19. **Hỏi: Khi bấm "Bỏ qua lỗi" trên Extension thì lỗi đó có bị xóa vĩnh viễn hay ghi đè gì lên server CVAT không?**
+    - **Đáp:** Không. Nút **Bỏ qua lỗi** chỉ ẩn tạm thẻ cảnh báo trong phiên QC hiện tại trên trình duyệt của người dùng (kèm bộ đếm lỗi đã ẩn), tuyệt đối không ghi hay sửa bất kỳ dữ liệu nào trên server CVAT.
+
+20. **Hỏi: Nếu mạng chập chờn hoặc CVAT chưa kịp nén xong file chunk LiDAR (trả về HTTP 202) thì Extension có bị crash không?**
+    - **Đáp:** Không. Bộ điều phối `qc_job.js` có sẵn cơ chế **tự động retry HTTP 202** (tối đa 30 lần, mỗi 2 giây) và **tự động chuyển sang tải từng frame lẻ** nếu chunk bị lỗi hoặc job có frame không liền nhau. Ngoài ra, nếu Web Worker gặp sự cố hoặc timeout, hệ thống tự fallback về main thread mà không làm mất kết quả.
+
+21. **Hỏi: Extension có hỗ trợ chế độ Sáng/Tối, phím tắt hay thu phóng giao diện để đỡ che màn hình CVAT không?**
+    - **Đáp:** Có đầy đủ. Extension hỗ trợ **4 giao diện (Sáng/Tối Tối giản & Sáng/Tối 8-Bit)**, cho phép kéo góc trên-trái để phóng to/thu nhỏ popup tự do, và cho phép tự cài **phím tắt bật/tắt nhanh** trong tab Quản lý Profile.
+
+22. **Hỏi: Nếu quản lý đang ở trang danh sách `/jobs` thì có chạy QC nhanh được không hay phải mở từng job một?**
+    - **Đáp:** Chạy thẳng từ trang `/jobs` được luôn. Extension tự động chèn mục **`QC job`** ngay dưới `View analytics` trong menu `⋯` của từng job để quét nhanh các hộp đã lưu; khi cần soi lỗi cụ thể chỉ cần bấm **Soi 3D** là tự mở đúng frame đó trong tab mới.
+
+23. **Hỏi: Kết quả kiểm tra xuất ra định dạng gì để gửi cho quản lý hoặc lưu báo cáo?**
+    - **Đáp:** Trên Extension xuất trực tiếp **`.json`** (cho script/hệ thống) và **`.csv`** (mở ngay bằng Excel/Google Sheets để lọc theo frame, track, mức độ). Trên Python CLI xuất thêm file **Markdown (`_report.md`)** tóm tắt sẵn các bảng tổng hợp.
+
+24. **Hỏi: Nếu dự án khác dùng bộ nhãn hoàn toàn mới (ví dụ kho bãi có `forklift`, `pallet`) thì tool có dùng được không?**
+    - **Đáp:** Dùng được ngay mà không cần sửa 1 dòng code nào. Chỉ cần thả file Guideline `.pdf/.docx` của dự án kho bãi vào tab **Quản lý Profile** (hoặc chỉnh trực tiếp bảng class/kích thước JSON) để tạo Profile riêng và chạy ngay.
+
+#### Mức 2 — Trung bình (Thuật toán, Kiểm thử & Số liệu)
+25. **Hỏi: Thuật toán `floating_box` ước lượng mặt đường kiểu gì nếu xe đỗ trên dốc hoặc có nhiều xe khác đứng sát bên cạnh?**
+    - **Đáp:** Thuật toán chia vùng quanh box thành lưới ô `0.5 m`, **loại bỏ trước toàn bộ điểm LiDAR nằm trong các cuboid khác** (để không nhận nhầm nóc xe bên cạnh thành mặt đường) và lọc nhiễu/ổ gà, sau đó ước lượng mặt phẳng nghiêng cục bộ (cho phép độ dốc lên tới `0.6`). Chỉ báo `floating_box` khi **cả 4 góc đáy** đều cao hơn mặt đường vượt ngưỡng `0.35 m`.
+
+26. **Hỏi: Làm sao đảm bảo bản Python CLI và bản Chrome Extension JS không bị "lệch pha" kết quả khi nhóm sửa code?**
+    - **Đáp:** Nhóm thiết lập **cổng kiểm thử đồng bộ tự động (Parity Gate)**: file `rules/*.json` là nguồn chân lý duy nhất (đồng bộ sang Extension bằng `sync_rules.py`), và mỗi lần sửa code đều bắt buộc chạy `make_fixture.py` + `extension/test_parity.js` để so khớp **102/102 lỗi đầu ra** (kèm test parity riêng cho YOLO 2D) cùng **18 test Python** và **18 test Node** phải xanh 100%.
+
+27. **Hỏi: Tại sao Slide 7 chỉ đưa 1 scene `nuScenes` (`scene-0553`) — có phải nhóm cố tình chọn bài đẹp nhất ("cherry-pick") không?**
+    - **Đáp:** Không hề. Trên nuScenes nhóm đã chạy đầy đủ cả **4 scene** (`scene-0757`, `0796`, `1077`, `0553` — tổng **2.941 cuboid**), tất cả đều đạt Recall ổn định **`89.1% – 92.0%`**, IoU 3D phục hồi **`0.969 – 0.983`**, và Rework giảm **`82% – 86%`**. Slide 7 chỉ hiển thị `scene-0553` (scene lớn nhất với `1.288 cuboid`) để bảng gọn gàng, dễ đối chiếu với `Argoverse 2` và `KITTI 3D`, còn toàn bộ bảng 6 scene đầy đủ đều có trong báo cáo.
+
+28. **Hỏi: Thuật toán `overlap` tính IoU 3D thế nào khi hai hộp xoay các góc `yaw` khác nhau?**
+    - **Đáp:** Không xấp xỉ bằng hộp trục thẳng (AABB) vì sẽ sai lớn khi xe xoay chéo. Engine chiếu mặt đáy xoay 2D của hai hộp rồi tính diện tích giao chính xác bằng **thuật toán cắt đa giác Sutherland–Hodgman**, sau đó nhân với phần chiều cao giao nhau theo trục `Z` để ra thể tích giao và **IoU 3D xoay chính xác**.
+
+29. **Hỏi: Trên CVAT, track chỉ lưu keyframe — vậy các frame nội suy ở giữa có được kiểm tra không?**
+    - **Đáp:** Cả `loader.py` và `qc_core.js` đều **tự nội suy tuyến tính** vị trí, kích thước và góc xoay giữa các keyframe giống hệt CVAT để tính vận tốc và đếm điểm chính xác dọc theo track. Mặc định chỉ báo lỗi tại **keyframe** để tránh spam hàng chục cảnh báo trùng lặp (và có tùy chọn `report_interpolated` nếu muốn bật báo cả frame nội suy).
+
+30. **Hỏi: Ngưỡng `few_points` có tính theo khoảng cách không, hay xe ở 5m và xe ở 45m đều yêu cầu số điểm LiDAR giống nhau?**
+    - **Đáp:** Có tính theo khoảng cách theo quy luật vật lý tia LiDAR loe dần: ngưỡng giảm theo **bình phương khoảng cách** (`need = max(min_floor, ceil(min_points × min(1, (ref_distance / d)²)))`). Nhờ vậy xe ở gần yêu cầu đủ điểm dày, còn xe ở xa 30–45m tự động hạ ngưỡng hợp lý xuống `1–2 điểm` để không báo oan.
+
+31. **Hỏi: Khi bật tính năng chiếu khung 3D sang ảnh Camera 2D hoặc đổi màu nền/cuboid trên Extension, dữ liệu gốc trên CVAT có bị thay đổi không?**
+    - **Đáp:** Không hề. Toàn bộ khung chiếu 2D và màu sắc chỉ được vẽ/áp lớp hiển thị cục bộ trên trình duyệt (overlay), tắt đi là trở về nguyên trạng, không can thiệp bất kỳ dữ liệu annotation nào trên CVAT.
+
+#### Mức 3 — Khó (Phản biện Học thuật & Giới hạn Hệ thống)
+32. **Hỏi: Trong thực nghiệm A/B, tại sao 2 bộ test mù chỉ ghi 100% ở một phần lỗi? Nếu job có đủ `track_id` thì mức giảm 61.1% thời gian có còn đúng không?**
+    - **Đáp:** Hai bộ test mù bị xuất từ CVAT ở dạng Shape rời (`track_id: null`), nên 4 bộ kiểm tra theo chuỗi thời gian (`heading`, `size_consistency`, `trajectory`, `attributes`) không có track để chạy. Thực tế, **khi job có đủ `track_id`, lợi ích tiết kiệm thời gian còn lớn hơn nữa**, vì lỗi ngược hướng 180° hay lệch kích thước `±5%` giữa các frame là những lỗi tốn thời gian soi bằng mắt nhất mà tool bắt được ngay trong vài giây (đã chứng minh trên `Job 28` đạt `10/10` và trên `Argoverse 2` / `nuScenes` có track đạt `Heading Acc` tới `99.7%`).
+
+33. **Hỏi: Tại sao nhóm dùng phương pháp luật hình học (rule-based) kết hợp YOLO 2D, mà không dùng hẳn một mô hình 3D Object Detection (như CenterPoint / BEVFusion) để tự động QC luôn?**
+    - **Đáp:** Có **3 lý do thực tế**:
+      1. **Không có hạ tầng GPU cho từng Annotator:** Mô hình 3D Detection nặng đòi hỏi server GPU đắt đỏ, trong khi tool của nhóm chạy **zero-server ngay trên laptop thường** qua trình duyệt.
+      2. **Tính giải thích & Minh bạch theo Guideline:** Luật hình học chỉ rõ nguyên nhân cụ thể (*"thiếu 3 điểm", "dài 8.0m vượt ngưỡng 5.3m ±5%", "hở đáy 0.52m"*) để Annotator sửa đúng chuẩn Guideline, còn model 3D black-box dễ sai trên class hiếm hoặc miền dữ liệu mới.
+      3. **Không phụ thuộc miền dữ liệu (Domain Shift):** Nhờ tách luật ra `rules/*.json`, tool chạy ngay trên cả `nuScenes`, `Argoverse 2` và `KITTI 3D` mà không cần train lại mô hình 3D nào.
+
+#### Mức 4 — Siêu khó (Phản biện Sản phẩm, Bảo trì & Thị trường)
+34. **Hỏi: Nếu CVAT nâng cấp phiên bản mới làm thay đổi DOM hoặc Redux store khiến `cvat_bridge.js` lỗi thì Extension có bị tê liệt hoàn toàn không?**
+    - **Đáp:** Không bị tê liệt. Kiến trúc của nhóm **tách biệt hoàn toàn** giữa **Engine QC (`qc_core.js` + `qc_job.js`, chỉ gọi REST API chuẩn của CVAT)** và **cầu nối UI (`cvat_bridge.js`)**. Nếu CVAT đổi giao diện làm cầu nối `Soi 3D` hoặc đọc live state bị ảnh hưởng, toàn bộ 10 bộ kiểm tra, xử lý LiDAR, xác minh Cam 2D và xuất báo cáo JSON/CSV vẫn chạy bình thường, và nhóm chỉ cần cập nhật duy nhất file `cvat_bridge.js` là khôi phục lại.
+
+35. **Hỏi: Các nền tảng thương mại như Scale AI hay Segments.ai đã có sẵn QC tự động — vậy sản phẩm của nhóm có giá trị thực tế gì ở ngoài thị trường?**
+    - **Đáp:** Giá trị lớn nhất nằm ở **phân khúc cực rộng các công ty, lab nghiên cứu và đội gia công dữ liệu dùng CVAT (mã nguồn mở phổ biến nhất thế giới)** vì lý do bảo mật dữ liệu nội bộ hoặc tối ưu chi phí (không thuê nền tảng SaaS đắt đỏ). CVAT gốc hiện **chưa có sẵn** hệ thống QC 3D đa bộ luật + xác minh 2D ONNX + tự sinh Profile từ Guideline; sản phẩm của nhóm lấp đúng khoảng trống đó theo kiểu *plug-and-play* (cài Extension 15 giây là có ngay năng lực QC chuyên nghiệp).
 
 
 ---
@@ -271,3 +368,37 @@ Hãy tưởng tượng như một **bài kiểm tra chấm điểm tự động*
   - **Nhóm lỗi đơn frame** (7 lỗi ở Job 35 + 8 lỗi ở Job 36 = **15 lỗi**, gồm box bay, box rỗng 0 điểm, box rác `1×1×1m`, box kéo dài `8m`...): Extension bắt trúng **15/15 (`100%`) ngay từ lượt đầu tiên**, không sót ca nào.
   - **Nhóm lỗi theo chuỗi track** (6 lỗi ở Job 35 + 5 lỗi ở Job 36, như ngược hướng `heading` qua các frame): Do lúc xuất file test mù từ CVAT bị xuất thành các hộp rời từng frame (mất mã nối chuỗi `track_id`), nên các bộ kiểm tra cần theo dõi xe di chuyển qua nhiều frame không chạy được trên 2 file này *(còn khi có `track_id` đầy đủ như trên `Job 28` của Lâm Anh và 3 job của Trung Hiếu thì tool bắt bình thường)*.
 - **Cách trình bày an toàn:** Trên Slide 4 bạn chỉ cần tự tin nói các con số chính: **giảm `61.1%` thời gian QC (`90 → 35 phút`)**, **giảm `50%` số vòng Rework (`2 → 1 vòng`)**, và **bắt `100%` lỗi đơn frame ngay vòng 1 (`15/15`) + `10/10` loại lỗi tiêm thủ công**. Chỉ khi nào bị hỏi sâu tại sao ghi *"đơn frame"* thì mới giải thích ngắn gọn do file test mù xuất dạng hộp rời không có `track_id`.
+
+
+---
+
+### Phần C — Giải thích thật kỹ các số liệu trên Slide 8 & Slide 9 (Benchmark 6 Scene / 3 Dataset)
+
+> **Đọc nhanh phần này trước khi thuyết trình** để hiểu bản chất mọi con số trên Slide 8 và Slide 9, không bao giờ bị bất ngờ khi giám khảo chỉ vào bất kỳ ô nào!
+
+#### 1. Giải thích Slide 8 — Bảng độ chính xác phát hiện lỗi trên 6 Scene (3.894 cuboid)
+- **3 bộ dữ liệu khác nhau điểm gì?**
+  - **Argoverse 2 (`av2_02678d04`, 10 Hz, 30 frame / 692 box):** Quét cực nhanh (10 khung hình/giây) bằng 2 cảm biến LiDAR 32 tia xếp chồng. Dùng profile `av2`.
+  - **KITTI 3D (`kitti_sample`, 64 tia, 45 frame / 261 box):** Cảm biến LiDAR 64 tia mật độ điểm dày gấp đôi nuScenes; nhưng bộ mẫu này gồm **45 ảnh/frame độc lập rời rạc, không phải video liên tục** (không có `track_id`). Dùng profile `kitti`.
+  - **nuScenes (4 scene `0757`, `0796`, `1077`, `0553`, 2 Hz, tổng 2.941 box):** LiDAR 32 tia, mỗi 0.5 giây 1 frame, có đủ track liên tục. Dùng profile `default(nuscene)`.
+- **Đọc các cột số liệu trên Slide 8 thế nào?**
+  - **`Recall tổng` (`85.8% – 93.4%`):** Trong toàn bộ lỗi máy tự tiêm vào, tool bắt được bao nhiêu phần trăm? Cao nhất là **Argoverse 2 (`93.4%`)** và **nuScenes `scene-0553` (`92.0%`)** → nghĩa là cứ 10 lỗi thì tool bắt được hơn 9 lỗi!
+  - **`Precision tổng` (`82.6% – 93.2%`):** Trong các cảnh báo tool báo ra, có bao nhiêu phần trăm là lỗi thật (không phải báo oan trên dữ liệu gốc)? Đạt rất cao ở **nuScenes `scene-0553` (`93.2%`)** và **KITTI 3D (`92.2%`)**.
+  - **4 cột lỗi lõi (`few_points`, `bad_size`, `overlap`, `heading`)** là **tỷ lệ bắt trúng (Recall)** riêng cho từng loại lỗi:
+    - **`bad_size` (`91% – 100%`) & `overlap` (`96.9% – 100%`):** Bắt gần như tuyệt đối trên cả 3 bộ dữ liệu.
+    - **`heading` (`62.7% – 80.7%`):** Để tránh báo oan, thuật toán chỉ báo ngược hướng khi thấy dấu hiệu lệch ổn định qua nhiều keyframe liên tiếp (nên các đoạn track quá ngắn hoặc ở đầu/cuối ít bị gắn cờ hơn).
+    - **Tại sao KITTI 3D ghi `Không có track (45f rời)` ở cột `heading`?** Vì để biết một chiếc xe đang chạy tiến hay chạy lùi (ngược mũi tên đỏ), bắt buộc phải so sánh vị trí của cùng 1 chiếc xe ở **Frame 1 → Frame 2 → Frame 3** (tức là phải có `track_id`). Bộ mẫu KITTI này là 45 frame chụp rời rạc khác nhau, không có chuỗi di chuyển nên không thể tính hướng chạy → hệ thống tự động bỏ qua kiểm tra `heading`.
+    - **Tại sao KITTI 3D có `few_points = 37.0%` thấp hơn nuScenes (`60–75%`)?** Vì LiDAR 64 tia của KITTI dày gấp đôi 32 tia; khi máy benchmark dịch chuyển 1 hộp sang vị trí lân cận để giả lập lỗi "hộp rỗng", hộp đó vẫn dễ dính nhiều tia LiDAR của mặt đường/vật thể xung quanh nên vẫn đủ điểm vượt ngưỡng!
+
+#### 2. Giải thích Slide 9 — Bảng hiệu quả Trước → Sau khi sửa theo gợi ý Tool
+- **Cột `IoU 3D trước sửa` (~`0.843 – 0.850`) → `IoU 3D sau sửa (theo tool)` (`0.948 – 0.983`):**
+  - `IoU 3D` đo độ khớp thể tích hộp 3D so với đáp án chuẩn (`1.0` là khớp 100%).
+  - Khi bị tiêm lỗi (kích thước méo, hộp dịch lệch, hộp chồng dư...), `IoU 3D` tụt xuống quanh **`0.845`**.
+  - Khi Annotator sửa đúng các hộp mà tool đã chỉ ra, `IoU 3D` phục hồi ngoạn mục lên **`0.948 – 0.983`** (tăng `+0.104` đến `+0.140` trên toàn bộ hàng nghìn hộp!).
+- **Cột `Heading Acc (Trước → Sau)`:**
+  - Đo tỷ lệ hộp có hướng mũi tên đỏ (`+x`) đúng chiều di chuyển.
+  - Ví dụ: trên `nuScenes scene-1077`, độ chính xác hướng tăng từ **`90.4% → 97.7%` (`+7.3%`)**; trên `Argoverse 2` lên tới **`99.7%`**!
+  - *(Nhắc lại lý do phải đo riêng cột này: xe xoay ngược 180° thì `IoU 3D` vẫn cao, chỉ có `Heading Accuracy` mới bắt ra được).*
+- **Cột `Rework mô phỏng` (`3.03 → 0.33 – 0.72`, giảm `76.2% – 89.1%`):**
+  - Nếu kiểm tra bằng mắt thường (giả định mỗi vòng chỉ bắt được 50% lỗi còn lại) thì trung bình phải trả bài **`3.03 vòng`** mới sạch lỗi.
+  - Khi có tool chặn sẵn ~86–93% lỗi ngay trước khi nộp, số vòng trả bài giảm mạnh xuống chỉ còn **`0.33 – 0.72 vòng`** (phần lớn job qua ngay trong 1 vòng!).
